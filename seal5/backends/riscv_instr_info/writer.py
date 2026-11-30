@@ -23,6 +23,7 @@ from seal5.index import NamedPatch, File, write_index_yaml
 from seal5.utils import is_power_of_two
 from seal5.settings import IntrinsicDefn, ExtensionsSettings
 from seal5.model_utils import load_model
+from seal5.model import Seal5InstrAttribute
 
 # from seal5.settings import ExtensionsSettings
 
@@ -344,6 +345,20 @@ def main():
                 try:
                     metrics["n_success"] += 1
                     metrics["success_instructions"].append(instr_def.name)
+                    if any(
+                        intrinsic.set_name == set_name
+                        and intrinsic.instr_name.casefold() == instr_def.name.casefold()
+                        and intrinsic.has_side_effects
+                        for intrinsic in (settings.intrinsics.intrinsics or [])
+                    ):
+                        instr_def.attributes[Seal5InstrAttribute.HAS_SIDE_EFFECTS] = []
+                    for intrinsic in (settings.intrinsics.intrinsics or []):
+                        if (intrinsic.set_name == set_name
+                            and intrinsic.instr_name.casefold() == instr_def.name.casefold()
+                            and intrinsic.state_register):
+                            # Explicit opaque state replaces inferred architectural dependencies.
+                            instr_def.attributes[Seal5InstrAttribute.USES] = [intrinsic.state_register]
+                            instr_def.attributes[Seal5InstrAttribute.DEFS] = [intrinsic.state_register]
                     content = gen_riscv_instr_info_str(instr_def, set_def)
                     if len(content) > 0:
                         if args.add_intrinsics and settings.intrinsics.intrinsics:

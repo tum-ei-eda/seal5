@@ -185,7 +185,7 @@ def build_target_new(
     has_side_effects: bool = False,
 ):
     # TODO: get side effects for intrinsic from instr_def?
-    has_side_effects_ = has_side_effects or len(intrinsic.args) == 0
+    has_side_effects_ = has_side_effects or intrinsic.has_side_effects or len(intrinsic.args) == 0
     attributes = ["NoThrow"]  # TODO: expose/use/group
     if not has_side_effects_:
         attributes.append("Const")
@@ -239,11 +239,11 @@ def build_attr(arch: str, intrinsic: IntrinsicDefn):
     no_mem = True  # TODO: expose
     if no_mem:
         attrs.append("IntrNoMem")
-    if True:
+    if not intrinsic.has_side_effects:
         attrs.append("IntrSpeculatable")
         attrs.append("IntrWillReturn")
     has_side_effects = False  # TODO: expose
-    has_side_effects_ = has_side_effects or len(intrinsic.args) == 0
+    has_side_effects_ = has_side_effects or intrinsic.has_side_effects or len(intrinsic.args) == 0
     if has_side_effects_:
         attrs.append("IntrHasSideEffects")
     attrs_str = ", ".join(attrs)

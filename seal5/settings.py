@@ -688,6 +688,8 @@ class IntrinsicDefn(YAMLSettings):
     ret_type: Optional[str] = None
     ret_signed: Optional[bool] = None
     args: Optional[List[IntrinsicArg]] = None
+    has_side_effects: bool = False
+    state_register: Optional[str] = None
 
 
 @dataclass
