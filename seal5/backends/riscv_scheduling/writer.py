@@ -18,6 +18,33 @@ from seal5.settings import Seal5Settings, SchedulingSettings
 
 TARGET = Path("llvm/lib/Target/RISCV")
 
+# LLVM 22 already adds durations for repeated zero-start resource uses. Extend
+# that policy to repeated equal delayed starts; do not merge arbitrary intervals.
+INTERVAL_MERGE_OLD = '''              assert(WPREntry.AcquireAtCycle == 0 &&
+                     "multiple use ofthe same resource is not yet handled");
+              WriteProcResources[WPRIdx].ReleaseAtCycle +=
+                  WPREntry.ReleaseAtCycle;'''
+INTERVAL_MERGE_NEW = '''              // SEAL5_EQUAL_START_RESOURCE_INTERVALS
+              if (WPREntry.AcquireAtCycle != 0 &&
+                  WPREntry.AcquireAtCycle !=
+                      WriteProcResources[WPRIdx].AcquireAtCycle)
+                PrintFatalError(WriteRes->getLoc(),
+                                "Cannot combine repeated resource uses with "
+                                "different delayed acquisition cycles");
+              WriteProcResources[WPRIdx].ReleaseAtCycle +=
+                  WPREntry.ReleaseAtCycle - WPREntry.AcquireAtCycle;'''
+
+
+def interval_compatibility_files(llvm):
+    """Version-checked LLVM 22 support for repeated equal-start reservations."""
+    path = Path("llvm/utils/TableGen/SubtargetEmitter.cpp")
+    text = (llvm / path).read_text()
+    if INTERVAL_MERGE_NEW in text:
+        return {}
+    if text.count(INTERVAL_MERGE_OLD) != 1:
+        raise ValueError("Unsupported LLVM 22 repeated-resource merge layout")
+    return {path: text.replace(INTERVAL_MERGE_OLD, INTERVAL_MERGE_NEW)}
+
 
 def positive(value, label):
     if type(value) is not int or value < 1:
@@ -361,6 +388,11 @@ def generate(llvm, config, intrinsics):
     if include not in text:
         files[TARGET / "RISCV.td"] = text + "\n" + include + "\n"
     files.update(integration_files(llvm, config, intrinsics))
+    if any(any(write.resource_acquire_cycles.values()) for profile in config.profiles
+           if profile.cpu for write in profile.cpu.writes) or any(
+               any(cls.resource_acquire_cycles.values()) for profile in config.profiles
+               for cls in profile.classes):
+        files.update(interval_compatibility_files(llvm))
     return {path: content for path, content in files.items()
             if not (llvm / path).exists() or (llvm / path).read_text() != content}
 

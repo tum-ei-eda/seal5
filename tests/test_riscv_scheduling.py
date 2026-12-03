@@ -5,7 +5,10 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from seal5.backends.riscv_scheduling.writer import generate, tablegen, validate, write_patch
+from seal5.backends.riscv_scheduling.writer import (
+    INTERVAL_MERGE_OLD, INTERVAL_MERGE_NEW, interval_compatibility_files,
+    generate, tablegen, validate, write_patch,
+)
 from seal5.settings import IntrinsicDefn, SchedulingSettings, Seal5Settings
 
 ROCKET = '''def RocketModel : SchedMachineModel {
@@ -43,6 +46,54 @@ def intrinsics():
 
 
 class SchedulingTests(unittest.TestCase):
+    def test_interval_compatibility_is_version_checked_and_idempotent(self):
+        path = Path('llvm/utils/TableGen/SubtargetEmitter.cpp')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / path
+            source.parent.mkdir(parents=True)
+            source.write_text('// LLVM 22\n' + INTERVAL_MERGE_OLD + '\n')
+            changes = interval_compatibility_files(root)
+            self.assertEqual(changes[path], '// LLVM 22\n' + INTERVAL_MERGE_NEW + '\n')
+            self.assertIn('WPREntry.ReleaseAtCycle - WPREntry.AcquireAtCycle', changes[path])
+            self.assertIn('different delayed acquisition cycles', changes[path])
+            source.write_text(changes[path])
+            self.assertEqual(interval_compatibility_files(root), {})
+            source.write_text('// Unknown LLVM layout\n')
+            with self.assertRaisesRegex(ValueError, 'merge layout'):
+                interval_compatibility_files(root)
+
+    def test_delayed_profiles_generate_emitter_compatibility_patch(self):
+        from seal5.settings import SchedulingCPU, SchedulingCPUWrite, SchedulingResource
+        cfg = settings()
+        profile = cfg.profiles[0]
+        profile.cpu_only = True
+        profile.classes = []
+        profile.enable_intervals = True
+        profile.cpu = SchedulingCPU(resources=[SchedulingResource('Admission')], writes=[
+            SchedulingCPUWrite('WriteLDW', 3,
+                {'UnitMem': 1, 'Issue': 1, 'Admission': 3}, {'Admission': 2})])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root/'llvm/lib/Target/RISCV'
+            target.mkdir(parents=True)
+            (root/'llvm/CMakeLists.txt').write_text('set(LLVM_VERSION_MAJOR 22)\n')
+            (target/'RISCVSchedRocket.td').write_text(ROCKET)
+            (target/'RISCV.td').write_text('// Existing target\n')
+            (target/'RISCVRegisterInfo.cpp').write_text('// Existing registers\n')
+            emitter = Path('llvm/utils/TableGen/SubtargetEmitter.cpp')
+            (root/emitter).parent.mkdir(parents=True)
+            (root/emitter).write_text(INTERVAL_MERGE_OLD)
+            changes = generate(root, cfg, [])
+            self.assertIn(emitter, changes)
+            for path, content in changes.items():
+                (root/path).write_text(content)
+            self.assertEqual(generate(root, cfg, []), {})
+            # Ordinary profiles must not require this optional LLVM adapter.
+            profile.cpu.writes[0].resource_acquire_cycles = {}
+            (root/emitter).unlink()
+            self.assertNotIn(emitter, generate(root, cfg, []))
+
     def test_baseline_timings_and_one_microop_per_instruction(self):
         text = tablegen(settings(), intrinsics(), ROCKET)
         self.assertIn('let Latency = 4 in { def : WriteRes<WriteIMul, [DemoAsyncUnitIMul, DemoAsyncIssue]>;', text)

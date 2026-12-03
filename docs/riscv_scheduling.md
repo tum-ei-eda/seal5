@@ -185,6 +185,21 @@ Explicit acquisitions require interval tracking, a declared reserved resource,
 and `0 <= acquire < release`. Single-cycle late-stage reservations permit
 pipelined loads; reserving an LSU for several cycles would not.
 
+For nonzero acquisitions the LLVM 22 adapter also generates a small
+`SubtargetEmitter.cpp` compatibility patch. LLVM's existing sequential resource
+accounting only accepts repeated uses that start at zero. Multi-result
+instructions (for example compressed stack pops) can repeat a delayed load
+write even when the calibrated program uses only scalar RV32IM instructions.
+The patch extends this accounting to equal delayed starts: two `[2,3)` uses
+produce `[2,4)`, adding durations rather than absolute release cycles. A single
+reservation and existing zero-start accounting are unchanged. Incompatible
+delayed starts remain rejected; this does not add general support for disjoint
+intervals or characterize multi-register extension timings. The patch is
+version-checked, idempotent and only generated when delayed acquisitions are
+configured. Validate both `-gen-riscv-target-def` and `-gen-subtarget` using an
+assertions-enabled TableGen executable; a bootstrap `NATIVE` helper can have
+assertions disabled even when the main build enables them.
+
 Resources declared in `profile.cpu.resources` can also be used by that profile's
 custom instruction classes. They are emitted once and remain private to the
 profile. This supports a shared CPU/coproc admission abstraction without adding
