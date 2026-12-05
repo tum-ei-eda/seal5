@@ -352,6 +352,7 @@ def process_settings(
     inplace: bool = True,
     use_subprocess: bool = False,
     log_level: str = "warning",
+    use_views: Optional[bool] = None,
     **_kwargs,
 ):
     assert inplace
@@ -367,6 +368,8 @@ def process_settings(
         "--yaml",
         settings.settings_file,
     ]
+    if use_views is not None:
+        args.append("--views" if use_views else "--no-views")
     if not use_subprocess:
         from seal5.transform.process_settings import ProcessSettings
 

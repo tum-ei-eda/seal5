@@ -15,8 +15,8 @@ import pathlib
 from copy import deepcopy
 
 from seal5.settings import Seal5Settings, ExtensionsSettings, RISCVSettings
-from seal5.model import Seal5InstSetAttribute
 from seal5.assembly_aliases import resolve_assembly_aliases
+from seal5.settings_views import ExtensionSettingsView, settings_from_attributes as attribute_values
 from seal5.model_utils import load_model, dump_model
 
 from seal5.logging import Logger
@@ -25,27 +25,7 @@ logger = Logger("transform.process_settings")
 
 
 def settings_from_attributes(set_def):
-    attrs = getattr(set_def, "attributes", {})
-    values = {}
-    for attr, field in (
-        (Seal5InstSetAttribute.FEATURE, "feature"),
-        (Seal5InstSetAttribute.ARCH, "arch"),
-        (Seal5InstSetAttribute.VER, "version"),
-        (Seal5InstSetAttribute.VERSION, "version"),
-    ):
-        if attr in attrs:
-            value = attrs[attr]
-            if not isinstance(value, str) or not value:
-                raise ValueError(f"{set_def.name}: {attr.name.lower()} requires a value")
-            if field in values:
-                raise ValueError(f"{set_def.name}: specify only one of ver and version")
-            values[field] = value
-    if Seal5InstSetAttribute.EXPERIMENTAL in attrs:
-        value = attrs[Seal5InstSetAttribute.EXPERIMENTAL]
-        if value not in (None, "true", "false"):
-            raise ValueError(f"{set_def.name}: experimental must be a flag, true, or false")
-        values["experimental"] = value != "false"
-    return ExtensionsSettings(**values)
+    return ExtensionsSettings(**attribute_values(set_def))
 
 
 def get_parser():
@@ -55,6 +35,12 @@ def get_parser():
     parser.add_argument("--log", default="info", choices=["critical", "error", "warning", "info", "debug"])
     parser.add_argument("--output", "-o", type=str, default=None)
     parser.add_argument("--yaml", type=str, default=None)
+    parser.add_argument(
+        "--views",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Opt in to read-only extension settings views (remembered across settings passes)",
+    )
     return parser
 
 
@@ -80,7 +66,11 @@ def run(args):
     else:
         model_obj.settings.merge(settings, overwrite=True, inplace=True)
 
-    model_settings = settings.models.get(model_name)
+    use_views = getattr(args, "views", None)
+    if use_views is None:
+        use_views = getattr(model_obj, "extension_settings_views", False)
+    model_obj.extension_settings_views = use_views
+    model_settings = (settings.models or {}).get(model_name)
     if model_settings is not None:
         ext_names = set((model_settings.extensions or {}).keys())
         set_names = set(model_obj.sets.keys())
@@ -96,6 +86,12 @@ def run(args):
                 logger.error(msg)
                 raise RuntimeError(msg)
     for set_name, set_def in model_obj.sets.items():
+        if use_views:
+            attribute_values(set_def)  # Keep eager validation of malformed annotations.
+            set_def.bind_settings_view(model_obj.settings, model_name)
+            continue
+        if isinstance(set_def.settings, ExtensionSettingsView):
+            set_def.settings = set_def.settings.materialize()
         is_group_set = False
         if len(set_def.instructions) == 0:
             assert len(set_def.extension) > 0

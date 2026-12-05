@@ -21,6 +21,7 @@ from seal5.model import Seal5InstrAttribute
 from seal5.riscv_utils import build_riscv_mattr, get_riscv_defaults
 from seal5.model_utils import load_model
 from seal5.settings import RISCVSettings
+from seal5.settings_views import materialize_settings
 
 from seal5.logging import Logger
 
@@ -88,7 +89,7 @@ def main():
             riscv_settings_ = riscv_settings
             ext_riscv_settings = ext_settings.riscv
             if ext_riscv_settings is not None:
-                riscv_settings_ = deepcopy(riscv_settings_).merge(ext_riscv_settings)
+                riscv_settings_ = deepcopy(riscv_settings_).merge(materialize_settings(ext_riscv_settings))
             default_features, default_xlen = get_riscv_defaults(riscv_settings_)
             if xlen is None:  # TODO: redundant?
                 xlen = default_xlen

@@ -49,7 +49,8 @@ def test_intrinsics_without_global_riscv_settings(level, tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("backend", ["llvmir", "patterngen"])
 @pytest.mark.parametrize("global_features", [None, ["m"]])
-def test_extraction_uses_each_extensions_settings(backend, global_features, tmp_path, monkeypatch):
+@pytest.mark.parametrize("use_views", [False, True])
+def test_extraction_uses_each_extensions_settings(backend, global_features, use_views, tmp_path, monkeypatch):
     import importlib
     from pathlib import Path
 
@@ -58,10 +59,18 @@ def test_extraction_uses_each_extensions_settings(backend, global_features, tmp_
         {"models": {"Example": {}}, "riscv": {"features": global_features} if global_features else None}
     )
     sets = {}
+    settings.models["Example"].extensions = {}
     for name, width, feature in [("First", 64, "zbb"), ("Second", 32, "zba")]:
         extension = ExtensionsSettings(arch="x" + name.lower(), riscv=RISCVSettings(xlen=width, features=[feature]))
         instr = SimpleNamespace(name="TEST", attributes=[], mnemonic="test", operands={})
-        sets[name] = SimpleNamespace(xlen=None, settings=extension, instructions={"TEST": instr})
+        sets[name] = SimpleNamespace(
+            name=name, xlen=None, settings=extension, instructions={"TEST": instr}, attributes={}
+        )
+        settings.models["Example"].extensions[name] = extension
+        if use_views:
+            from seal5.settings_views import ExtensionSettingsView
+
+            sets[name].settings = ExtensionSettingsView(settings, "Example", sets[name])
         (tmp_path / name).mkdir()
         (tmp_path / name / "TEST.core_desc").touch()
     model = SimpleNamespace(settings=settings, sets=sets)

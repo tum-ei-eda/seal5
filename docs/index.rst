@@ -21,6 +21,7 @@ Welcome to Seal5's documentation!
    packed-simd
    gnu-toolchain
    assembly-aliases
+   settings-views
 
 
 Indices and tables

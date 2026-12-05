@@ -549,6 +549,16 @@ class RISCVSettings(YAMLSettings):
     legalization: Optional[Dict[str, RISCVLegalizerSettings]] = None
 
 
+def default_extension_feature(name: str):
+    """Derive the same extension feature for materialized settings and views."""
+    assert name is not None
+    feature = name.replace("_", "")
+    assert len(feature) > 1
+    if feature.lower()[0] != "x":
+        feature = f"X{feature}"
+    return feature
+
+
 @dataclass
 class ExtensionsSettings(YAMLSettings):
     """Seal5 extensions settings."""
@@ -620,12 +630,7 @@ class ExtensionsSettings(YAMLSettings):
     def get_feature(self, name: Optional[str] = None):
         """Get extension feature."""
         if self.feature is None:
-            assert name is not None
-            feature = name.replace("_", "")
-            assert len(feature) > 1
-            if feature.lower()[0] != "x":
-                feature = f"X{feature}"
-            return feature
+            return default_extension_feature(name)
         return self.feature
 
     def get_predicate(self, name: Optional[str] = None, with_has: bool = False):

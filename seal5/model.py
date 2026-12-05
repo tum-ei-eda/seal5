@@ -88,6 +88,27 @@ class Seal5InstructionSet(InstructionSet):
         self._flen = None
 
     @property
+    def settings(self):
+        binding = self.__dict__.get("_settings_view_binding")
+        if binding is not None:
+            from seal5.settings_views import ExtensionSettingsView
+
+            root, model_key = binding
+            return ExtensionSettingsView(root, model_key, self)
+        # Retain compatibility with existing pickles containing a settings field.
+        return self.__dict__.get("settings")
+
+    @settings.setter
+    def settings(self, value):
+        self.__dict__.pop("_settings_view_binding", None)
+        self.__dict__["settings"] = value
+
+    def bind_settings_view(self, root, model_key):
+        """Persist scope/root binding, not a transient wrapper or a copied subtree."""
+        self.__dict__.pop("settings", None)
+        self.__dict__["_settings_view_binding"] = (root, model_key)
+
+    @property
     def xlen(self):
         if self._xlen is None:
             for reg_name, reg_def in self.register_banks.items():

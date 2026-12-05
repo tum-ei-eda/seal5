@@ -1,0 +1,16 @@
+---
+models:
+  Views:
+    extensions:
+      XViews:
+        arch: xviews
+        vendor: true
+        riscv:
+          features: [m]
+
+# When these inputs are used with the full Seal5 flow, opt in here once.
+# Subsequent settings passes retain the selected mode in the saved model.
+passes:
+  overrides:
+    process_settings:
+      use_views: true
