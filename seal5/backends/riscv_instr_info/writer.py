@@ -23,6 +23,7 @@ from seal5.index import NamedPatch, File, write_index_yaml
 from seal5.utils import is_power_of_two
 from seal5.settings import IntrinsicDefn, ExtensionsSettings
 from seal5.model_utils import load_model
+from seal5.assembly_aliases import resolve_assembly_aliases, gen_assembly_alias
 
 # from seal5.settings import ExtensionsSettings
 
@@ -312,6 +313,7 @@ def main():
     # preprocess model
     # print("model", model)
     settings = model_obj.settings
+    resolve_assembly_aliases(model_obj)
     artifacts = {}
     artifacts[None] = []  # used for global artifacts
     if args.splitted:
@@ -346,6 +348,9 @@ def main():
                     metrics["success_instructions"].append(instr_def.name)
                     content = gen_riscv_instr_info_str(instr_def, set_def)
                     if len(content) > 0:
+                        for alias in getattr(set_def, "aliases", {}).values():
+                            if alias.target == instr_def.name:
+                                content += gen_assembly_alias(alias, instr_def)
                         if args.add_intrinsics and settings.intrinsics.intrinsics:
                             # TODO: intrinsics should be dict keyed by instr name
                             for intrinsic in settings.intrinsics.intrinsics:

@@ -1,5 +1,16 @@
 # Full CORE-V example (LLVM 22 and LLVM 23)
 
+## Assembly aliases
+
+The demo loads [cfg/aliases.yml](cfg/aliases.yml). It accepts `seal5.cv.mulu`,
+`seal5.cv.mulhhu`, `seal5.cv.muls` and `seal5.cv.mulhhs` as their corresponding
+normalizing multiply with `Is3 = 0`, and `seal5.cv.slet`/`seal5.cv.sletu` as
+spellings of `seal5.cv.sle`/`seal5.cv.sleu`. Feature and RV32 restrictions follow
+the canonical instructions. The multiply aliases use `emit_priority: 0`, keeping
+canonical disassembly and compiler output for the existing selection checks.
+Set a positive priority to prefer the short spelling when printing.
+See [assembly alias configuration](../../docs/assembly-aliases.rst) for the schema.
+
 ## Embench execution
 
 The [CDSL review and regeneration notes](review/README.md) describe the tested
