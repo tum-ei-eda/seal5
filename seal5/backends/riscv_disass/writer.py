@@ -18,6 +18,7 @@ import pandas as pd
 
 from seal5.index import NamedPatch, write_index_yaml
 from seal5.model_utils import load_model
+from seal5.model import Seal5InstrAttribute, Seal5OperandAttribute
 
 # from .templates import template_dir
 
@@ -25,6 +26,40 @@ from seal5.model_utils import load_model
 from seal5.logging import Logger
 
 logger = Logger("backends.riscv_disass")
+
+
+def gen_branch_analysis(instructions):
+    """Use the modeled MC operand position instead of LLVM's Bcc layout."""
+    cases = []
+    for instr in instructions:
+        if Seal5InstrAttribute.IS_BRANCH not in instr.attributes:
+            continue
+        offsets = [
+            name
+            for name, operand in instr.operands.items()
+            if Seal5OperandAttribute.IS_BRANCH_OFFS in operand.attributes
+        ]
+        if len(offsets) != 1:
+            raise ValueError(f"{instr.name}: expected one branch displacement")
+        # MC operands follow TableGen's outputs, then inputs (assembly order).
+        operands = [
+            item.strip().split(":$", 1)[1]
+            for group in (instr.llvm_outs_str, instr.llvm_ins_str)
+            for item in group.split(",")
+            if item.strip()
+        ]
+        index = operands.index(offsets[0])
+        cases.append(
+            f"""    case RISCV::{instr.name}:
+      if (Inst.getNumOperands() <= {index} || !Inst.getOperand({index}).isImm())
+        return false;
+      Target = Addr + Inst.getOperand({index}).getImm();
+      return true;
+"""
+        )
+    if not cases:
+        return ""
+    return "    switch (Inst.getOpcode()) {\n" + "".join(cases) + "    default: break;\n    }\n"
 
 
 def main():
@@ -76,6 +111,7 @@ def main():
     elen_extensions_map = defaultdict(list)
     elen_decoder_namespace_map = defaultdict(set)
     decoder_namespace2exts = defaultdict(list)
+    branch_instructions = []
     if not args.splitted:
         # errs = []
         for set_name, set_def in model_obj.sets.items():
@@ -92,6 +128,7 @@ def main():
             # print("instr_sizes", instr_sizes)
             decoder_namespace2exts[decoder_namespace].append((ext_settings, set_name))
             artifacts[set_name] = []
+            branch_instructions.extend(set_def.instructions.values())
             metrics["n_sets"] += 1
             metrics["n_success"] += 1
             metrics["success_sets"].append(set_name)
@@ -172,6 +209,15 @@ def main():
                 artifacts[None].append(riscv_disass_decode_patch)
     else:
         raise NotImplementedError
+    branch_analysis = gen_branch_analysis(branch_instructions)
+    if branch_analysis:
+        artifacts[None].append(
+            NamedPatch(
+                "llvm/lib/Target/RISCV/MCTargetDesc/RISCVMCTargetDesc.cpp",
+                key="riscv_branch_analysis",
+                content=branch_analysis,
+            )
+        )
     # input("!!!")
     if args.metrics:
         metrics_file = args.metrics

@@ -159,3 +159,15 @@ diff --git a/llvm/lib/Target/RISCV/RISCVFeatures.td b/llvm/lib/Target/RISCV/RISC
 +
 +// RISCVFeatures.td - riscv_features - INSERTION_START
 +// RISCVFeatures.td - riscv_features - INSERTION_END
+diff --git a/llvm/lib/Target/RISCV/MCTargetDesc/RISCVMCTargetDesc.cpp b/llvm/lib/Target/RISCV/MCTargetDesc/RISCVMCTargetDesc.cpp
+--- a/llvm/lib/Target/RISCV/MCTargetDesc/RISCVMCTargetDesc.cpp
++++ b/llvm/lib/Target/RISCV/MCTargetDesc/RISCVMCTargetDesc.cpp
+@@ -221,5 +221,8 @@
+   bool evaluateBranch(const MCInst &Inst, uint64_t Addr, uint64_t Size,
+                       uint64_t &Target) const override {
++// RISCVMCTargetDesc.cpp - riscv_branch_analysis - INSERTION_START
++// RISCVMCTargetDesc.cpp - riscv_branch_analysis - INSERTION_END
++
+     if (isConditionalBranch(Inst)) {
+       int64_t Imm;
+       if (Size == 2)
