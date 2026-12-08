@@ -11,5 +11,6 @@ seal5.transform.converter
       convert_attrs
       get_parser
       main
+      normalize_source_loops
       run
    
