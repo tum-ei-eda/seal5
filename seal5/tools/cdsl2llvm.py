@@ -35,7 +35,7 @@ from seal5.index import File, AppendPatch, NamedPatch, write_index_yaml
 from seal5.riscv_utils import build_riscv_mattr, get_riscv_defaults
 from seal5.tools.pattern_metrics import write_statistics
 from seal5.tools.comparison_checks import comparison_spec
-from seal5.tools.average_checks import average_spec
+from seal5.tools.average_checks import average_spec, bitwise_spec
 from seal5 import utils
 
 logger = Logger("tools")
@@ -1000,15 +1000,16 @@ def run_pattern_gen(
                     scalar_inputs=(32, build_dir / "bin" / "opt"),
                 )
                 test_files.append(str(helper))
-            average = average_spec(instr)
+            average = average_spec(instr) or bitwise_spec(instr)
             if average is not None and xlen == 32 and parameters == ["%rd", "%rs1.seal5_value", "%rs2.seal5_value"]:
-                helper = dest.with_suffix(".test-cg-average.py")
+                suffix = "bitwise" if "operation" in average else "average"
+                helper = dest.with_suffix(f".test-cg-{suffix}.py")
                 helper.write_text(Path(__file__).with_name("average_checks.py").read_text())
                 encoded_spec = shlex.quote(json.dumps(average, separators=(",", ":")))
                 selectors = ["-global-isel=0"]
                 if not dag_only:
                     selectors.append("-global-isel=1 -global-isel-abort=1")
-                header = "; Validate average lowering semantics; exact instruction coverage is separate.\n"
+                header = "; Validate lowering semantics; exact instruction coverage is separate.\n"
                 for selector in selectors:
                     header += (
                         f"; RUN: llc -mtriple=riscv32 -mattr={mattr} %s {selector} "

@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Check emitted RV32 average lowering with a bounded instruction interpreter.
+"""Check emitted RV32 average and full-word bitwise lowering with a bounded interpreter.
 
 This validates semantics, not exact custom-instruction utilization. Unknown
 instructions, memory accesses, or control flow fail closed. Only register and
-register-broadcast average wrappers with the scalar test ABI are supported.
+register-broadcast average wrappers and full-word bitwise wrappers with the
+scalar test ABI are supported.
 """
 
 import argparse
@@ -24,6 +25,13 @@ def average_spec(instruction):
         "signed": not bool(unsigned),
         "mode": mode or "VV",
     }
+
+
+def bitwise_spec(instruction):
+    match = re.fullmatch(r"(?:SEAL5_)?CV_(AND|OR|XOR)_[BH]", instruction)
+    if match is None:
+        return None
+    return {"function": "impl" + instruction, "bits": 8, "operation": match[1].lower()}
 
 
 def reference(a, b, bits, signed, mode):
@@ -73,12 +81,16 @@ def execute(instructions, a, b):
                 raise ValueError("Unsupported store address")
             stores.append(((read(address[2]) + int(address[1])) & 0xFFFFFFFF, read(args[0])))
             continue
+        bitwise = re.fullmatch(r"(?:seal5\.)?cv\.(and|or|xor)\.[bh]", op)
         custom = re.fullmatch(r"(?:seal5\.)?cv\.avg(u?)(?:\.(sc))?\.([bh])", op)
         if custom and len(args) == 3:
             unsigned, mode, width = custom.groups()
             value = reference(
                 read(args[1]), read(args[2]), 8 if width == "b" else 16, not bool(unsigned), "SC" if mode else "VV"
             )
+        elif bitwise and len(args) == 3:
+            left, right = read(args[1]), read(args[2])
+            value = {"and": left & right, "or": left | right, "xor": left ^ right}[bitwise[1]]
         elif op == "mv" and len(args) == 2:
             value = read(args[1])
         elif op == "lui" and len(args) == 2:
@@ -122,7 +134,7 @@ def check_selection(contents, spec):
     function = re.escape(spec["function"])
     match = re.search(r"(?m)^" + function + r":[^\n]*\n.*?(?=^\s*\.Lfunc_end|^\s*\.size|\Z)", contents, re.S)
     if match is None:
-        raise ValueError("Missing selected average function")
+        raise ValueError("Missing selected function")
     instructions = []
     for line in match.group().splitlines()[1:]:
         line = line.split("#", 1)[0].strip()
@@ -139,10 +151,13 @@ def check_selection(contents, spec):
     randomizer = random.Random(0x415647)
     cases += [(randomizer.getrandbits(32), randomizer.getrandbits(32)) for _ in range(128)]
     for a, b in cases:
-        expected = reference(a, b, bits, spec["signed"], spec["mode"])
+        if "operation" in spec:
+            expected = {"and": a & b, "or": a | b, "xor": a ^ b}[spec["operation"]]
+        else:
+            expected = reference(a, b, bits, spec["signed"], spec["mode"])
         actual = execute(instructions, a, b)
         if actual != expected:
-            raise ValueError(f"Average mismatch for {a:#x}/{b:#x}: {actual:#x} != {expected:#x}")
+            raise ValueError(f"Lowering mismatch for {a:#x}/{b:#x}: {actual:#x} != {expected:#x}")
     return len(cases)
 
 
@@ -151,7 +166,7 @@ def main():
     parser.add_argument("spec", type=json.loads)
     args = parser.parse_args()
     count = check_selection(sys.stdin.read(), args.spec)
-    print(f"PASS: {count} emitted-assembly average semantic cases")
+    print(f"PASS: {count} emitted-assembly semantic cases")
 
 
 if __name__ == "__main__":

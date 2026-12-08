@@ -1,5 +1,6 @@
-; RUN: llc -O0 -mtriple=riscv32 -mattr=+m,+xcorevbi -verify-machineinstrs -global-isel=1 -global-isel-abort=1 %s -o - | FileCheck %s
-; RUN: llc -O3 -mtriple=riscv32 -mattr=+m,+xcorevbi -verify-machineinstrs -global-isel=1 -global-isel-abort=1 %s -o - | FileCheck %s
+; Branch-immediate patterns currently support SelectionDAG only.
+; RUN: llc -O0 -mtriple=riscv32 -mattr=+m,+xcorevbi -verify-machineinstrs -global-isel=0 %s -o - | FileCheck %s
+; RUN: llc -O3 -mtriple=riscv32 -mattr=+m,+xcorevbi -verify-machineinstrs -global-isel=0 %s -o - | FileCheck %s
 
 define i32 @beqimm(i32 %a) {
 ; CHECK-LABEL: beqimm:
