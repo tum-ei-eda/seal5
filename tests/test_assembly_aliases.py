@@ -149,7 +149,8 @@ def test_unprefixed_alias_and_reordered_syntax():
         ("XCoreVAlu", "SEAL5_CV_SLE$,SEAL5_CV_SLEU$", 2),
     ],
 )
-def test_corev_source_to_generated_aliases(tmp_path, set_name, targets, count):
+@pytest.mark.parametrize("use_views", [False, True])
+def test_corev_source_to_generated_aliases(tmp_path, set_name, targets, count, use_views):
     """Use actual vendor descriptions, conversion prefixes, filters and backend."""
 
     def run(module, *args):
@@ -181,7 +182,7 @@ def test_corev_source_to_generated_aliases(tmp_path, set_name, targets, count):
     config.write_text(
         CONFIG.read_text() + f"\nmodels:\n  {set_name}:\n    extensions:\n      {set_name}:\n        vendor: true\n"
     )
-    run("seal5.transform.process_settings.transform", path, "--yaml", config)
+    run("seal5.transform.process_settings.transform", path, "--yaml", config, *(["--views"] if use_views else []))
     m = load_model(path)
     assert len(m.sets[set_name].aliases) == count
     output = tmp_path / "generated"
