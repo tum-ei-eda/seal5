@@ -19,6 +19,8 @@
 """PatternGen utils for seal5."""
 
 import difflib
+import json
+import shlex
 import re
 import subprocess
 import time
@@ -32,6 +34,8 @@ from seal5.types import PatchStage
 from seal5.index import File, AppendPatch, NamedPatch, write_index_yaml
 from seal5.riscv_utils import build_riscv_mattr, get_riscv_defaults
 from seal5.tools.pattern_metrics import write_statistics
+from seal5.tools.comparison_checks import comparison_spec
+from seal5.tools.average_checks import average_spec
 from seal5 import utils
 
 logger = Logger("tools")
@@ -156,13 +160,11 @@ def fix_pattern_gen_slice_indices(source: str) -> str:
     )
     source = source.replace(
         "build.CreateAlignedLoad(storageTy, left.ll, llvm::Align(1))",
-        "build.CreateAlignedLoad(storageTy, left.ll, "
-        "llvm::Align(ceil_to_pow2(left.sliceStorageWidth) / 8))",
+        "build.CreateAlignedLoad(storageTy, left.ll, " "llvm::Align(ceil_to_pow2(left.sliceStorageWidth) / 8))",
     )
     source = source.replace(
         "build.CreateAlignedStore(merged, left.ll, llvm::Align(1))",
-        "build.CreateAlignedStore(merged, left.ll, "
-        "llvm::Align(ceil_to_pow2(left.sliceStorageWidth) / 8))",
+        "build.CreateAlignedStore(merged, left.ll, " "llvm::Align(ceil_to_pow2(left.sliceStorageWidth) / 8))",
     )
     return source
 
@@ -293,6 +295,16 @@ def get_pattern_gen_backend_patch(src: Path, llvm_dir: Path, temp_dir: Path):
         paths.extend(
             [(target / "RISCVRegisterInfo.td", "packed_registers"), (target / "RISCVFeatures.td", "packed_features")]
         )
+    # Newer dependencies own these fixes. Import them before marker insertion
+    # rather than replaying CORE-V compatibility patches on the copied backend.
+    if has_packed_simd:
+        for path in (
+            "llvm/lib/CodeGen/MachineVerifier.cpp",
+            "llvm/lib/Target/RISCV/GISel/RISCVPostLegalizerCombiner.cpp",
+            "llvm/lib/Target/RISCV/RISCVCombine.td",
+        ):
+            if (src / path).is_file():
+                paths.append((Path(path), None))
     if (src / "llvm/lib/CodeGen/GlobalISel/PatternGenGISelTable.cpp").is_file():
         paths.extend(
             (Path(path), None)
@@ -345,6 +357,8 @@ def get_pattern_gen_backend_patch(src: Path, llvm_dir: Path, temp_dir: Path):
                 "FeatureGPR32VAdd",
                 "FeatureGPR32VSub",
                 "FeatureGPR32VCmp",
+                "FeatureSeal5Rotate32",
+                "FeatureSeal5MinMax32",
             ):
                 feature = re.search(rf"^def {feature_name}\b.*?;", feature_text, re.MULTILINE | re.DOTALL)
                 if feature is None:
@@ -952,6 +966,64 @@ def run_pattern_gen(
                 ),
             )
             # print("test_content", test_content)
+            # Symmetric CORE-V vector comparisons may use the swapped
+            # predicate/opcode. Validate both source operands and the result
+            # store instead of accepting an unchecked mnemonic alternation.
+            spec = comparison_spec(instr, llvm_instr, mnemonic, dest.read_text(), test_content)
+            signature = re.search(r"(?m)^define [^\n]+", test_content)
+            parameters = re.findall(r"%[\w.]+(?=[,)])", signature.group()) if signature else []
+            if spec is not None and xlen == 32 and parameters == ["%rd", "%rs1.seal5_value", "%rs2.seal5_value"]:
+                helper = dest.with_suffix(".test-cg-compare.py")
+                helper.write_text(Path(__file__).with_name("comparison_checks.py").read_text())
+                command = f"%python %S/{helper.name}"
+                encoded_spec = shlex.quote(json.dumps(spec, separators=(",", ":")))
+                selectors = [("finalize-isel", "-global-isel=0")]
+                if not dag_only:
+                    selectors.append(("instruction-select", "-global-isel=1 -global-isel-abort=1"))
+                header = "; Equivalent vector comparisons require a matching predicate AND operand order.\n"
+                for stop, selector in selectors:
+                    header += (
+                        f"; RUN: llc -mtriple=riscv32 -mattr={mattr} %s {selector} "
+                        f"-stop-after={stop} -o - | {command} mir {encoded_spec}\n"
+                    )
+                    header += (
+                        f"; RUN: llc -mtriple=riscv32 -mattr={mattr} %s {selector} "
+                        f"-o - | {command} asm {encoded_spec}\n"
+                    )
+                test_content = combine_test_fragments(
+                    ll_file,
+                    instr,
+                    header,
+                    "",
+                    "",
+                    checked_functions=pattern_functions,
+                    scalar_inputs=(32, build_dir / "bin" / "opt"),
+                )
+                test_files.append(str(helper))
+            average = average_spec(instr)
+            if average is not None and xlen == 32 and parameters == ["%rd", "%rs1.seal5_value", "%rs2.seal5_value"]:
+                helper = dest.with_suffix(".test-cg-average.py")
+                helper.write_text(Path(__file__).with_name("average_checks.py").read_text())
+                encoded_spec = shlex.quote(json.dumps(average, separators=(",", ":")))
+                selectors = ["-global-isel=0"]
+                if not dag_only:
+                    selectors.append("-global-isel=1 -global-isel-abort=1")
+                header = "; Validate average lowering semantics; exact instruction coverage is separate.\n"
+                for selector in selectors:
+                    header += (
+                        f"; RUN: llc -mtriple=riscv32 -mattr={mattr} %s {selector} "
+                        f"-o - | %python %S/{helper.name} {encoded_spec}\n"
+                    )
+                test_content = combine_test_fragments(
+                    ll_file,
+                    instr,
+                    header,
+                    "",
+                    "",
+                    checked_functions=pattern_functions,
+                    scalar_inputs=(32, build_dir / "bin" / "opt"),
+                )
+                test_files.append(str(helper))
             test_file = ll_file.replace(".ll", ".test-cg.ll")
             with open(test_file, "w") as f:
                 f.write(test_content)

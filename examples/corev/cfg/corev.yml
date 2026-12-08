@@ -90,6 +90,7 @@ patches:
     priority: 0
     file: ../patches/llvm22-fixed-vector-splats.patch
     comment: Allow generic splats for fixed vectors and retain verifier diagnostics
+    onlyif: "not (settings.deps_dir / 'cdsl2llvm/llvm/lib/CodeGen/MachineVerifier.cpp').is_file() or 'Destination type must be a vector' not in (settings.deps_dir / 'cdsl2llvm/llvm/lib/CodeGen/MachineVerifier.cpp').read_text()"
   - name: corev_packed_lane_combines
     target: llvm
     stage: 0
