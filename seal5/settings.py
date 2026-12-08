@@ -696,6 +696,29 @@ class IntrinsicsSettings(YAMLSettings):
 
 
 @dataclass
+class InstructionAliasSettings(YAMLSettings):
+    set_name: str
+    target: str
+    mnemonic: str
+    operands: List[str]
+    fixed: Dict[str, int] = field(default_factory=dict)
+    emit_priority: int = 1
+
+
+@dataclass
+class MnemonicAliasSettings(YAMLSettings):
+    set_name: str
+    target: str
+    mnemonic: str
+
+
+@dataclass
+class AssemblySettings(YAMLSettings):
+    instruction_aliases: List[InstructionAliasSettings] = field(default_factory=list)
+    mnemonic_aliases: List[MnemonicAliasSettings] = field(default_factory=list)
+
+
+@dataclass
 class Seal5Settings(YAMLSettings):
     """Seal5 settings."""
 
@@ -718,6 +741,7 @@ class Seal5Settings(YAMLSettings):
     tools: Optional[ToolsSettings] = None
     metrics: list = field(default_factory=list)
     intrinsics: Optional[IntrinsicsSettings] = None
+    assembly: Optional[AssemblySettings] = None
     lookup_paths: Optional[List[str]] = None
 
     def reset(self):
@@ -748,6 +772,7 @@ class Seal5Settings(YAMLSettings):
             legalization=None,
         )
         self.intrinsics = IntrinsicsSettings()
+        self.assembly = AssemblySettings()
         self.lookup_paths = []
 
     def save(self, dest: Optional[Path] = None):

@@ -52,6 +52,7 @@ FILES = [
     EXAMPLES_DIR / "corev" / "tests" / "mem" / "*.s",
     EXAMPLES_DIR / "corev" / "tests" / "mem" / "*.ll",
     # YAML inputs
+    EXAMPLES_DIR / "corev" / "cfg" / "aliases.yml",
     EXAMPLES_DIR / "corev" / "cfg" / "XCoreVMac.yml",
     EXAMPLES_DIR / "corev" / "cfg" / "XCoreVAlu.yml",
     EXAMPLES_DIR / "corev" / "cfg" / "XCoreVBitmanip.yml",

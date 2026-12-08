@@ -66,6 +66,33 @@ class PackedSIMDImportTests(unittest.TestCase):
         patch = get_pattern_gen_backend_patch(source, native, root)
         return Path(patch.file).read_text()
 
+    def test_updated_backend_imports_capabilities_lane_combiner_and_verifier(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.materialize(root, True)
+            paths = (
+                "llvm/lib/CodeGen/MachineVerifier.cpp",
+                "llvm/lib/Target/RISCV/GISel/RISCVPostLegalizerCombiner.cpp",
+                "llvm/lib/Target/RISCV/RISCVCombine.td",
+            )
+            for path in paths:
+                for tree, text in (("source", "UPDATED_SUPPORT\n"), ("native", "OLD_SUPPORT\n")):
+                    dest = root / tree / path
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    dest.write_text(text)
+            features = root / "source/llvm/lib/Target/RISCV/RISCVFeatures.td"
+            features.write_text(
+                features.read_text()
+                + 'def FeatureSeal5Rotate32 : SubtargetFeature<"rotate", "Rotate", "true", "Rotate">;\n'
+                'def FeatureSeal5MinMax32 : SubtargetFeature<"minmax", "MinMax", "true", "MinMax">;\n'
+            )
+            patch = get_pattern_gen_backend_patch(root / "source", root / "native", root)
+            contents = Path(patch.file).read_text()
+            for path in paths:
+                self.assertIn("b/" + path, contents)
+            for feature in ("FeatureSeal5Rotate32", "FeatureSeal5MinMax32"):
+                self.assertIn("+def " + feature, contents)
+
     def test_packed_import_contains_all_support(self):
         with tempfile.TemporaryDirectory() as folder:
             patch = self.materialize(Path(folder), True)

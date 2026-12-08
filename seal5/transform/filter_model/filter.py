@@ -33,11 +33,13 @@ def get_parser():
     parser.add_argument("--drop-sets", type=str, default=None)
     parser.add_argument("--keep-instructions", type=str, default=None)
     parser.add_argument("--drop-instructions", type=str, default=None)
+    parser.add_argument("--keep-aliases", type=str, default=None)
+    parser.add_argument("--drop-aliases", type=str, default=None)
     parser.add_argument("--keep-opcodes", type=str, default=None)
     parser.add_argument("--drop-opcodes", type=str, default=None)
     parser.add_argument("--keep-encoding-sizes", type=str, default=None)
     parser.add_argument("--drop-encoding-sizes", type=str, default=None)
-    # TODO: filter builtins/aliases
+    # TODO: filter builtins
     parser.add_argument("--log", default="info", choices=["critical", "error", "warning", "info", "debug"])
     parser.add_argument("--output", "-o", type=str, default=None)
     parser.add_argument("--compat", action="store_true")
@@ -54,6 +56,10 @@ def run(args):
     out_path = (top_level.parent / top_level.stem) if args.output is None else args.output
 
     model_obj = load_model(top_level, compat=args.compat)
+    model_obj.assembly_alias_filter = (
+        args.keep_aliases.split(",") if args.keep_aliases else [],
+        args.drop_aliases.split(",") if args.drop_aliases else [],
+    )
 
     # preprocess model
     # print("model", model["sets"]["XCoreVMac"].keys())
@@ -249,6 +255,10 @@ def run(args):
         if len(set_def.instructions) > 0 or len(set_def.extension) > 0
     }
 
+    from seal5.assembly_aliases import resolve_assembly_aliases
+
+    if getattr(model_obj, "settings", None) is not None:
+        resolve_assembly_aliases(model_obj)
     dump_model(model_obj, out_path, compat=args.compat)
 
 

@@ -326,7 +326,14 @@ def main():
                         if args.generate_tests:
                             # for test_file, test_content in test_files.items():
                             for test_file in test_files:
-                                test_artifact = TestFile(
+                                # Python helpers accompany LLVM tests but are not
+                                # standalone lit tests or coverage entries.
+                                artifact_type = (
+                                    File
+                                    if str(test_file).endswith((".test-cg-compare.py", ".test-cg-average.py"))
+                                    else TestFile
+                                )
+                                test_artifact = artifact_type(
                                     f"llvm/test/CodeGen/RISCV/seal5/generated/{pathlib.Path(test_file).name}",
                                     src_path=test_file,
                                 )

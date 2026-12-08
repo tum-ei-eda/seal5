@@ -20,6 +20,7 @@ Welcome to Seal5's documentation!
    seal5-diagrams
    packed-simd
    gnu-toolchain
+   assembly-aliases
 
 
 Indices and tables

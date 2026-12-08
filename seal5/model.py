@@ -9,6 +9,7 @@
 
 import re
 import inspect
+from dataclasses import dataclass, field as dataclass_field
 from enum import IntEnum, Enum, auto
 from typing import Dict, List, Optional, Union
 
@@ -202,8 +203,16 @@ class Seal5Constraint:
         self.description = description
 
 
+@dataclass
 class Seal5Alias:
-    pass
+    """An assembly spelling of a canonical instruction, with no new encoding."""
+
+    target: str
+    mnemonic: str
+    operands: List[str] = dataclass_field(default_factory=list)
+    fixed: Dict[str, int] = dataclass_field(default_factory=dict)
+    emit_priority: int = 1
+    mnemonic_only: bool = False
 
 
 class Seal5InstSetAttribute(Enum):
