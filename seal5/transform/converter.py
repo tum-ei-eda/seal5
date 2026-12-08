@@ -14,6 +14,7 @@ import argparse
 import logging
 import pathlib
 
+from m2isar.metamodel import behav
 from m2isar.metamodel.code_info import CodeInfoBase
 from m2isar.metamodel.utils.expr_preprocessor import process_attributes, process_functions, process_instructions
 
@@ -23,6 +24,15 @@ from seal5.model_utils import load_model, dump_model
 from seal5.logging import Logger
 
 logger = Logger("transform.converter")
+
+
+def normalize_source_loops(model_obj):
+    """Keep Seal5's canonical loop contract across M2-ISA-R versions."""
+    if hasattr(behav, "WhileLoop"):
+        from m2isar.transforms.desugar_loops import desugar_loops
+
+        desugar_loops(model_obj)
+    return model_obj
 
 
 def convert_attrs(attrs, base):
@@ -61,7 +71,7 @@ def run(args):
     out_path = (top_level.parent / top_level.stem) if args.output is None else args.output
 
     # load model
-    model_obj = load_model(top_level, compat=True)
+    model_obj = normalize_source_loops(load_model(top_level, compat=True))
     sets = model_obj.sets
     assert len(sets) > 0, "No sets found in model"
 
