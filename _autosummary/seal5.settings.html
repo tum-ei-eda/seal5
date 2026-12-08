@@ -44,6 +44,7 @@
         </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
               <ul class="current">
 <li class="toctree-l1 current"><a class="reference internal" href="seal5.html">seal5</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="seal5.assembly_aliases.html">seal5.assembly_aliases</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.backends.html">seal5.backends</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.build_cache.html">seal5.build_cache</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.cli.html">seal5.cli</a></li>
@@ -77,6 +78,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../seal5-diagrams.html">Seal5 architecture diagrams</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../packed-simd.html">Packed SIMD: TableGen-first investigation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../gnu-toolchain.html">GNU binutils and GDB backend</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../assembly-aliases.html">Assembly aliases</a></li>
 </ul>
 
         </div>
@@ -121,26 +123,32 @@
 <p class="rubric">Classes</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">CcacheSettings</span></code>([enable, executable, directory])</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">AssemblySettings</span></code>(instruction_aliases, ...)</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">CcacheSettings</span></code>([enable, executable, directory])</p></td>
 <td><p>Seal5 ccache settings.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">ConsoleLoggingSettings</span></code>([level])</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">ConsoleLoggingSettings</span></code>([level])</p></td>
 <td><p>Seal5 console logging settings.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">ExtensionsSettings</span></code>([feature, predicate, ...])</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">ExtensionsSettings</span></code>([feature, predicate, ...])</p></td>
 <td><p>Seal5 extensions settings.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">FileLoggingSettings</span></code>([level, limit, rotate, ...])</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">FileLoggingSettings</span></code>([level, limit, rotate, ...])</p></td>
 <td><p>Seal5 file logging settings.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">FilterSetting</span></code>(keep, drop)</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">FilterSetting</span></code>(keep, drop)</p></td>
 <td><p>Seal5 set/instr/alias/instrinsic/opcode/enc-specific filter settings.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">FilterSettings</span></code>([sets, instructions, ...])</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">FilterSettings</span></code>([sets, instructions, ...])</p></td>
 <td><p>Seal5 filter settings.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">GitSettings</span></code>([author, mail, prefix])</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">GitSettings</span></code>([author, mail, prefix])</p></td>
 <td><p>Seal5 git settings.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">InstructionAliasSettings</span></code>(set_name, target, ...)</p></td>
+<td><p></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">IntrinsicArg</span></code>(arg_name, arg_type[, ...])</p></td>
 <td><p></p></td>
@@ -166,37 +174,40 @@
 <tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">LoggingSettings</span></code>(console, file[, progress])</p></td>
 <td><p>Seal5 logging settings.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">ModelSettings</span></code>([extensions, riscv, passes])</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">MnemonicAliasSettings</span></code>(set_name, target, mnemonic)</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">ModelSettings</span></code>([extensions, riscv, passes])</p></td>
 <td><p>Seal5 model settings.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">PassesSettings</span></code>([skip, only, overrides])</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">PassesSettings</span></code>([skip, only, overrides])</p></td>
 <td><p>Seal5 model-specific passes settings.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">PatchSettings</span></code>(name[, target, stage, ...])</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">PatchSettings</span></code>(name[, target, stage, ...])</p></td>
 <td><p>Seal5 patch settings.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">PatternGenSettings</span></code>([integrated, clone_url, ...])</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">PatternGenSettings</span></code>([integrated, clone_url, ...])</p></td>
 <td><p>Seal5 pattern-gen settings.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">RISCVLegalizerSetting</span></code>([name, types, onlyif])</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">RISCVLegalizerSetting</span></code>([name, types, onlyif])</p></td>
 <td><p>Seal5 riscv legalizer single settings.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">RISCVLegalizerSettings</span></code>([ops])</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">RISCVLegalizerSettings</span></code>([ops])</p></td>
 <td><p>Seal5 riscv legalizer settings.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">RISCVSettings</span></code>([xlen, features, ...])</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">RISCVSettings</span></code>([xlen, features, ...])</p></td>
 <td><p>Seal5 riscv settings.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">Seal5Settings</span></code>(directory, name, meta_dir, ...)</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">Seal5Settings</span></code>(directory, name, meta_dir, ...)</p></td>
 <td><p>Seal5 settings.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">TestSettings</span></code>([paths])</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">TestSettings</span></code>([paths])</p></td>
 <td><p>Seal5 test settings.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">ToolsSettings</span></code>([pattern_gen])</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">ToolsSettings</span></code>([pattern_gen])</p></td>
 <td><p>Seal5 tools settings.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">YAMLSettings</span></code>()</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">YAMLSettings</span></code>()</p></td>
 <td><p>Generic YAMLSettings.</p></td>
 </tr>
 </tbody>

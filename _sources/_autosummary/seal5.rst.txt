@@ -10,6 +10,7 @@
    :toctree:
    :recursive:
 
+   assembly_aliases
    backends
    build_cache
    cli

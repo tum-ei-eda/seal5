@@ -15,6 +15,7 @@ seal5.settings
 
    .. autosummary::
    
+      AssemblySettings
       CcacheSettings
       ConsoleLoggingSettings
       ExtensionsSettings
@@ -22,6 +23,7 @@ seal5.settings
       FilterSetting
       FilterSettings
       GitSettings
+      InstructionAliasSettings
       IntrinsicArg
       IntrinsicDefn
       IntrinsicsSettings
@@ -30,6 +32,7 @@ seal5.settings
       LLVMState
       LLVMVersion
       LoggingSettings
+      MnemonicAliasSettings
       ModelSettings
       PassesSettings
       PatchSettings

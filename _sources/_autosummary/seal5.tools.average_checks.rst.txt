@@ -1,0 +1,17 @@
+seal5.tools.average\_checks
+===========================
+
+.. automodule:: seal5.tools.average_checks
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      average_spec
+      check_selection
+      execute
+      main
+      reference
+      signed_word
+   

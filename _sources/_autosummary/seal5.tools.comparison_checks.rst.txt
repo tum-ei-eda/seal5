@@ -1,0 +1,15 @@
+seal5.tools.comparison\_checks
+==============================
+
+.. automodule:: seal5.tools.comparison_checks
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      check_selection
+      comparison_spec
+      main
+      register
+   

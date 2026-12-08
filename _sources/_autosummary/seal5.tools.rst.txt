@@ -10,8 +10,10 @@ seal5.tools
    :toctree:
    :recursive:
 
+   average_checks
    cdsl2llvm
    cmake
+   comparison_checks
    git
    inject_patches
    llvm

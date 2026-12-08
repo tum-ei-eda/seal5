@@ -1,0 +1,13 @@
+seal5.assembly\_aliases
+=======================
+
+.. automodule:: seal5.assembly_aliases
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      gen_assembly_alias
+      resolve_assembly_aliases
+   
