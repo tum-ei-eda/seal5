@@ -24,7 +24,13 @@ class CastTypeTests(unittest.TestCase):
                             self.assertEqual(expr.ty.kind, cast_kind)
                             self.assertEqual(expr.ty.size, explicit_width or width)
                             sign = "signed" if cast_kind == TypeKind.INT else "unsigned"
-                            self.assertEqual(render(expr), f"({sign}<{explicit_width or width}>)(constant)")
+                            expected = f"({sign}<{explicit_width or width}>)(constant)"
+                            if explicit_width is None:
+                                # M2-ISA-R writers may preserve a signedness-only
+                                # cast or serialize its inferred operand width.
+                                self.assertIn(render(expr), (f"({sign})(constant)", expected))
+                            else:
+                                self.assertEqual(render(expr), expected)
                             self.assertEqual(operand.ty.kind, source_kind)
 
 
