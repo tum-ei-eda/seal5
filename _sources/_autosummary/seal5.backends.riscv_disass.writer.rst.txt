@@ -8,5 +8,6 @@ seal5.backends.riscv\_disass.writer
 
    .. autosummary::
    
+      gen_branch_analysis
       main
    
