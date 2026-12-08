@@ -321,7 +321,9 @@ def generate_patch(models, source):
               print (info->stream, @STYLE@"%llu", (unsigned long long)value);
           }
           continue;
-        }""".replace("@STYLE@", style)
+        }""".replace(
+        "@STYLE@", style
+    )
     if "pd->riscv_gpr_names" in dis:
         dis_hook = dis_hook.replace("riscv_gpr_names[", "pd->riscv_gpr_names[").replace(
             "riscv_fpr_names[value]", "pd->riscv_fpr_names[value]"
@@ -372,7 +374,9 @@ def generate_patch(models, source):
               if (!seal5_valid (value, op)) break;
               ip->insn_opcode |= seal5_insert (value, op);
               continue;
-            }""".replace("@EXPRESSION@", expression).replace(
+            }""".replace(
+            "@EXPRESSION@", expression
+        ).replace(
             "@EXPR_END@", "expr_parse_end" if "expr_parse_end" in gas else "expr_end"
         ),
     )

@@ -29,8 +29,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, help="Directory containing PatternGen .td.out logs")
     args = parser.parse_args()
-    boundaries = [0, 1, 0x7F, 0x80, 0xFF, 0x7FFF, 0x8000, 0xFFFF,
-                  0x7F80FF00, 0x807F00FF, 0x7FFF8000, 0x80007FFF, WORD_MASK]
+    boundaries = [
+        0,
+        1,
+        0x7F,
+        0x80,
+        0xFF,
+        0x7FFF,
+        0x8000,
+        0xFFFF,
+        0x7F80FF00,
+        0x807F00FF,
+        0x7FFF8000,
+        0x80007FFF,
+        WORD_MASK,
+    ]
     rng = random.Random(0)
     samples = [(a, b, c) for a in boundaries for b in boundaries for c in (0, 0x7FFFFFFF, 0x80000000, WORD_MASK)]
     samples += [(rng.getrandbits(32), rng.getrandbits(32), rng.getrandbits(32)) for _ in range(1024)]
