@@ -35,7 +35,7 @@ from seal5.index import File, AppendPatch, NamedPatch, write_index_yaml
 from seal5.riscv_utils import build_riscv_mattr, get_riscv_defaults
 from seal5.tools.pattern_metrics import write_statistics
 from seal5.tools.comparison_checks import comparison_spec
-from seal5.tools.average_checks import average_spec, bitwise_spec
+from seal5.tools.packed_checks import packed_spec
 from seal5 import utils
 
 logger = Logger("tools")
@@ -634,6 +634,7 @@ def run_pattern_gen(
     gisel_table=False,
     num_register_outputs=None,
     may_store=False,
+    gisel_max_expansion_nodes=None,
 ):
     """Excute pattern-gen executable."""
     if not isinstance(build_dir, Path):
@@ -754,6 +755,12 @@ def run_pattern_gen(
             returncode,
             skip_formats=skip_formats,
         )
+    if not skip_patterns and dest.is_file() and gisel_max_expansion_nodes is not None:
+        contents, limited = limit_gisel_expansion(dest.read_text(), gisel_max_expansion_nodes)
+        if limited:
+            dest.write_text(contents)
+            dag_only = True
+            logger.warning("Retaining %s as SelectionDAG-only: GlobalISel expansion budget exceeded", dest.name)
     if not skip_patterns:
         # errs = None
         # opt_ll = None
@@ -1000,15 +1007,16 @@ def run_pattern_gen(
                     scalar_inputs=(32, build_dir / "bin" / "opt"),
                 )
                 test_files.append(str(helper))
-            average = average_spec(instr) or bitwise_spec(instr)
-            if average is not None and xlen == 32 and parameters == ["%rd", "%rs1.seal5_value", "%rs2.seal5_value"]:
-                suffix = "bitwise" if "operation" in average else "average"
-                helper = dest.with_suffix(f".test-cg-{suffix}.py")
-                helper.write_text(Path(__file__).with_name("average_checks.py").read_text())
-                encoded_spec = shlex.quote(json.dumps(average, separators=(",", ":")))
-                selectors = ["-global-isel=0"]
-                if not dag_only:
-                    selectors.append("-global-isel=1 -global-isel-abort=1")
+            packed = packed_spec(instr)
+            if (
+                packed is not None
+                and xlen == 32
+                and parameters in (["%rd", "%rs1.seal5_value"], ["%rd", "%rs1.seal5_value", "%rs2.seal5_value"])
+            ):
+                helper = dest.with_suffix(".test-cg-packed.py")
+                helper.write_text(Path(__file__).with_name("packed_checks.py").read_text())
+                encoded_spec = shlex.quote(json.dumps(packed, separators=(",", ":")))
+                selectors = ["-global-isel=0", "-global-isel=1 -global-isel-abort=1"]
                 header = "; Validate lowering semantics; exact instruction coverage is separate.\n"
                 for selector in selectors:
                     header += (
@@ -1142,6 +1150,39 @@ def lower_branch_patterns_to_riscv(contents):
         contents = contents[:start] + replacement + contents[end:]
         offset = start + len(replacement)
     return ignore_gisel_patterns(contents)
+
+
+def limit_gisel_expansion(contents, maximum):
+    """Bound import of commutative/select scalar trees; retain their DAG rules.
+
+    The budget counts commutative operators and selects in each input tree.
+    This is an opt-in resource policy, not a claim that GlobalISel cannot
+    represent these predicates. Helpers and already excluded rules are retained.
+    """
+    if maximum < 0:
+        raise ValueError("GlobalISel expansion budget must be nonnegative")
+    limited = 0
+
+    def limit(match):
+        nonlocal limited
+        record = match.group()
+        pattern = record[record.index("<") + 1 :]
+        depth = 0
+        for index, character in enumerate(pattern):
+            if character == "(":
+                depth += 1
+            elif character == ")":
+                depth -= 1
+            elif character == "," and depth == 0:
+                pattern = pattern[:index]
+                break
+        if len(re.findall(r"\((?:or|and|xor|add|mul|select|smin|smax|umin|umax)\b", pattern)) <= maximum:
+            return record
+        limited += 1
+        return re.sub(r"\bdef\s*:", "let GISelShouldIgnore = 1 in def :", record, count=1)
+
+    contents = re.sub(r"(?ms)^[ \t]*def\s*:\s*Pat\s*<.*?>\s*;", limit, contents)
+    return contents, limited
 
 
 def ignore_gisel_patterns(contents):

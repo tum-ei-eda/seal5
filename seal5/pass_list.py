@@ -1121,6 +1121,7 @@ def convert_behav_to_tablegen(
     no_extend: bool = True,
     added_complexity: int = 0,
     dag_only_memory: bool = False,
+    gisel_max_expansion_nodes: Optional[int] = None,
     gisel_table: bool = False,
     **_kwargs,
 ):
@@ -1150,6 +1151,8 @@ def convert_behav_to_tablegen(
         args.append("--splitted")
     if dag_only_memory:
         args.append("--dag-only-memory")
+    if gisel_max_expansion_nodes is not None:
+        args.extend(["--gisel-max-expansion-nodes", str(gisel_max_expansion_nodes)])
     if formats:
         args.append("--formats")
     if patterns:

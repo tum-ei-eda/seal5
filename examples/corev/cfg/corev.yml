@@ -31,6 +31,9 @@ passes:
       no_extend: false
       parallel: false
       added_complexity: 1000  # Exercise generated rules even when native rules also match.
+      # Large commutative/select trees cause excessive GlobalISel import expansion.
+      # Keep their SelectionDAG patterns; smaller rules retain both selectors.
+      gisel_max_expansion_nodes: 8
 patches:
   - name: corev_bitwise_pattern_types
     target: llvm

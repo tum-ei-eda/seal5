@@ -136,6 +136,12 @@ def main():
     parser.add_argument("--splitted", action="store_true", help="Split per set and instruction")
     parser.add_argument("--formats", action="store_true", help="Also generate instruction formats")
     parser.add_argument("--dag-only-memory", action="store_true", help="Exclude memory patterns from GlobalISel import")
+    parser.add_argument(
+        "--gisel-max-expansion-nodes",
+        type=int,
+        default=None,
+        help="Keep rules above this expansion-node count SelectionDAG-only",
+    )
     parser.add_argument("--patterns", action="store_true", help="Also generate instruction patterns")
     parser.add_argument("--gisel-table", action="store_true", help="Use the experimental direct GISel matcher backend")
     parser.add_argument(
@@ -277,6 +283,7 @@ def main():
                         dag_only=args.dag_only_memory
                         and (Seal5InstrAttribute.MAY_LOAD in attrs or Seal5InstrAttribute.MAY_STORE in attrs),
                         gisel_table=args.gisel_table,
+                        gisel_max_expansion_nodes=args.gisel_max_expansion_nodes,
                     )
                     if output_file.is_file():
                         if args.patterns:
