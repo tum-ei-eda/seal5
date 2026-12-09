@@ -72,6 +72,7 @@
 <li class="toctree-l3"><a class="reference internal" href="seal5.tools.inject_patches.html">seal5.tools.inject_patches</a></li>
 <li class="toctree-l3"><a class="reference internal" href="seal5.tools.llvm.html">seal5.tools.llvm</a></li>
 <li class="toctree-l3"><a class="reference internal" href="seal5.tools.m2isar.html">seal5.tools.m2isar</a></li>
+<li class="toctree-l3"><a class="reference internal" href="seal5.tools.packed_checks.html">seal5.tools.packed_checks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="seal5.tools.pattern_metrics.html">seal5.tools.pattern_metrics</a></li>
 </ul>
 </li>
@@ -120,29 +121,33 @@
              
   <section id="module-seal5.tools.average_checks">
 <span id="seal5-tools-average-checks"></span><h1>seal5.tools.average_checks<a class="headerlink" href="#module-seal5.tools.average_checks" title="Link to this heading"></a></h1>
-<p>Check emitted RV32 average lowering with a bounded instruction interpreter.</p>
+<p>Check emitted RV32 average and full-word bitwise lowering with a bounded interpreter.</p>
 <p>This validates semantics, not exact custom-instruction utilization. Unknown
 instructions, memory accesses, or control flow fail closed. Only register and
-register-broadcast average wrappers with the scalar test ABI are supported.</p>
+register-broadcast average wrappers and full-word bitwise wrappers with the
+scalar test ABI are supported.</p>
 <p class="rubric">Functions</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
 <tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">average_spec</span></code>(instruction)</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">check_selection</span></code>(contents, spec)</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">bitwise_spec</span></code>(instruction)</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">execute</span></code>(instructions, a, b)</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">check_selection</span></code>(contents, spec)</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">main</span></code>()</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">execute</span></code>(instructions, a, b)</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">reference</span></code>(a, b, bits, signed, mode)</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">main</span></code>()</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">signed_word</span></code>(value)</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">reference</span></code>(a, b, bits, signed, mode)</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">signed_word</span></code>(value)</p></td>
 <td><p></p></td>
 </tr>
 </tbody>

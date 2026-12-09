@@ -9,6 +9,7 @@ seal5.tools.average\_checks
    .. autosummary::
    
       average_spec
+      bitwise_spec
       check_selection
       execute
       main

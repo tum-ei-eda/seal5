@@ -18,4 +18,5 @@ seal5.tools
    inject_patches
    llvm
    m2isar
+   packed_checks
    pattern_metrics

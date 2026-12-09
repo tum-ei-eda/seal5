@@ -17,6 +17,7 @@ seal5.tools.cdsl2llvm
       get_pattern_gen_backend_patch
       get_pattern_gen_patches
       ignore_gisel_patterns
+      limit_gisel_expansion
       lower_branch_patterns_to_riscv
       run_pattern_gen
       scalarize_register_inputs

@@ -148,6 +148,22 @@ additional pattern-gen support; this work currently verifies the transforms
 independently of LLVM pattern generation.</p>
 </section>
 </section>
+<section id="automatic-immediate-specialization">
+<h1>Automatic immediate specialization<a class="headerlink" href="#automatic-immediate-specialization" title="Link to this heading"></a></h1>
+<p>For instructions annotated <code class="docutils literal notranslate"><span class="pre">auto_unroll_imm</span></code>, configure the maximum immediate
+width using a pass override:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">passes</span><span class="p">:</span>
+  <span class="n">overrides</span><span class="p">:</span>
+    <span class="n">handle_auto_unroll_operands</span><span class="p">:</span>
+      <span class="n">max_imm_width</span><span class="p">:</span> <span class="mi">5</span>
+</pre></div>
+</div>
+<p>The default is five bits. The Core-V demo overrides it to six bits. Valid values are integers from zero through six; zero
+disables automatic specialization. Larger immediates remain unspecialized. The
+upper bound reflects the current PatternGen parser limit. Explicit
+<code class="docutils literal notranslate"><span class="pre">is_unroll_imm</span></code> operand annotations are unaffected. The standalone transform
+accepts the same setting as <code class="docutils literal notranslate"><span class="pre">--max-imm-width</span></code>.</p>
+</section>
 
 
            </div>

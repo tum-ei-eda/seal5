@@ -1,0 +1,18 @@
+seal5.tools.packed\_checks
+==========================
+
+.. automodule:: seal5.tools.packed_checks
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      check_selection
+      execute
+      main
+      oracle
+      packed_spec
+      parse
+      signed
+   

@@ -72,6 +72,7 @@
 <li class="toctree-l3"><a class="reference internal" href="seal5.tools.inject_patches.html">seal5.tools.inject_patches</a></li>
 <li class="toctree-l3"><a class="reference internal" href="seal5.tools.llvm.html">seal5.tools.llvm</a></li>
 <li class="toctree-l3"><a class="reference internal" href="seal5.tools.m2isar.html">seal5.tools.m2isar</a></li>
+<li class="toctree-l3"><a class="reference internal" href="seal5.tools.packed_checks.html">seal5.tools.packed_checks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="seal5.tools.pattern_metrics.html">seal5.tools.pattern_metrics</a></li>
 </ul>
 </li>
@@ -151,19 +152,22 @@
 <tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">ignore_gisel_patterns</span></code>(contents)</p></td>
 <td><p>Scope the importer exclusion to Pattern records, preserving helpers.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">lower_branch_patterns_to_riscv</span></code>(contents)</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">limit_gisel_expansion</span></code>(contents, maximum)</p></td>
+<td><p>Bound import of commutative/select scalar trees; retain their DAG rules.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">lower_branch_patterns_to_riscv</span></code>(contents)</p></td>
 <td><p>Match the target BR_CC node produced by RISC-V's BRCOND lowering.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_pattern_gen</span></code>(build_dir, src, dest[, ...])</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_pattern_gen</span></code>(build_dir, src, dest[, ...])</p></td>
 <td><p>Excute pattern-gen executable.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">scalarize_register_inputs</span></code>(contents, xlen, opt)</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">scalarize_register_inputs</span></code>(contents, xlen, opt)</p></td>
 <td><p>Expose synthetic readonly register inputs through the scalar register ABI.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">scalarize_test_inputs</span></code>(contents)</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">scalarize_test_inputs</span></code>(contents)</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">split_minmax_legalizer_actions</span></code>(source)</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">split_minmax_legalizer_actions</span></code>(source)</p></td>
 <td><p>Give each min/max opcode its own legality rules, preserving all rules.</p></td>
 </tr>
 </tbody>
