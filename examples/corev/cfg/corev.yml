@@ -14,6 +14,8 @@ models:
         backend_features: [FeatureSeal5Rotate32]
 passes:
   overrides:
+    handle_auto_unroll_operands:
+      max_imm_width: 6  # Include six-bit SIMD immediates.
     explicit_memory_names:
       enabled: true
     explicit_register_names:

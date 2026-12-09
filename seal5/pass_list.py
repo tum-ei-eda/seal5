@@ -1359,8 +1359,11 @@ def handle_auto_unroll_operands(
     log_level: str = "warning",
     ignore_failing: bool = False,
     use_subprocess: bool = False,
+    max_imm_width: int = 5,
     **kwargs,
 ):
+    if type(max_imm_width) is not int or not 0 <= max_imm_width <= 6:
+        raise ValueError("max_imm_width must be an integer between 0 and 6 (PatternGen limit)")
     input_file = settings.models_dir / f"{input_model}.seal5model"
     assert input_file.is_file(), f"File not found: {input_file}"
     name = input_file.name
@@ -1372,8 +1375,8 @@ def handle_auto_unroll_operands(
         settings.models_dir / name,
         "--log",
         log_level if not verbose else "debug",
-        # "--yaml",
-        # settings.settings_file,
+        "--max-imm-width",
+        str(max_imm_width),
     ]
     if ignore_failing:
         args.append("--ignore-failing")

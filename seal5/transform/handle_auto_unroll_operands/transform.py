@@ -31,10 +31,16 @@ def get_parser():
     parser.add_argument("--output", "-o", type=str, default=None)
     parser.add_argument("--skip-failing", action="store_true")
     parser.add_argument("--compat", action="store_true")
+    parser.add_argument("--max-imm-width", type=int, choices=range(7), default=5,
+                        help="Maximum automatic immediate specialization width (0 disables it; default: 5).")
     return parser
 
 
 def run(args):
+    max_imm_width = getattr(args, "max_imm_width", 5)
+    if type(max_imm_width) is not int or not 0 <= max_imm_width <= 6:
+        raise ValueError("max_imm_width must be an integer between 0 and 6 (PatternGen limit)")
+
     # initialize logging
     logger.setLevel(getattr(logging, args.log.upper()))
 
@@ -60,7 +66,6 @@ def run(args):
                 continue
             imm_width = imm_ty.width
             # PatternGen accepts explicit immediate specialization up to six bits.
-            max_imm_width = 6
             is_small_imm = imm_width <= max_imm_width
             if not is_small_imm:
                 continue
