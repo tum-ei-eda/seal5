@@ -195,6 +195,12 @@ def get_pattern_gen_patches(
         src_path=f"{src}/llvm/lib/CodeGen/GlobalISel/PatternGen.cpp",
     )
     artifacts.append(file_artifact)
+    # Newer PatternGen branches split scalar DAG extraction into private headers.
+    # Older release branches do not contain these helpers.
+    for header in ("ScalarPatternCanonicalization.h", "ScalarDAGPattern.h"):
+        path = f"llvm/lib/CodeGen/GlobalISel/{header}"
+        if (src / path).is_file():
+            artifacts.append(File(path, src_path=str(src / path)))
     graph_extractor = src / "llvm/lib/CodeGen/GlobalISel/PatternGenGISelTable.cpp"
     has_gisel_table = graph_extractor.is_file()
     if has_gisel_table:
