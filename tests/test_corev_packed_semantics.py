@@ -25,7 +25,7 @@ def test_packed_descriptions_against_independent_oracle(tmp_path):
     sources = (ROOT / "XCoreVSimd.core_desc").read_text() + (ROOT / "XCoreVBitmanip.core_desc").read_text()
     blocks = []
     for name in names:
-        match = re.search(r"(?m)^        " + name + r" \{.*?(?=^        CV_|\Z)", sources, re.S)
+        match = re.search(r"(?m)^        " + name + r"(?: \[\[[^\n]*?\]\])* \{.*?(?=^        CV_|\Z)", sources, re.S)
         assert match, name
         # All selected blocks precede another instruction in their source.
         blocks.append(match.group())

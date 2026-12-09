@@ -59,7 +59,8 @@ def run(args):
             if not is_supported:
                 continue
             imm_width = imm_ty.width
-            max_imm_width = 5
+            # PatternGen accepts explicit immediate specialization up to six bits.
+            max_imm_width = 6
             is_small_imm = imm_width <= max_imm_width
             if not is_small_imm:
                 continue
