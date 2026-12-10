@@ -37,6 +37,16 @@ from seal5.logging import Logger
 logger = Logger("backends.patterngen_tablegen_writer")
 
 
+def generated_test_artifact(test_file):
+    """Deploy Python support files without registering them as lit tests."""
+    path = pathlib.Path(test_file)
+    artifact_type = File if path.suffix == ".py" else TestFile
+    return artifact_type(
+        f"llvm/test/CodeGen/RISCV/seal5/generated/{path.name}",
+        src_path=test_file,
+    )
+
+
 def require_packed_simd_feature(contents):
     """Gate typed packed-register rules independently of the ISA extension."""
     if not re.search(r"\bGPR32V[24]\b", contents):
@@ -333,17 +343,7 @@ def main():
                         if args.generate_tests:
                             # for test_file, test_content in test_files.items():
                             for test_file in test_files:
-                                # Python helpers accompany LLVM tests but are not
-                                # standalone lit tests or coverage entries.
-                                artifact_type = (
-                                    File
-                                    if str(test_file).endswith((".test-cg-compare.py", ".test-cg-average.py"))
-                                    else TestFile
-                                )
-                                test_artifact = artifact_type(
-                                    f"llvm/test/CodeGen/RISCV/seal5/generated/{pathlib.Path(test_file).name}",
-                                    src_path=test_file,
-                                )
+                                test_artifact = generated_test_artifact(test_file)
                                 artifacts[set_name].append(test_artifact)
                     else:
                         return False, includes_
