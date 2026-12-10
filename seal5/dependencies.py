@@ -98,6 +98,12 @@ class GitDependency(Dependency):
             repo.remotes.origin.fetch()
             repo.git.checkout(self.ref)
             repo.git.pull("origin", self.ref)
+            # Refresh an existing sparse checkout when imported support grows.
+            # Do not turn a caller-maintained full checkout into a sparse one.
+            if sparse and repo.git.config("--bool", "--get", "core.sparseCheckout", with_exceptions=False) == "true":
+                assert sparse_filter is not None
+                assert isinstance(sparse_filter, list)
+                repo.git.sparse_checkout("set", *sparse_filter)
             return
         logger.debug("Cloning repository: %s", self.clone_url)
         if progress:
@@ -138,6 +144,7 @@ DEFAULT_CDSL2LLVM_DIRS = [
     "llvm/tools/pattern-gen",
     "llvm/lib/CodeGen",
     "llvm/include/llvm/CodeGen",
+    "llvm/include/llvm/Target/GlobalISel",
     "llvm/lib/Target/RISCV",
     "llvm/utils/TableGen",
 ]

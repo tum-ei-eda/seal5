@@ -201,6 +201,16 @@ def get_pattern_gen_patches(
         path = f"llvm/lib/CodeGen/GlobalISel/{header}"
         if (src / path).is_file():
             artifacts.append(File(path, src_path=str(src / path)))
+    if (src / "llvm/lib/CodeGen/GlobalISel/ScalarDAGPattern.h").is_file():
+        # Scalar DAG extraction runs IR optimization passes. Preserve the fork's
+        # component dependencies as well as importing its implementation.
+        artifacts.append(
+            AppendPatch(
+                "llvm/lib/CodeGen/GlobalISel/CMakeLists.txt",
+                content="\nset_property(TARGET LLVMGlobalISel APPEND PROPERTY "
+                "LLVM_LINK_COMPONENTS InstCombine ScalarOpts)\n",
+            )
+        )
     graph_extractor = src / "llvm/lib/CodeGen/GlobalISel/PatternGenGISelTable.cpp"
     has_gisel_table = graph_extractor.is_file()
     if has_gisel_table:
@@ -208,6 +218,26 @@ def get_pattern_gen_patches(
         artifacts.append(File(path, src_path=str(src / path)))
         tables = "llvm/utils/TableGen/PatternGenTables.inc"
         artifacts.append(File(tables, src_path=str(src / tables)))
+        # Preserve the fork's optional custom matcher-table build interface.
+        artifacts.append(
+            AppendPatch(
+                "llvm/utils/TableGen/CMakeLists.txt",
+                content="""
+if(USE_GENERATED_TABLES)
+  target_compile_definitions(llvm-tblgen PRIVATE USE_GENERATED_TABLES)
+endif()
+set(PATTERNGEN_GISEL_TABLES "" CACHE FILEPATH
+    "C++ include containing generated PatternGen GlobalISel matchers")
+if(PATTERNGEN_GISEL_TABLES)
+  if(NOT EXISTS "${PATTERNGEN_GISEL_TABLES}")
+    message(FATAL_ERROR "Missing PatternGen tables: ${PATTERNGEN_GISEL_TABLES}")
+  endif()
+  target_compile_definitions(llvm-tblgen PRIVATE
+    PATTERNGEN_GISEL_TABLES="${PATTERNGEN_GISEL_TABLES}")
+endif()
+""",
+            )
+        )
     file_artifact = AppendPatch(
         "llvm/include/llvm/IR/IntrinsicsRISCV.td",
         content="""
@@ -305,6 +335,7 @@ def get_pattern_gen_backend_patch(src: Path, llvm_dir: Path, temp_dir: Path):
     # rather than replaying CORE-V compatibility patches on the copied backend.
     if has_packed_simd:
         for path in (
+            "llvm/include/llvm/Target/GlobalISel/Combine.td",
             "llvm/lib/CodeGen/MachineVerifier.cpp",
             "llvm/lib/Target/RISCV/GISel/RISCVPostLegalizerCombiner.cpp",
             "llvm/lib/Target/RISCV/RISCVCombine.td",
@@ -328,6 +359,11 @@ def get_pattern_gen_backend_patch(src: Path, llvm_dir: Path, temp_dir: Path):
             if not (src / matcher).is_file():
                 matcher = Path(f"llvm/utils/TableGen/Common/GlobalISel/MatchTable/Matchers.{suffix}")
             paths.append((matcher, None))
+    # Pattern specialization can create thousands of commutative variants.
+    # Import the dependency's indexed equivalence search along with its patterns.
+    dag_patterns = Path("llvm/utils/TableGen/Common/CodeGenDAGPatterns.cpp")
+    if (src / dag_patterns).is_file() and "variantShapeHash" in (src / dag_patterns).read_text():
+        paths.append((dag_patterns, None))
     for path, name in paths:
         original = (llvm_dir / path).read_text()
         if name == "GISel/RISCVLegalizerInfo.cpp" and not has_packed_simd:

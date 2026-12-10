@@ -66,11 +66,27 @@ class PackedSIMDImportTests(unittest.TestCase):
         patch = get_pattern_gen_backend_patch(source, native, root)
         return Path(patch.file).read_text()
 
+    def test_imports_indexed_tablegen_variant_search(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.materialize(root, True)
+            path = Path("llvm/utils/TableGen/Common/CodeGenDAGPatterns.cpp")
+            for tree, text in (("source", "variantShapeHash\nINDEXED_SEARCH\n"), ("native", "LINEAR_SEARCH\n")):
+                dest = root / tree / path
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_text(text)
+            patch = get_pattern_gen_backend_patch(root / "source", root / "native", root)
+            text = Path(patch.file).read_text()
+            self.assertIn(str(path), text)
+            self.assertIn("+INDEXED_SEARCH", text)
+            self.assertIn("-LINEAR_SEARCH", text)
+
     def test_updated_backend_imports_capabilities_lane_combiner_and_verifier(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             self.materialize(root, True)
             paths = (
+                "llvm/include/llvm/Target/GlobalISel/Combine.td",
                 "llvm/lib/CodeGen/MachineVerifier.cpp",
                 "llvm/lib/Target/RISCV/GISel/RISCVPostLegalizerCombiner.cpp",
                 "llvm/lib/Target/RISCV/RISCVCombine.td",
