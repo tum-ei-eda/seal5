@@ -143,10 +143,33 @@ jobs:
           sudo rm -rf /usr/local/share/powershell
           echo "Available storage after:"
           sudo df -h
+      - name: Record runner resources
+        run: |
+          {
+            date -u
+            nproc
+            lscpu
+            free -b
+            df -B1 /tmp
+            for limit in /sys/fs/cgroup/cpu.max /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory.swap.max; do
+              if [ -f "$limit" ]; then
+                echo "$limit"
+                cat "$limit"
+              fi
+            done
+          } > /tmp/seal5-runner-resources.txt
       - name: Run the demo
         run: |
           source .venv/bin/activate
-          VERBOSE=${{ matrix.verbose }} PROGRESS=${{ matrix.progress }} LLVM_REF=${{ github.event.inputs.llvm_ref }} CCACHE=${{ matrix.ccache }} CLONE_DEPTH=${{ github.event.inputs.clone_depth }} BUILD_CONFIG=${{ github.event.inputs.build_config }} IGNORE_ERROR=${{ github.event.inputs.ignore_error }} TEST=${{ matrix.test }} INSTALL=${{ matrix.install }} DEPLOY=${{ matrix.deploy }} EXPORT=${{ matrix.export }} BUILD_CACHE=${{ github.event.inputs.build_cache }} DEST=/tmp/seal5_llvm ${{ steps.ctx.outputs.program }} examples/${{ github.event.inputs.script }}
+          /usr/bin/time -v -o /tmp/seal5-demo-time.txt env VERBOSE=${{ matrix.verbose }} PROGRESS=${{ matrix.progress }} LLVM_REF=${{ github.event.inputs.llvm_ref }} CCACHE=${{ matrix.ccache }} CLONE_DEPTH=${{ github.event.inputs.clone_depth }} BUILD_CONFIG=${{ github.event.inputs.build_config }} IGNORE_ERROR=${{ github.event.inputs.ignore_error }} TEST=${{ matrix.test }} INSTALL=${{ matrix.install }} DEPLOY=${{ matrix.deploy }} EXPORT=${{ matrix.export }} BUILD_CACHE=${{ github.event.inputs.build_cache }} DEST=/tmp/seal5_llvm ${{ steps.ctx.outputs.program }} examples/${{ github.event.inputs.script }}
+      - name: Upload demo resource measurements
+        uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: demo-resources
+          path: |
+            /tmp/seal5-runner-resources.txt
+            /tmp/seal5-demo-time.txt
       - name: Upload Seal5 Logs (after error)
         uses: actions/upload-artifact@v4
         if: ${{ failure() }}
