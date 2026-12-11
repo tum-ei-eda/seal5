@@ -69,7 +69,7 @@ jobs:
         #     llvm-ref: llvmorg-21.1.7
     env:
       SEAL5_NUM_THREADS: 1
-      REPORT: 0
+      REPORT_DIR: reports
       DEPLOY: 0
       EXPORT: 0
       TEST: 1
@@ -175,11 +175,8 @@ jobs:
         run: |
           source .venv/bin/activate
           VERBOSE=${{ env.VERBOSE }} PROGRESS=${{ env.PROGRESS }} LLVM_REF=${{ matrix.llvm-ref }} CCACHE=${{ env.CCACHE }} CLONE_DEPTH=${{ matrix.clone_depth }} BUILD_CONFIG=${{ matrix.build_config }} IGNORE_ERROR=${{ matrix.ignore_error }} TEST=${{ env.TEST }} INSTALL=${{ env.INSTALL }} DEPLOY=${{ env.DEPLOY }} EXPORT=${{ env.EXPORT }} BUILD_CACHE=${{ matrix.build_cache }} DEST=/tmp/seal5_llvm ${{ steps.ctx.outputs.program }} examples/${{ matrix.script }}
-      - name: Generate Reports
+      - name: Summarize Reports
         run: |
-          source .venv/bin/activate
-          seal5 --dir /tmp/seal5_llvm report --dest reports/
-
           # Properties
           echo "### Properties" >> $GITHUB_STEP_SUMMARY
           echo >> $GITHUB_STEP_SUMMARY

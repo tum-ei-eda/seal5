@@ -52,7 +52,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       SEAL5_NUM_THREADS: 1
-      REPORT: 0
+      REPORT_DIR: reports
     strategy:
       matrix:
         python-version: ['3.10']
@@ -182,11 +182,8 @@ jobs:
         run: |
           source .venv/bin/activate
           VERBOSE=${{ matrix.verbose }} PROGRESS=${{ matrix.progress }} LLVM_REF=${{ github.event.inputs.llvm_ref }} CCACHE=${{ matrix.ccache }} CLONE_DEPTH=${{ github.event.inputs.clone_depth }} BUILD_CONFIG=${{ github.event.inputs.build_config }} IGNORE_ERROR=${{ github.event.inputs.ignore_error }} TEST=${{ matrix.test }} INSTALL=${{ matrix.install }} DEPLOY=${{ matrix.deploy }} EXPORT=${{ matrix.export }} BUILD_CACHE=${{ github.event.inputs.build_cache }} DEST=/tmp/seal5_llvm ${{ steps.ctx.outputs.program }} examples/${{ github.event.inputs.script }}
-      - name: Generate Reports
+      - name: Summarize Reports
         run: |
-          source .venv/bin/activate
-          seal5 --dir /tmp/seal5_llvm report --dest reports/
-
           # Properties
           echo "### Properties" >> $GITHUB_STEP_SUMMARY
           echo >> $GITHUB_STEP_SUMMARY

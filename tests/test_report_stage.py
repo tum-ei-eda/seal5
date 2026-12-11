@@ -1,11 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """Tests for the Seal5 report stage."""
 
+import os
 from pathlib import Path
+import subprocess
+import sys
 from types import SimpleNamespace
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
+
+import yaml
 
 from seal5.cli.main import main
 from seal5.flow import Seal5Flow
@@ -98,6 +103,43 @@ class ReportStageTests(unittest.TestCase):
             main(["--dir", "/llvm", "wrapper", "--no-report", "--report-dir", "/reports"])
         self.assertFalse(run.call_args.kwargs["report"])
         self.assertEqual(run.call_args.kwargs["report_dir"], "/reports")
+
+    def test_wrapper_report_defaults_from_environment(self):
+        env = os.environ.copy()
+        env.pop("REPORT", None)
+        env["REPORT_DIR"] = "reports"
+        subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "from unittest.mock import patch\n"
+                "from seal5.cli.main import main\n"
+                "from seal5.wrapper import run_seal5_flow\n"
+                "from inspect import signature\n"
+                "assert signature(run_seal5_flow).parameters['report'].default is True\n"
+                "assert signature(run_seal5_flow).parameters['report_dir'].default == 'reports'\n"
+                "with patch('seal5.cli.wrapper.run_seal5_flow') as run:\n"
+                "    main(['wrapper'])\n"
+                "    assert run.call_args.kwargs['report'] is True\n"
+                "    assert run.call_args.kwargs['report_dir'] == 'reports'\n",
+            ],
+            env=env,
+            check=True,
+        )
+
+    def test_demo_workflows_use_wrapper_reports(self):
+        root = Path(__file__).resolve().parents[1]
+        for name in ("demo.yml", "demo_weekly.yml"):
+            with self.subTest(workflow=name):
+                workflow = yaml.safe_load((root / ".github" / "workflows" / name).read_text())
+                job = workflow["jobs"]["demo"]
+                self.assertNotIn("REPORT", job["env"])
+                self.assertEqual(job["env"]["REPORT_DIR"], "reports")
+                summary = next(step for step in job["steps"] if step.get("name") == "Summarize Reports")
+                self.assertIn("cat reports/properties.md >> $GITHUB_STEP_SUMMARY", summary["run"])
+                self.assertNotIn("seal5 report", summary["run"])
+                upload = next(step for step in job["steps"] if step.get("name") == "Upload Seal5 Reports")
+                self.assertEqual(upload["with"]["path"], "reports/")
 
     def test_wrapper_runs_report_only_when_enabled(self):
         with patch("seal5.wrapper.Seal5Flow") as flow:
