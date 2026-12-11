@@ -670,11 +670,11 @@ class Seal5Flow:
         self.logger.info("Building Seal5 LLVM (%s)", target)
         start = time.time()
         metrics = {}
+        build_dir = self.settings.get_llvm_build_dir(config=config, fallback=True, check=False)
         if config is None:
             config = self.settings.llvm.default_config
         llvm_config = self.settings.llvm.configs.get(config, None)
         assert llvm_config is not None, f"Invalid llvm config: {config}"
-        build_dir = self.settings.get_llvm_build_dir(config=config, fallback=True, check=False)
         cmake_options = llvm_config.options
         ccache_settings = self.settings.llvm.ccache
         if kwargs.get("enable_ccache", False):
@@ -727,6 +727,7 @@ class Seal5Flow:
         """Install Seal5 LLVM."""
         start = time.time()
         metrics = {}
+        build_dir = self.settings.get_llvm_build_dir(config=config, check=True)
         if config is None:
             config = self.settings.llvm.default_config
         # TODO: implement compress?
@@ -744,7 +745,7 @@ class Seal5Flow:
             ccache_settings.enable = True
         llvm.build_llvm(
             Path(self.settings.directory),
-            self.settings.get_llvm_build_dir(config=config, fallback=True, check=True),
+            build_dir,
             cmake_options=cmake_options,
             use_ninja=self.settings.llvm.ninja or kwargs.get("use_ninja", False),
             ccache_settings=ccache_settings,
@@ -1140,8 +1141,6 @@ class Seal5Flow:
         start = time.time()
         metrics = {}
         unsupported_tests = []
-        if config is None:
-            config = self.settings.llvm.default_config
         test_paths = self.settings.test.paths
         if len(test_paths) == 0:
             self.logger.warning("No test paths have been specified!")
