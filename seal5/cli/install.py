@@ -29,6 +29,7 @@ def add_install_options(parser):
     install_parser = parser.add_argument_group("install options")
     install_parser.add_argument("--cmake-extra-args", default=None, help="Additional CMake arguments.")
     install_parser.add_argument("--reduced", action="store_true", help="Build/install only ISAAC tools.")
+    install_parser.add_argument("--strip", action="store_true", help="Strip installed binaries.")
     install_parser.add_argument(
         "--config",
         default=None,
@@ -64,4 +65,5 @@ def handle(args):
         enable_ccache=args.ccache,
         cmake_extra_args=args.cmake_extra_args,
         reduced=args.reduced,
+        strip=args.strip,
     )

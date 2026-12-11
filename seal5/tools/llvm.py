@@ -205,6 +205,7 @@ def build_llvm(
     skip_configure: bool = False,
     cmake_extra_args: Optional[Union[str, List[str]]] = None,
     reduced: bool = False,
+    strip: bool = False,
 ):
     if cmake_options is None:
         cmake_options = {}
@@ -265,7 +266,7 @@ def build_llvm(
     ]
     if install:
         assert target is None
-        do_strip = str(cmake_options.get("CMAKE_INSTALL_DO_STRIP", False)).upper() in (
+        do_strip = strip or str(cmake_options.get("CMAKE_INSTALL_DO_STRIP", False)).upper() in (
             "1",
             "ON",
             "TRUE",
