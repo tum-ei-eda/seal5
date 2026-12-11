@@ -15,6 +15,7 @@ seal5.tools
    cmake
    comparison_checks
    git
+   immediate_tests
    inject_patches
    llvm
    m2isar

@@ -1,0 +1,14 @@
+seal5.tools.immediate\_tests
+============================
+
+.. automodule:: seal5.tools.immediate_tests
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      immediate_combinations
+      immediate_values
+      specialize_immediate_tests
+   

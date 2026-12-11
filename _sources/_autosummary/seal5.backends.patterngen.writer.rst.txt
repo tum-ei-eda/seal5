@@ -13,4 +13,5 @@ seal5.backends.patterngen.writer
       main
       require_packed_simd_feature
       require_register_pair_feature
+      test_generation_summary
    

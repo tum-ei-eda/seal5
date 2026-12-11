@@ -1,0 +1,154 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test coverage and validation evidence &mdash; Seal5 v0.1.2 documentation</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=69c7a37b"></script>
+      <script src="_static/doctools.js?v=9bcbadda"></script>
+      <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            Seal5
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="_autosummary/seal5.html">seal5</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="readme.html">Seal5</a></li>
+<li class="toctree-l1"><a class="reference internal" href="seal5-diagrams.html">Seal5 architecture diagrams</a></li>
+<li class="toctree-l1"><a class="reference internal" href="packed-simd.html">Packed SIMD: TableGen-first investigation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="gnu-toolchain.html">GNU binutils and GDB backend</a></li>
+<li class="toctree-l1"><a class="reference internal" href="assembly-aliases.html">Assembly aliases</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">Seal5</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Test coverage and validation evidence</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/test-coverage.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="test-coverage-and-validation-evidence">
+<h1>Test coverage and validation evidence<a class="headerlink" href="#test-coverage-and-validation-evidence" title="Link to this heading"></a></h1>
+<p>Coverage is based on the latest recorded test attempt, not a filesystem scan.
+An absent entry means no test result was recorded; it does not prove that no
+file exists in a source checkout. <code class="docutils literal notranslate"><span class="pre">expected_file</span></code> gives the canonical naming
+convention; recognized manual mnemonic names can differ.</p>
+<p>The existing <code class="docutils literal notranslate"><span class="pre">coverage</span></code> column measures presence against the requirement
+policy. It must not be interpreted as passing validation. Detailed CSV and
+Markdown reports additionally list <code class="docutils literal notranslate"><span class="pre">test_files</span></code>, <code class="docutils literal notranslate"><span class="pre">validation</span></code> and the
+pass/fail/unsupported counts. A failed test remains failed; an unsupported test
+is not counted as passing. Mixed passing and unsupported tests are <code class="docutils literal notranslate"><span class="pre">partial</span></code>.</p>
+<p>LLVM-IR code generation has separate <code class="docutils literal notranslate"><span class="pre">sdag_validation</span></code> and
+<code class="docutils literal notranslate"><span class="pre">gisel_validation</span></code> columns. Legacy combined-selector files remain unclassified:
+the report cannot infer which selector ran from their names. A passing legacy
+file therefore does not imply separately measured selector coverage.</p>
+<p>Compact reports include <code class="docutils literal notranslate"><span class="pre">n_missing_required</span></code> and <code class="docutils literal notranslate"><span class="pre">missing_required_files</span></code>.
+Codegen coverage is one requirement satisfied by any C, LLVM-IR or MIR input
+test (<code class="docutils literal notranslate"><span class="pre">test_fmt=c|ll|mir</span></code>). These formats are alternatives, not three separate
+requirements. <code class="docutils literal notranslate"><span class="pre">observed_formats</span></code> and <code class="docutils literal notranslate"><span class="pre">test_files</span></code> preserve the actual evidence.
+Selector-specific states remain informational when the requirement is satisfied
+by a C/MIR or legacy combined-selector test.</p>
+<p>Symbolic immediate operands are tested using constant-input copies of the semantic
+LLVM IR. Production TableGen patterns and source IR remain unchanged. Values up
+to six bits are enumerated; larger domains use boundaries, zero, and powers of
+two and their neighbors. Multi-operand products are capped at 256 variants,
+using deterministic samples when enumeration exceeds the cap. LLVM O3 runs
+before selection, including simplification of encoded assumptions. Impossible
+or poison-only variants are excluded and recorded, never counted as passes.
+This sampling does not establish exhaustive coverage of wider domains.</p>
+<p>Each invocation writes a <code class="docutils literal notranslate"><span class="pre">.test-generation.json</span></code> manifest with selected
+constants, excluded variants and generation status/reason. PatternGen CSV and
+Markdown reports include generation status, reason and variant count. Coverage
+reports use these manifests through the run’s PatternGen measurements to
+distinguish generation failures/skips from generated tests without execution
+results. Old runs without this evidence remain unclassified.</p>
+<p>Exact mnemonic checks remain the default. Recognized identity cases validate
+writeback. Packed immediate add/sub and supported aliases use the bounded
+semantic interpreter, reporting exact and equivalent variant counts separately.
+Unknown aliases fail closed. These checks are not a formal ISA proof.</p>
+<p>The feature follows the existing <code class="docutils literal notranslate"><span class="pre">generate_tests</span></code> setting. Constant-input
+tests currently require one register output and no memory effects; unsupported
+shapes are reported as skipped. Comparison checks include values immediately
+around the selected threshold to reject off-by-one aliases. Exact versus
+validated-equivalent counts appear in semantic-checker output; lit pass/fail
+remains the coverage report’s execution evidence.</p>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2024, TUM Department of Electrical and Computer Engineering - Chair of Electronic Design Automation.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

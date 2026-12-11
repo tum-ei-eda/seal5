@@ -8,6 +8,7 @@ seal5.backends.report.test\_results.writer
 
    .. autosummary::
    
+      coverage_evidence
       latest_test_metrics
       main
       selector_counts
