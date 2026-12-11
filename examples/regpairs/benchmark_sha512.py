@@ -6,6 +6,7 @@ Supply library/sha512.c from the mbedtls-2.28.10 tag. Only dependencies are
 shimmed; the compression function and round constants are extracted unchanged.
 The measurement counts retired instructions, not hardware cycles.
 """
+
 import argparse
 import hashlib
 import json

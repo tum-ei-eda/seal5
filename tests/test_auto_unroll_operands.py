@@ -21,14 +21,20 @@ def test_automatic_specialization_respects_configured_limit(monkeypatch, tmp_pat
     operands = {"five": operand(5), "six": operand(6), "seven": operand(7), "register": operand(5, False)}
     instruction = SimpleNamespace(name="SIMD", attributes={Seal5InstrAttribute.AUTO_UNROLL_IMM: []}, operands=operands)
     ordinary = SimpleNamespace(name="ordinary", attributes={}, operands={"six": operand(6)})
-    model = SimpleNamespace(sets={"test": SimpleNamespace(name="test", instructions={"SIMD": instruction, "ordinary": ordinary})})
+    model = SimpleNamespace(
+        sets={"test": SimpleNamespace(name="test", instructions={"SIMD": instruction, "ordinary": ordinary})}
+    )
     saved = []
     monkeypatch.setattr(transform, "load_model", lambda *a, **k: model)
     monkeypatch.setattr(transform, "dump_model", lambda result, *a, **k: saved.append(result))
     transform.run(
         SimpleNamespace(
-            top_level=str(tmp_path / "input.seal5model"), output=None, compat=False, log="error", skip_failing=False,
-            max_imm_width=limit
+            top_level=str(tmp_path / "input.seal5model"),
+            output=None,
+            compat=False,
+            log="error",
+            skip_failing=False,
+            max_imm_width=limit,
         )
     )
     selected = {name for name, op in operands.items() if Seal5OperandAttribute.IS_UNROLL_IMM in op.attributes}
@@ -53,11 +59,13 @@ def test_yaml_override_reaches_transform(monkeypatch, tmp_path):
     )
     (tmp_path / "test.seal5model").touch()
     saved = []
-    monkeypatch.setattr(entrypoint, "HandleAutoUnrollOperands",
-                        lambda argv: saved.append(transform.get_parser().parse_args(argv)))
+    monkeypatch.setattr(
+        entrypoint, "HandleAutoUnrollOperands", lambda argv: saved.append(transform.get_parser().parse_args(argv))
+    )
     runtime_settings = SimpleNamespace(models_dir=tmp_path, save=lambda: None)
     pass_list.handle_auto_unroll_operands(
-        "test", settings=runtime_settings,
+        "test",
+        settings=runtime_settings,
         **settings.passes.overrides["handle_auto_unroll_operands"],
     )
     assert saved[0].max_imm_width == 5

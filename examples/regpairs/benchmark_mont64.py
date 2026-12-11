@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """Measure and optionally profile unchanged Embench aha-mont64 with RV32 pairs."""
+
 import argparse
 import collections
 import hashlib

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Import packed support completely while retaining the legacy scalar path."""
+
 from pathlib import Path
 import tempfile
 import difflib

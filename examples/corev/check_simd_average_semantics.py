@@ -59,8 +59,7 @@ def main():
             name = f"check_{path.stem}_{index}"
             checks[name] = word(reference(a, b, bits, signed, mode))
             b_arg = f"i32 {word(b)}" if mode == "SCI" else "ptr %rs2"
-            pieces.append(
-                f"""define i32 @{name}() {{
+            pieces.append(f"""define i32 @{name}() {{
   %rd = alloca i32
   %rs1 = alloca i32
   %rs2 = alloca i32
@@ -69,8 +68,7 @@ def main():
   call void @impl{path.stem}(ptr %rd, ptr %rs1, {b_arg})
   %result = load i32, ptr %rd
   ret i32 %result
-}}"""
-            )
+}}""")
     assert len({name.rsplit("_", 1)[0] for name in checks}) == 12, "Expected all 12 average forms"
     result = subprocess.run(
         [args.opt, "-S", "-passes=default<O2>", "-o", "-"],

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Exercise weekly demo inputs before starting expensive LLVM builds."""
+
 from pathlib import Path
 import subprocess
 import sys

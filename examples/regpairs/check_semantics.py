@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """Check extracted pair behavior with independent constant-folded reference cases."""
+
 import argparse
 from pathlib import Path
 import random
@@ -70,8 +71,7 @@ def main():
             fn = f"check_{name}_{n}"
             checks[fn] = expected
             rhs = f"i32 {b}" if immediate else "ptr %b"
-            pieces.append(
-                f"""define i64 @{fn}() {{
+            pieces.append(f"""define i64 @{fn}() {{
  %rd = alloca i64, align 8
  %a = alloca i64, align 8
  %b = alloca i64, align 8
@@ -80,8 +80,7 @@ def main():
  call void @impl{name}(ptr %rd, ptr %a, {rhs})
  %r = load i64, ptr %rd, align 8
  ret i64 %r
-}}"""
-            )
+}}""")
     source = args.output / "semantics.ll"
     source.write_text("\n".join(pieces))
     result = subprocess.run([args.opt, "-S", "-passes=default<O2>", source], check=True, capture_output=True, text=True)

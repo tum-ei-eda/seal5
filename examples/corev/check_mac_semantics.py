@@ -89,8 +89,7 @@ for path in paths:
             if is_specialized:
                 callee = specialized
             call_args = "" if is_specialized or name in ["MAC", "MSU"] else f", i32 {shift}"
-            pieces.append(
-                f"""define i32 @{fn}() {{
+            pieces.append(f"""define i32 @{fn}() {{
  %rd=alloca i32
  %a=alloca i32
  %b=alloca i32
@@ -100,8 +99,7 @@ for path in paths:
  call void @{callee}(ptr %rd, ptr %a, ptr %b{call_args})
  %v=load i32, ptr %rd
  ret i32 %v
-}}"""
-            )
+}}""")
 text = "declare void @llvm.assume(i1)\n" + "\n".join(pieces)
 with TemporaryDirectory() as directory:
     src = Path(directory) / "mac-semantics.ll"

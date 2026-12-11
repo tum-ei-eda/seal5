@@ -1,4 +1,5 @@
 """Dotted model basenames must survive transform serialization."""
+
 import pickle
 from pathlib import Path
 import tempfile

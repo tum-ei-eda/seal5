@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """Execute builtin/intrinsic pair code with an independent RV32 Spike model."""
+
 import argparse
 import json
 from pathlib import Path
