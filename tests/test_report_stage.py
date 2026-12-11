@@ -1,13 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0
 """Tests for the Seal5 report stage."""
 
+import os
 from pathlib import Path
+import subprocess
+import sys
 from types import SimpleNamespace
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
+import yaml
+
+from seal5.cli.main import main
 from seal5.flow import Seal5Flow
+from seal5.wrapper import run_seal5_flow
 
 
 class ReportStageTests(unittest.TestCase):
@@ -84,6 +91,81 @@ class ReportStageTests(unittest.TestCase):
                 model.unlink()
             with self.assertRaisesRegex(RuntimeError, "No Seal5 models found"):
                 flow.report()
+
+    def test_report_cli_forwards_destination(self):
+        with patch("seal5.cli.report.Seal5Flow") as flow:
+            main(["--dir", "/llvm", "--name", "demo", "--verbose", "report", "--dest", "/reports"])
+        flow.assert_called_once_with("/llvm", name="demo")
+        flow.return_value.report.assert_called_once_with(dest="/reports", verbose=True)
+
+    def test_wrapper_cli_forwards_report_options(self):
+        with patch("seal5.cli.wrapper.run_seal5_flow") as run:
+            main(["--dir", "/llvm", "wrapper", "--no-report", "--report-dir", "/reports"])
+        self.assertFalse(run.call_args.kwargs["report"])
+        self.assertEqual(run.call_args.kwargs["report_dir"], "/reports")
+
+    def test_wrapper_report_defaults_from_environment(self):
+        env = os.environ.copy()
+        env.pop("REPORT", None)
+        env["REPORT_DIR"] = "reports"
+        subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "from unittest.mock import patch\n"
+                "from seal5.cli.main import main\n"
+                "from seal5.wrapper import run_seal5_flow\n"
+                "from inspect import signature\n"
+                "assert signature(run_seal5_flow).parameters['report'].default is True\n"
+                "assert signature(run_seal5_flow).parameters['report_dir'].default == 'reports'\n"
+                "with patch('seal5.cli.wrapper.run_seal5_flow') as run:\n"
+                "    main(['wrapper'])\n"
+                "    assert run.call_args.kwargs['report'] is True\n"
+                "    assert run.call_args.kwargs['report_dir'] == 'reports'\n",
+            ],
+            env=env,
+            check=True,
+        )
+
+    def test_demo_workflows_use_wrapper_reports(self):
+        root = Path(__file__).resolve().parents[1]
+        for name in ("demo.yml", "demo_weekly.yml"):
+            with self.subTest(workflow=name):
+                workflow = yaml.safe_load((root / ".github" / "workflows" / name).read_text())
+                job = workflow["jobs"]["demo"]
+                self.assertNotIn("REPORT", job["env"])
+                self.assertEqual(job["env"]["REPORT_DIR"], "reports")
+                summary = next(step for step in job["steps"] if step.get("name") == "Summarize Reports")
+                self.assertIn("cat reports/properties.md >> $GITHUB_STEP_SUMMARY", summary["run"])
+                self.assertNotIn("seal5 report", summary["run"])
+                upload = next(step for step in job["steps"] if step.get("name") == "Upload Seal5 Reports")
+                self.assertEqual(upload["with"]["path"], "reports/")
+
+    def test_wrapper_runs_report_only_when_enabled(self):
+        with patch("seal5.wrapper.Seal5Flow") as flow:
+            flow.return_value.repo = None
+            options = dict(
+                dest="/llvm",
+                reset=False,
+                init=False,
+                load=False,
+                setup=False,
+                build=False,
+                transform=False,
+                generate=False,
+                patch=False,
+                skip_patterns=True,
+                test=False,
+                install=False,
+                deploy=False,
+                export=False,
+                rerun=False,
+            )
+            run_seal5_flow([], report=True, report_dir="/reports", verbose=True, **options)
+            flow.return_value.report.assert_called_once_with(dest="/reports", verbose=True)
+            flow.return_value.report.reset_mock()
+            run_seal5_flow([], report=False, **options)
+            flow.return_value.report.assert_not_called()
 
 
 if __name__ == "__main__":
