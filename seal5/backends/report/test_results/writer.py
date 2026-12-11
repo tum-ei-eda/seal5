@@ -24,6 +24,22 @@ from seal5.logging import Logger
 logger = Logger("backends.test_results_writer")
 
 
+def test_selector(filename):
+    """Legacy combined-selector tests deliberately remain unclassified."""
+    for selector in ("sdag", "gisel"):
+        if str(filename).endswith(f".test-cg-{selector}.ll"):
+            return selector
+    return "unspecified"
+
+
+def selector_counts(rows):
+    return {
+        f"{selector}_{result.lower()}": sum(row["selector"] == selector and row["result"] == result for row in rows)
+        for selector in ("sdag", "gisel")
+        for result in ("PASS", "FAIL", "UNSUPPORTED")
+    }
+
+
 def latest_test_metrics(metrics):
     """Report the latest attempt when a saved build is tested again."""
     for stages_metrics in reversed(metrics):
@@ -87,6 +103,8 @@ def main():
             if not rest.startswith("test"):
                 return None
             test_type = rest[5:]
+            if test_type in ("cg-sdag", "cg-gisel"):
+                test_type = "cg"
             if len(test_type) == 0:
                 test_type = None
             return instr_name, test_type, test_fmt
@@ -348,6 +366,8 @@ def main():
         }
         results_data.append(data_)
 
+    for row in results_data:
+        row["selector"] = test_selector(row["test_file"])
     results_df = pd.DataFrame(results_data)
 
     if args.compact and len(results_df) > 0:
@@ -371,6 +391,7 @@ def main():
                 "set": group[1],
                 "xlen": group[2],
                 "instr": group[3],
+                **selector_counts(group_df.to_dict("records")),
                 "n_pass": n_pass,
                 "n_fail": n_fail,
                 "n_tests": n_tests,

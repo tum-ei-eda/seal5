@@ -91,8 +91,9 @@ def allow_equivalent_zero_specializations(directory, instructions):
     for instruction in instructions:
         dest = pathlib.Path(directory) / f"{instruction.name}.td"
         output = pathlib.Path(str(dest) + ".out")
-        test = dest.with_suffix(".test-cg.ll")
-        if not all(path.is_file() for path in (dest, output, test)):
+        tests = [dest.with_suffix(suffix) for suffix in (".test-cg.ll", ".test-cg-sdag.ll", ".test-cg-gisel.ll")]
+        tests = [test for test in tests if test.is_file()]
+        if not tests or not all(path.is_file() for path in (dest, output)):
             continue
         td = dest.read_text()
         if not all(
@@ -112,7 +113,8 @@ def allow_equivalent_zero_specializations(directory, instructions):
             if name != function or pattern.count("(") != pattern.count(")"):
                 continue
             key = (predicates.group(1), constraints.group(1), outputs.group(1), " ".join(pattern.split()))
-            groups.setdefault(key, []).append((test, function, target.group(1), mnemonic))
+            for test in tests:
+                groups.setdefault(key, []).append((test, function, target.group(1), mnemonic))
     for entries in groups.values():
         targets = sorted({entry[2] for entry in entries})
         mnemonics = sorted({entry[3] for entry in entries})

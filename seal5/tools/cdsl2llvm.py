@@ -33,9 +33,10 @@ from seal5.settings import PatchSettings
 from seal5.types import PatchStage
 from seal5.index import File, AppendPatch, NamedPatch, write_index_yaml
 from seal5.riscv_utils import build_riscv_mattr, get_riscv_defaults
-from seal5.tools.pattern_metrics import write_statistics
+from seal5.tools.pattern_metrics import write_statistics, record_gisel_expansion_budget
 from seal5.tools.comparison_checks import comparison_spec
 from seal5.tools.packed_checks import packed_spec
+from seal5.testgen_utils import identity_test_checks, selector_test_contents
 from seal5 import utils
 
 logger = Logger("tools")
@@ -797,12 +798,19 @@ def run_pattern_gen(
             returncode,
             skip_formats=skip_formats,
         )
+    limited = 0
     if not skip_patterns and dest.is_file() and gisel_max_expansion_nodes is not None:
         contents, limited = limit_gisel_expansion(dest.read_text(), gisel_max_expansion_nodes)
         if limited:
             dest.write_text(contents)
             dag_only = True
-            logger.warning("Retaining %s as SelectionDAG-only: GlobalISel expansion budget exceeded", dest.name)
+            logger.warning(
+                "Retaining %d pattern(s) in %s as SelectionDAG-only: GlobalISel expansion budget exceeded",
+                limited,
+                dest.name,
+            )
+    if skip_patterns or dest.is_file():
+        record_gisel_expansion_budget(dest, gisel_max_expansion_nodes, limited)
     if not skip_patterns:
         # errs = None
         # opt_ll = None
@@ -1075,10 +1083,11 @@ def run_pattern_gen(
                     scalar_inputs=(32, build_dir / "bin" / "opt"),
                 )
                 test_files.append(str(helper))
-            test_file = ll_file.replace(".ll", ".test-cg.ll")
-            with open(test_file, "w") as f:
-                f.write(test_content)
-            test_files += [test_file]
+            test_content = identity_test_checks(test_content, xlen)
+            for selector, contents in selector_test_contents(test_content, dag_only).items():
+                test_file = ll_file.replace(".ll", f".test-cg-{selector}.ll")
+                Path(test_file).write_text(contents)
+                test_files.append(test_file)
         # input(">")
         # print("G")
         # else:

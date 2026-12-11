@@ -112,10 +112,12 @@ class ComparisonChecksTests(unittest.TestCase):
                 patch("seal5.tools.cdsl2llvm.scalarize_register_inputs", side_effect=lambda text, *args: text),
             ):
                 files = run_pattern_gen(root, src, dest, xlen=32, mattr="+m,+gpr32v", immediate_operands=[])
-            self.assertEqual(len(files), 2)
-            contents = dest.with_suffix(".test-cg.ll").read_text()
+            self.assertEqual(len(files), 3)
+            contents = dest.with_suffix(".test-cg-sdag.ll").read_text()
             self.assertIn("-global-isel=0", contents)
-            self.assertIn("-global-isel=1 -global-isel-abort=1", contents)
+            self.assertNotIn("-global-isel=1", contents)
+            gisel = dest.with_suffix(".test-cg-gisel.ll").read_text()
+            self.assertIn("-global-isel=1 -global-isel-abort=1", gisel)
             self.assertIn("compare.py mir", contents)
             self.assertIn("compare.py asm", contents)
             self.assertNotIn("FileCheck", contents)

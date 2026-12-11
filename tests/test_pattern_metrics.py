@@ -50,6 +50,74 @@ class PatternMetricsTests(unittest.TestCase):
                 self.assertIsNone(row["n_tablegen_patterns_imported"])
                 self.assertIsNone(row["n_tablegen_patterns_matched"])
 
+    def test_budget_exclusions_survive_generation_and_reports(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "bin").mkdir()
+            (root / "bin/pattern-gen").touch()
+            dest = root / "M" / "S" / "ADD.td"
+            dest.parent.mkdir(parents=True)
+            small = "def : Pat<(add GPR:$a, GPR:$b), (ADD GPR:$a, GPR:$b)>;\n"
+            large = "def : Pat<(add (add GPR:$a, GPR:$b), GPR:$b), (ADD GPR:$a, GPR:$b)>;\n"
+            output = OUTPUT.replace("ADD [add]", "ADD")
+
+            def generate(*args, **kwargs):
+                dest.write_text(small + large)
+                dest.with_suffix(".ll").write_text("; generated IR\n")
+                kwargs["handle_exit"](0, output)
+                return output
+
+            for budget, expected in ((1, 1), (2, 0), (None, 0)):
+                with self.subTest(budget=budget), patch.object(cdsl2llvm.utils, "exec_getout", side_effect=generate):
+                    cdsl2llvm.run_pattern_gen(root, root / "ADD.core_desc", dest, gisel_max_expansion_nodes=budget)
+                stats = yaml.safe_load(Path(str(dest) + ".stats").read_text())["seal5"]
+                self.assertEqual(stats["gisel_max_expansion_nodes"], budget)
+                self.assertEqual(dest.read_text().count("GISelShouldIgnore = 1"), expected)
+                rows = collect_measurements(root / "M")
+                self.assertEqual(len(rows), 1)
+                for row in report_rows(rows):
+                    self.assertEqual(row["n_gisel_budget_excluded_patterns"], expected)
+                    self.assertEqual(row["n_gisel_budget_limited_instructions"], expected)
+                    self.assertEqual(row["n_success"], 1)
+                    self.assertEqual(row["n_failed"], 0)
+                    self.assertEqual(row["n_tablegen_patterns"], 2)
+                    self.assertIsNone(row["n_tablegen_patterns_imported"])
+                # Current manifests must preserve the same measured counts.
+                manifest = dest.parent.parent / "pattern_gen_manifest.json"
+                manifest.write_text(json.dumps({"schema_version": 1, "instructions": rows}))
+                self.assertEqual(collect_measurements(root / "M"), rows)
+                manifest.unlink()
+
+    def test_old_manifests_do_not_hide_missing_budget_evidence(self):
+        with TemporaryDirectory() as directory:
+            dest = Path(directory) / "A.td"
+            write_statistics(dest, OUTPUT, 1)
+            old = {
+                "model": "M",
+                "set": "S",
+                "instruction": "A",
+                "mode": "tablegen",
+                "status": "success",
+                **instruction_metrics(dest, "tablegen", "success"),
+            }
+            for key in ("n_gisel_budget_excluded_patterns", "n_gisel_budget_limited_instructions"):
+                del old[key]
+            new = {
+                **old,
+                "instruction": "B",
+                "n_gisel_budget_excluded_patterns": 3,
+                "n_gisel_budget_limited_instructions": 1,
+            }
+            for members in ([old, new], [new, old]):
+                report = report_rows(members)
+                for total in (row for row in report if row["scope"] != "instruction"):
+                    self.assertIsNone(total["n_gisel_budget_excluded_patterns"])
+                    self.assertEqual(total["n_gisel_budget_excluded_patterns_known"], 3)
+                    self.assertEqual(total["n_gisel_budget_excluded_patterns_unreported_instructions"], 1)
+                    self.assertIsNone(total["n_gisel_budget_limited_instructions"])
+                    self.assertEqual(total["n_gisel_budget_limited_instructions_known"], 1)
+            self.assertNotIn("n_gisel_budget_excluded_patterns", old)
+
     def test_direct_entry_permutations(self):
         table = (
             "for (int R_0 = 0; R_0 < 2; R_0++)\n"

@@ -76,7 +76,7 @@ class PatternGenTestGenerationTests(unittest.TestCase):
 
             with patch("seal5.tools.cdsl2llvm.utils.exec_getout", side_effect=execute):
                 files = run_pattern_gen(root, source, destination, xlen=32, mattr="+m", immediate_operands=["imm"])
-            self.assertEqual(len(files), 1)
+            self.assertEqual(len(files), 2)
             contents = Path(files[0]).read_text()
             self.assertIn("define void @implTEST_0", contents)
             self.assertNotIn("MIR-LABEL: name: implTEST_0", contents)
@@ -85,9 +85,7 @@ class PatternGenTestGenerationTests(unittest.TestCase):
     def test_constant_specializations_do_not_require_an_instruction_match(self):
         with tempfile.TemporaryDirectory() as directory:
             ir = Path(directory) / "test.ll"
-            ir.write_text(
-                "define void @implTEST_0() {\n  ret void\n}\n" "define void @implTEST_1() {\n  ret void\n}\n"
-            )
+            ir.write_text("define void @implTEST_0() {\n  ret void\n}\n" "define void @implTEST_1() {\n  ret void\n}\n")
             result = combine_test_fragments(
                 ir,
                 "TEST_1",
@@ -243,7 +241,7 @@ class PatternGenTestGenerationTests(unittest.TestCase):
     def test_rv64_result_store(self):
         with tempfile.TemporaryDirectory() as directory:
             files = self.generate(directory, xlen=64, pattern="(add GPR:$lhs, GPR:$rhs)", immediates=[])
-            self.assertEqual(len(files), 1)
+            self.assertEqual(len(files), 2)
             contents = Path(files[0]).read_text()
             self.assertIn("RV64-MIR-NEXT: SD", contents)
             self.assertIn("RV64-ASM-NEXT: sd", contents)
