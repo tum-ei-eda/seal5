@@ -13,7 +13,6 @@ from seal5.settings import PatchSettings, Seal5Settings
 
 import yaml
 
-
 ROOT = Path(__file__).resolve().parents[1] / "examples" / "corev"
 
 

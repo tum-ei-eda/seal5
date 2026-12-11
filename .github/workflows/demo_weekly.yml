@@ -309,6 +309,7 @@ jobs:
             Grouped_stat_prop_result_test_wo_instr.html
   combine:
     needs: [demo]
+    if: always()
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -328,12 +329,25 @@ jobs:
           path: artifacts/
           pattern: demo-*-reports
           github-token: ${{ github.token }}
+      - name: Check for downloaded reports
+        id: reports
+        shell: bash
+        run: |
+          shopt -s nullglob
+          reports=(artifacts/demo-*-reports/)
+          if (( ${#reports[@]} )); then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No demo reports were uploaded." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Upload combined reports
+        if: steps.reports.outputs.available == 'true'
         uses: actions/upload-artifact@v6
         with:
           name: combined-reports
           path: artifacts/
       - name: Combine Reports into a single job summary
+        if: steps.reports.outputs.available == 'true'
         run: |
           python3 -m pip install -e .
           python3 -m pip install pandas tabulate

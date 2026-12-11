@@ -4,6 +4,7 @@
 Run on an emission-only copy after operand classification. XP is a logical
 64-bit view of an explicitly marked even/odd X pair, not a new register bank.
 """
+
 from copy import copy
 
 from m2isar.metamodel import arch, behav

@@ -77,14 +77,11 @@ def fix_pattern_gen_slice_indices(source: str) -> str:
     Keep variable slices as lvalues so assignment updates the backing register.
     """
     anchor = "  Value upper = ParseExpression(ts, func, build);\n"
-    fixed = (
-        anchor
-        + """  promote_lvalue(build, upper);
+    fixed = anchor + """  promote_lvalue(build, upper);
   upper.isSigned = false;
   upper.bitWidth = xlen;
   fit_to_size(upper, build);
 """
-    )
     if fixed not in source:
         if source.count(anchor) != 1:
             raise RuntimeError("Unrecognized PatternGen slice parser; cannot apply offset fix")
@@ -128,8 +125,7 @@ def fix_pattern_gen_slice_indices(source: str) -> str:
     left.bitWidth = len;
     return left;
   }
-"""
-            + anchor,
+""" + anchor,
             1,
         )
         anchor = "  build.CreateAlignedStore(right.ll, left.ll,"
@@ -147,8 +143,7 @@ def fix_pattern_gen_slice_indices(source: str) -> str:
     return rightOriginal;
   }
 
-"""
-            + anchor,
+""" + anchor,
             1,
         )
     # A dynamic slice still addresses the original, naturally aligned storage.

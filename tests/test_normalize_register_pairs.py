@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """XP is an emission view; rewriting it must preserve word order and aliasing."""
+
 import unittest
 
 from m2isar.metamodel import arch, behav

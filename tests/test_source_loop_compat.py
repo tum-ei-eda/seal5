@@ -26,9 +26,7 @@ def test_source_loop_references_survive_conversion(kind):
     elif kind == "DoWhileLoop":
         loop = behav.DoWhileLoop(behav.Block(body.statements), refs["condition"])
     else:
-        loop = behav.ForLoop(
-            [refs["initializer"]], refs["condition"], [refs["update"]], behav.Block(body.statements)
-        )
+        loop = behav.ForLoop([refs["initializer"]], refs["condition"], [refs["update"]], behav.Block(body.statements))
     instruction = SimpleNamespace(operation=behav.Operation([loop]))
     component = SimpleNamespace(
         functions={}, always_blocks={}, instructions={"test": instruction}, unencoded_instructions={}

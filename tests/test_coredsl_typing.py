@@ -18,8 +18,9 @@ class CoreDSLTypingTests(unittest.TestCase):
                     root = Path(directory)
                     (root / "Example.seal5model").touch()
                     settings = SimpleNamespace(models_dir=root, temp_dir=root)
-                    with patch.object(pass_list.utils, "python") as invoke, patch.object(
-                        pass_list, "read_metrics", return_value={}
+                    with (
+                        patch.object(pass_list.utils, "python") as invoke,
+                        patch.object(pass_list, "read_metrics", return_value={}),
                     ):
                         handler("Example", settings=settings, no_extend=no_extend)
                     self.assertEqual("--coredsl-typing" in invoke.call_args.args, not no_extend)

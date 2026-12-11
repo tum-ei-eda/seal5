@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Example configuration and LLVM patch wiring for RV32 register pairs."""
+
 import unittest
 
 

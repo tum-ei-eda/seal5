@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Skipped operand-type failures must remain actionable and preserve progress."""
+
 import logging
 from types import SimpleNamespace
 import unittest
@@ -15,10 +16,11 @@ class OperandTypeDiagnosticsTests(unittest.TestCase):
         model = SimpleNamespace(sets={"test": SimpleNamespace(name="test", instructions={0: broken, 1: good})})
         args = collect.get_parser().parse_args(["input.seal5model", "--skip-failing", "-o", "output.seal5model"])
         logger = logging.getLogger("test.operand_type_diagnostics")
-        with patch.object(collect, "load_model", return_value=model), patch.object(
-            collect, "dump_model"
-        ) as dump, patch.object(collect, "CollectOperandTypesVisitor") as visitor, patch.object(
-            collect, "logger", logger
+        with (
+            patch.object(collect, "load_model", return_value=model),
+            patch.object(collect, "dump_model") as dump,
+            patch.object(collect, "CollectOperandTypesVisitor") as visitor,
+            patch.object(collect, "logger", logger),
         ):
             visitor.return_value.generate.side_effect = [ValueError("conflicting immediate signedness"), None]
             with self.assertLogs(logger, level="WARNING") as captured:
@@ -34,9 +36,11 @@ class OperandTypeDiagnosticsTests(unittest.TestCase):
         model = SimpleNamespace(sets={"test": SimpleNamespace(name="test", instructions={0: instr})})
         args = collect.get_parser().parse_args(["input.seal5model"])
         failure = ValueError("invalid cast")
-        with patch.object(collect, "load_model", return_value=model), patch.object(
-            collect, "dump_model"
-        ) as dump, patch.object(collect, "CollectOperandTypesVisitor") as visitor:
+        with (
+            patch.object(collect, "load_model", return_value=model),
+            patch.object(collect, "dump_model") as dump,
+            patch.object(collect, "CollectOperandTypesVisitor") as visitor,
+        ):
             visitor.return_value.generate.side_effect = failure
             with self.assertRaises(ValueError) as raised:
                 collect.run(args)

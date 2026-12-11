@@ -832,8 +832,9 @@ class Seal5Settings(YAMLSettings):
         return Path(self.build_dir)
 
     def get_llvm_build_dir(self, config: Optional[str] = None, fallback: bool = True, check: bool = False):
-        if config is None:
-            # check if default_exists
+        """Resolve the requested config, allowing discovery only for an implicit default."""
+        use_default = config is None
+        if use_default:
             assert self.llvm is not None
             config = self.llvm.default_config
 
@@ -843,10 +844,9 @@ class Seal5Settings(YAMLSettings):
 
         if not llvm_build_dir.is_dir():
             assert fallback, f"LLVM build dir {llvm_build_dir} does not exist and fallback is disabled."
-            # Look for non-empty subdirs for .seal5/build
-            candidates = [f for f in self._build_dir.iterdir() if f.is_dir() and any(f.iterdir())]
-            if len(candidates) > 0:
-                llvm_build_dir = candidates[0]
+            if use_default and self._build_dir.is_dir():
+                candidates = (path for path in self._build_dir.iterdir() if path.is_dir() and any(path.iterdir()))
+                llvm_build_dir = next(candidates, llvm_build_dir)
         if check:
             assert llvm_build_dir.is_dir(), f"LLVM build dir does not exist: {llvm_build_dir}"
         return llvm_build_dir

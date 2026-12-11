@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Extension settings remain usable without a global RISC-V configuration."""
+
 from types import SimpleNamespace
 import sys
 

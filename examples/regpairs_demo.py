@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """Even/odd RV32 register pairs, using LLVM 22/23's GPRPair infrastructure."""
+
 import os
 from pathlib import Path
 
