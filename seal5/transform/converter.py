@@ -11,6 +11,7 @@
 import sys
 from copy import deepcopy
 import argparse
+from graphlib import TopologicalSorter
 import logging
 import pathlib
 
@@ -75,6 +76,13 @@ def run(args):
     sets = model_obj.sets
     assert len(sets) > 0, "No sets found in model"
 
+    groups = {name: item.combines for name, item in sets.items() if getattr(item, "combines", None)}
+    for name, members in groups.items():
+        missing = set(members) - sets.keys()
+        if missing:
+            raise ValueError(f"{name} combines unknown instruction sets: {', '.join(sorted(missing))}")
+    TopologicalSorter(groups).prepare()
+
     # preprocess model
     for set_name, set_def in sets.items():
         if getattr(set_def, "unencoded_instructions", {}):
@@ -122,7 +130,7 @@ def run(args):
             func_def.attributes = convert_attrs(func_def.attributes, base=seal5_model.Seal5FunctionAttribute)
         sets[set_name] = seal5_model.Seal5InstructionSet(
             set_def.name,
-            set_def.extension,
+            groups.get(set_name, set_def.extension),
             set_def.parameters,
             set_def.memories,
             set_def.memory_aliases,
@@ -136,6 +144,7 @@ def run(args):
             {},
             {},
         )
+        sets[set_name].combines = groups.get(set_name, [])
         if pair_source is not None:
             sets[set_name].pair_source_state = pair_source
         sets[set_name].attributes = convert_attrs(

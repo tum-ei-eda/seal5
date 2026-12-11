@@ -29,6 +29,32 @@ from seal5.logging import Logger
 logger = Logger("backends.riscv_features")
 
 
+def attribute_case(name, all_sets):
+    """Describe the exact ISA attribute when this feature alone is enabled."""
+    pending = [name]
+    arch_versions = {}
+    visited = set()
+    widths = set()
+    while pending:
+        member = pending.pop()
+        if member in visited:
+            continue
+        visited.add(member)
+        settings = all_sets[member].settings
+        arch = settings.get_arch(name=member)
+        arch_versions[arch] = str(settings.get_version()).replace(".", "p")
+        if settings.riscv and settings.riscv.xlen:
+            widths.add(settings.riscv.xlen)
+        pending.extend(settings.requires or [])
+    if len(widths) > 1:
+        raise ValueError(f"{name} combines incompatible register widths: {sorted(widths)}")
+    xlen = next(iter(widths), 32)
+    # RISC-V places standard multi-letter extensions before vendor extensions.
+    ordered = sorted(arch_versions, key=lambda arch: (arch.startswith("x"), arch))
+    expected = f"rv{xlen}i2p1_" + "_".join(arch + arch_versions[arch] for arch in ordered)
+    return xlen, all_sets[name].settings.get_attr(name=name), expected
+
+
 def gen_riscv_features_str(
     name: str, ext_settings: ExtensionsSettings, llvm_settings: LLVMSettings, all_sets, generate_tests
 ):
@@ -47,20 +73,12 @@ def gen_riscv_features_str(
     implied_features = set(ext_settings.backend_features or [])
     for backend_feature in implied_features:
         assert re.fullmatch(r"Feature[A-Za-z0-9_]+", backend_feature), backend_feature
-    implies_archs_with_ver = []
     if implies:
         for implied in implies:
             assert implied in all_sets
             implied_set_def = all_sets[implied]
             implied_ext_settings = implied_set_def.settings
             implied_feature = implied_ext_settings.get_predicate(name=implied)
-            if generate_tests:
-                implied_arch = implied_ext_settings.get_arch(name=implied)
-                implied_version = implied_ext_settings.get_version()
-                implied_version_str = str(implied_version).replace(".", "p")
-                implied_arch_with_ver = implied_arch + implied_version_str
-                implies_archs_with_ver.append(implied_arch_with_ver)
-            # implied_features.add(f"Feature{implied_feature}")
             implied_features.add(f"Feature{implied_feature}")  # TODO: check missing Ext?
 
     legacy = True
@@ -110,20 +128,12 @@ def gen_riscv_features_str(
     test_files = {}
     if generate_tests:
         test_name = f"{arch_}.test-attrs.ll"
-        xlen = ext_settings.riscv.xlen if ext_settings.riscv is not None else 32
-        attrs_str = f"+{attr_}"
-        label = arch_.upper()
-        expected_archs = [f"{arch_}{major}p{minor}"]
-        expected_archs += implies_archs_with_ver
-        expected_archs_str = "_".join(expected_archs)
-        expected = f"rv{xlen}i2p1_{expected_archs_str}"
-        test_content = test_template.render(
-            xlen=xlen,
-            attrs_str=attrs_str,
-            label=label,
-            expected=expected,
-        )
-        test_files[test_name] = test_content
+        xlen, attr_, expected = attribute_case(name, all_sets)
+        cases = [(xlen, attr_, expected)]
+        if implies:
+            # Exercise each child independently so sibling or reverse implications fail.
+            cases.extend(attribute_case(child, all_sets) for child in dict.fromkeys(implies))
+        test_files[test_name] = test_template.render(cases=cases)
         test_name2 = f"{arch_}.test-ext.c"
         expected_rows = []
         attrs_str = f"+{attr_}"
