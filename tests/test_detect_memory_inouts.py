@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Memory address expressions read registers even on an assignment's left side."""
+
 import unittest
 
 from m2isar.metamodel import arch, behav, type_info

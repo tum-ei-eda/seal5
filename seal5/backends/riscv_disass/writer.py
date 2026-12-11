@@ -49,14 +49,12 @@ def gen_branch_analysis(instructions):
             if item.strip()
         ]
         index = operands.index(offsets[0])
-        cases.append(
-            f"""    case RISCV::{instr.name}:
+        cases.append(f"""    case RISCV::{instr.name}:
       if (Inst.getNumOperands() <= {index} || !Inst.getOperand({index}).isImm())
         return false;
       Target = Addr + Inst.getOperand({index}).getImm();
       return true;
-"""
-        )
+""")
     if not cases:
         return ""
     return "    switch (Inst.getOpcode()) {\n" + "".join(cases) + "    default: break;\n    }\n"

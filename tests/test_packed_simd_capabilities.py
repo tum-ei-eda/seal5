@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """ISA capabilities must follow the generated extension, not representation alone."""
+
 import unittest
 
 from seal5.backends.riscv_features.writer import gen_riscv_features_str

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """The pair demo selects compatible inputs for both supported LLVM releases."""
+
 from pathlib import Path
 import runpy
 import sys

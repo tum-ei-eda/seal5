@@ -6,6 +6,7 @@ The reference directory is benchmark_mont64.py output. Source is copied to a
 new directory and only two expressions in modul64 are substituted. No compiler
 patches, source-cache edits or automatic pattern-selection claims are involved.
 """
+
 import argparse
 import json
 from pathlib import Path
@@ -111,7 +112,10 @@ def main():
             (out / "results.json").write_text(
                 json.dumps(
                     dict(
-                        scope="Explicit prototypes in modul64 only; allocator-selected even/odd pairs; explicit selection overhead included",
+                        scope=(
+                            "Explicit prototypes in modul64 only; allocator-selected even/odd pairs; "
+                            "explicit selection overhead included"
+                        ),
                         records=records,
                     ),
                     indent=2,

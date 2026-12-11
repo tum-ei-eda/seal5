@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Explicit XP views preserve shared storage, parity checks and operand classes."""
+
 from copy import deepcopy
 import subprocess
 import sys

@@ -31,8 +31,13 @@ def get_parser():
     parser.add_argument("--output", "-o", type=str, default=None)
     parser.add_argument("--skip-failing", action="store_true")
     parser.add_argument("--compat", action="store_true")
-    parser.add_argument("--max-imm-width", type=int, choices=range(7), default=5,
-                        help="Maximum automatic immediate specialization width (0 disables it; default: 5).")
+    parser.add_argument(
+        "--max-imm-width",
+        type=int,
+        choices=range(7),
+        default=5,
+        help="Maximum automatic immediate specialization width (0 disables it; default: 5).",
+    )
     return parser
 
 

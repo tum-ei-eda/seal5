@@ -85,9 +85,7 @@ class PatternGenTestGenerationTests(unittest.TestCase):
     def test_constant_specializations_do_not_require_an_instruction_match(self):
         with tempfile.TemporaryDirectory() as directory:
             ir = Path(directory) / "test.ll"
-            ir.write_text(
-                "define void @implTEST_0() {\n  ret void\n}\n" "define void @implTEST_1() {\n  ret void\n}\n"
-            )
+            ir.write_text("define void @implTEST_0() {\n  ret void\n}\n" "define void @implTEST_1() {\n  ret void\n}\n")
             result = combine_test_fragments(
                 ir,
                 "TEST_1",

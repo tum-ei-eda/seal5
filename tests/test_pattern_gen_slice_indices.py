@@ -69,8 +69,7 @@ def test_slice_semantics_with_pattern_gen(tmp_path):
                 )
                 name = f"check_{lane}_{i}"
                 checks[name] = expected
-                pieces.append(
-                    f"""define i32 @{name}() {{
+                pieces.append(f"""define i32 @{name}() {{
  %rd = alloca i32, align 4
  %rs = alloca i32, align 4
  store i32 {a}, ptr %rd
@@ -78,8 +77,7 @@ def test_slice_semantics_with_pattern_gen(tmp_path):
  call void @impl{instr}(ptr %rd, ptr %rs, i32 {lane})
  %r = load i32, ptr %rd
  ret i32 %r
-}}"""
-                )
+}}""")
         output.write_text("\n".join(pieces))
         result = subprocess.run(
             [str(Path(bindir) / "opt"), "-S", "-passes=default<O2>", str(output)],
