@@ -23,6 +23,54 @@ OUTPUT = """Pattern for ADD [add]: (add GPR:$rs1, GPR:$rs2)
 
 
 class PatternMetricsTests(unittest.TestCase):
+    def test_backend_totals_exclude_test_generation_metadata(self):
+        # The backend aggregates full instruction rows before writing its
+        # manifest. Exercise that path, not only report_rows' set/global views.
+        from seal5.backends.patterngen.writer import aggregate
+
+        rows = [
+            {
+                "model": "M",
+                "set": "S",
+                "instruction": "ADD",
+                "mode": "tablegen",
+                "status": "success",
+                "test_generation_status": "generated",
+                "test_generation_reason": "",
+                "test_generation_variants": 64,
+                "n_instructions": 1,
+                "n_patterns": 2,
+                "n_processed_instructions": 1,
+                "n_tablegen_patterns_matched": None,
+            },
+            {
+                "model": "M",
+                "set": "S",
+                "instruction": "SUB",
+                "mode": "tablegen",
+                "status": "success",
+                "test_generation_status": "skipped",
+                "test_generation_reason": "missing immediate type metadata",
+                "test_generation_variants": None,
+                "n_instructions": 1,
+                "n_patterns": 1,
+                "n_processed_instructions": 1,
+                "n_tablegen_patterns_matched": 1,
+            },
+        ]
+        totals = aggregate(rows)
+        self.assertEqual(totals["n_instructions"], 2)
+        self.assertEqual(totals["n_patterns"], 3)
+        self.assertIsNone(totals["n_tablegen_patterns_matched"])
+        self.assertEqual(totals["n_tablegen_patterns_matched_known"], 1)
+        self.assertNotIn("test_generation_status", totals)
+        self.assertNotIn("test_generation_reason", totals)
+        self.assertNotIn("test_generation_variants", totals)
+        report = report_rows(rows)
+        self.assertEqual(report[0]["test_generation_status"], "generated")
+        self.assertEqual(report[1]["test_generation_reason"], "missing immediate type metadata")
+        self.assertEqual(report[-1]["n_patterns"], totals["n_patterns"])
+
     def test_multiple_patterns_per_instruction_at_every_report_scope(self):
         with TemporaryDirectory() as directory:
             rows = []

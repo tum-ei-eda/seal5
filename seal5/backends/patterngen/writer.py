@@ -471,8 +471,7 @@ def main():
             )
         )
     measurements.sort(key=lambda row: (row["set"], row["instruction"]))
-    metadata = {"model", "set", "instruction", "mode", "status"}
-    totals = aggregate([{k: v for k, v in row.items() if k not in metadata} for row in measurements])
+    totals = aggregate(measurements)
     metrics.update(totals)
     metrics["n_processed_sets"] = len({row["set"] for row in measurements if row["n_processed_instructions"]})
     metrics["generation_wall_time_s"] = time.perf_counter() - generation_started

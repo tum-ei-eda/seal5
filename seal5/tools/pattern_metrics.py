@@ -170,6 +170,8 @@ def aggregate(rows):
         return result
     result = {}
     for key in rows[0]:
+        if key in IDENTITY:
+            continue
         values = [row[key] for row in rows]
         result[key] = None if any(value is None for value in values) else sum(values)
         if key.endswith(("_imported", "_matched")) or key in GISEL_BUDGET_METRICS:
@@ -212,7 +214,7 @@ def report_rows(rows, scope="all"):
                     "scope": "set",
                     "model": model,
                     "set": name,
-                    **aggregate([{k: v for k, v in row.items() if k not in IDENTITY} for row in members]),
+                    **aggregate(members),
                     "n_sets": 1,
                     "n_processed_sets": int(any(row["n_processed_instructions"] for row in members)),
                 }
@@ -221,7 +223,7 @@ def report_rows(rows, scope="all"):
         output.append(
             {
                 "scope": "global",
-                **aggregate([{k: v for k, v in row.items() if k not in IDENTITY} for row in rows]),
+                **aggregate(rows),
                 "n_sets": len(groups),
                 "n_processed_sets": sum(
                     any(row["n_processed_instructions"] for row in members) for members in groups.values()
