@@ -28,7 +28,7 @@ def get_parser(subparsers):
         "--dest",
         type=str,
         default=None,
-        help="Directory for generated reports (default: .seal5/reports)",
+        help="Directory for generated reports (default: <meta_dir>/reports)",
     )
     parser.set_defaults(func=handle)
     return parser

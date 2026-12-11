@@ -133,8 +133,14 @@ seal5 build ...
 seal5 test ...
 seal5 deploy ...
 seal5 export ...
+seal5 report [--dest /path/to/reports]
 seal5 clean [--temp] [--patches] [--models] [--inputs]
 ```
+
+Reports default to `<meta_dir>/reports` (`.seal5/reports` in the LLVM directory by default).
+The wrapper generates reports by default; use `--report-dir` or `REPORT_DIR` to change the
+destination, and `--no-report` or `REPORT=0` to disable them. The Python wrapper accepts
+the corresponding `report_dir` and `report` arguments.
 
 ## Examples
 
