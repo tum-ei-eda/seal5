@@ -62,3 +62,32 @@ def test_report_preserves_selector_failures_and_exclusions():
     assert counts["gisel_unsupported"] == 1
     assert counts["gisel_pass"] == 0
     assert rows[-1]["selector"] == "unspecified"
+
+
+def test_coverage_distinguishes_existence_from_success_and_exclusion():
+    from seal5.backends.report.test_results.writer import coverage_evidence
+
+    tests = [("cg", "A.test-cg-sdag.ll", "ll", "PASS"), ("cg", "A.test-cg-gisel.ll", "ll", "UNSUPPORTED")]
+    result = coverage_evidence("A", "cg", "ll", True, tests)
+    assert result["validation"] == "partial"
+    assert result["sdag_validation"] == "passed"
+    assert result["gisel_validation"] == "unsupported"
+    assert not result["missing_required"]
+    tests.append(("cg", "legacy.test-cg.ll", "ll", "FAIL"))
+    assert coverage_evidence("A", "cg", "ll", True, tests)["validation"] == "failed"
+    missing = coverage_evidence("A", "cg", "c", True, tests)
+    assert missing["missing_required"]
+    assert missing["expected_file"] == "A.test-cg.c"
+    assert missing["validation"] == "unobserved"
+
+
+def test_any_codegen_input_format_satisfies_one_coverage_requirement():
+    from seal5.backends.report.test_results.writer import coverage_evidence
+
+    for fmt in ("c", "ll", "mir"):
+        result = coverage_evidence("A", "cg", "c|ll|mir", True, [("cg", f"A.test-cg.{fmt}", fmt, "PASS")])
+        assert not result["missing_required"]
+        assert result["validation"] == "passed"
+        assert result["observed_formats"] == fmt
+    result = coverage_evidence("A", "cg", "c|ll|mir", True, [("mc", "A.test-mc.s", "s", "PASS")])
+    assert result["missing_required"]

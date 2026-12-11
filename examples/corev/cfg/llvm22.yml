@@ -1,6 +1,6 @@
 ---
 tools:
   pattern_gen:
-    ref: llvm-22.1.8-seal5-20261211
-# Validated PatternGen snapshot: 6705da930254 (llvm-22.1.8 branch).
+    ref: llvm-22.1.8-seal5-20261211-2
+# Validated PatternGen snapshot: 3801eac2a748 (llvm-22.1.8 branch).
 patches: []

@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Optional, Union
 
 
+from seal5.tools.immediate_tests import specialize_immediate_tests
 from seal5.logging import Logger
 from seal5.settings import PatchSettings
 from seal5.types import PatchStage
@@ -665,6 +666,8 @@ def run_pattern_gen(
     debug=False,
     mnemonic_override=None,
     immediate_operands=None,
+    immediate_types=None,
+    generate_codegen_tests=True,
     has_register_output=True,
     may_load=False,
     dag_only=False,
@@ -688,6 +691,7 @@ def run_pattern_gen(
         if isinstance(dest, str):
             dest = Path(dest)
         assert dest.parent.is_dir(), f"Missing destination directory: {dest}"
+        dest.with_suffix(".test-generation.json").unlink(missing_ok=True)
         pattern_gen_args.extend(["-o", str(dest)])
 
     if ext:
@@ -932,9 +936,36 @@ def run_pattern_gen(
             ll_files.append(ll_file)
         if mnemonic_override is not None:
             mnemonic = mnemonic_override
-        generate_tests = "auto"
-        if generate_tests == "auto":
-            generate_tests = not has_imm and mnemonic is not None and not has_err
+        test_generation = {"status": "skipped", "reason": "no mnemonic"}
+        generate_tests = generate_codegen_tests and mnemonic is not None and not has_err and num_patterns > 0
+        if not generate_codegen_tests:
+            test_generation = {"status": "skipped", "reason": "test generation disabled"}
+        if has_err or not num_patterns:
+            test_generation = {"status": "skipped", "reason": "pattern generation failed"}
+        if generate_tests and has_imm:
+            if may_load or may_store or num_register_outputs != 1:
+                generate_tests = False
+                test_generation = {
+                    "status": "skipped",
+                    "reason": "constant tests require one register output and no memory effects",
+                }
+            elif not immediate_types:
+                generate_tests = False
+                test_generation = {"status": "skipped", "reason": "missing immediate type metadata"}
+            else:
+                try:
+                    specialized, test_generation = specialize_immediate_tests(
+                        Path(ll_files[0]).read_text(), immediate_types, build_dir / "bin" / "opt"
+                    )
+                    test_ir = dest.with_suffix(".constant-inputs.ll")
+                    test_ir.write_text(specialized)
+                    ll_files = [str(test_ir)]
+                    pattern_functions = {name.removeprefix("impl") for name in test_generation["functions"]}
+                except (ValueError, OSError, subprocess.SubprocessError) as error:
+                    generate_tests = False
+                    test_generation = {"status": "failed", "reason": str(error)}
+        elif generate_tests:
+            test_generation = {"status": "generated", "strategy": "existing-semantic-ir"}
         assert isinstance(generate_tests, bool)
         test_files = []
         if generate_tests:
@@ -1052,7 +1083,7 @@ def run_pattern_gen(
                     scalar_inputs=(32, build_dir / "bin" / "opt"),
                 )
                 test_files.append(str(helper))
-            packed = packed_spec(instr)
+            packed = packed_spec(dest.stem, constant_inputs=has_imm and generate_tests)
             if (
                 packed is not None
                 and xlen == 32
@@ -1060,6 +1091,8 @@ def run_pattern_gen(
             ):
                 helper = dest.with_suffix(".test-cg-packed.py")
                 helper.write_text(Path(__file__).with_name("packed_checks.py").read_text())
+                if packed.get("specialized"):
+                    packed["functions"] = re.findall(r"(?m)^define [^@]+@([\w.]+)\(", test_content)
                 encoded_spec = shlex.quote(json.dumps(packed, separators=(",", ":")))
                 selectors = ["-global-isel=0", "-global-isel=1 -global-isel-abort=1"]
                 header = "; Validate lowering semantics; exact instruction coverage is separate.\n"
@@ -1080,9 +1113,10 @@ def run_pattern_gen(
                 test_files.append(str(helper))
             test_content = identity_test_checks(test_content, xlen)
             for selector, contents in selector_test_contents(test_content, dag_only).items():
-                test_file = ll_file.replace(".ll", f".test-cg-{selector}.ll")
+                test_file = str(dest.with_suffix(f".test-cg-{selector}.ll"))
                 Path(test_file).write_text(contents)
                 test_files.append(test_file)
+        dest.with_suffix(".test-generation.json").write_text(json.dumps(test_generation, indent=2) + "\n")
         # input(">")
         # print("G")
         # else:

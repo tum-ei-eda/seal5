@@ -178,7 +178,16 @@ def aggregate(rows):
     return result
 
 
-IDENTITY = {"model", "set", "instruction", "mode", "status"}
+IDENTITY = {
+    "model",
+    "set",
+    "instruction",
+    "mode",
+    "status",
+    "test_generation_status",
+    "test_generation_reason",
+    "test_generation_variants",
+}
 
 
 def report_rows(rows, scope="all"):

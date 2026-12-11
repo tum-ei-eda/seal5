@@ -37,6 +37,16 @@ from seal5.logging import Logger
 logger = Logger("backends.patterngen_tablegen_writer")
 
 
+def test_generation_summary(output, status):
+    path = output.with_suffix(".test-generation.json")
+    info = json.loads(path.read_text()) if path.is_file() else {}
+    return {
+        "test_generation_status": info.get("status", "skipped"),
+        "test_generation_reason": info.get("reason", "pattern generation " + status if not info else ""),
+        "test_generation_variants": len(info["functions"]) if "functions" in info else None,
+    }
+
+
 def generated_test_artifact(test_file):
     """Deploy Python support files without registering them as lit tests."""
     path = pathlib.Path(test_file)
@@ -277,6 +287,12 @@ def main():
                         immediate_operands=[
                             name for name, operand in instr_def.operands.items() if isinstance(operand, Seal5ImmOperand)
                         ],
+                        immediate_types={
+                            name: {"width": operand.ty.width, "signed": operand.ty.is_signed_int}
+                            for name, operand in instr_def.operands.items()
+                            if isinstance(operand, Seal5ImmOperand)
+                        },
+                        generate_codegen_tests=args.generate_tests,
                         has_register_output=any(
                             Seal5OperandAttribute.OUT in operand.attributes
                             or Seal5OperandAttribute.INOUT in operand.attributes
@@ -360,6 +376,7 @@ def main():
                     Seal5InstrAttribute.SKIP_PATTERN_GEN in instr_def.attributes
                     or not (set_dir / f"{instr_def.name}.core_desc").is_file()
                 )
+                output.with_suffix(".test-generation.json").unlink(missing_ok=True)
                 if not skipped:
                     pathlib.Path(str(output) + ".stats").unlink(missing_ok=True)
                 status = "skipped" if skipped else "failed"
@@ -401,6 +418,7 @@ def main():
                         "mode": mode,
                         "status": status,
                         **instruction_metrics(output, mode, status),
+                        **test_generation_summary(output, status),
                     }
                     with measurement_lock:
                         measurements.append(row)

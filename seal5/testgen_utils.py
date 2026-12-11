@@ -52,10 +52,20 @@ def identity_test_checks(contents, xlen):
         instructions = [
             line.strip() for line in body.splitlines() if line.strip() and not line.lstrip().startswith(";")
         ]
+        name = re.search(r"@([\w.]+)", header).group(1)
+        if instructions == ["ret void"]:
+            # Optimized side-effect-free constant cases (e.g. accumulate zero).
+            checks = [
+                f"  ; RV{xlen}-MIR-LABEL: name: {name}",
+                f"  ; RV{xlen}-MIR: PseudoRET",
+                f"  ; RV{xlen}-ASM-LABEL: {name}:",
+                f"  ; RV{xlen}-ASM: ret",
+            ]
+            return header + "\n  ; No-op specialization.\n" + "\n".join(checks) + "\n  ret void\n}"
         if len(instructions) != 2 or instructions[-1] != "ret void":
             return match.group()
         store = re.fullmatch(
-            r"store i" + str(xlen) + r" (%[\w.]+), ptr (%[\w.]+), align \d+(?:, ![^\n]+)?", instructions[0]
+            r"store i" + str(xlen) + r" (%[\w.]+|0), ptr (%[\w.]+), align \d+(?:, ![^\n]+)?", instructions[0]
         )
         parameters = re.findall(r"\b(ptr|i\d+)\b[^%]*?(%[\w.]+)(?=[,)])", header.split("(", 1)[1])
         if store is None or not parameters or len(parameters) > 8:
@@ -64,6 +74,29 @@ def identity_test_checks(contents, xlen):
             return match.group()
         args = [name for _, name in parameters]
         value, dest = store.groups()
+        if value == "0" and dest in args:
+            di = args.index(dest)
+            if parameters[di][0] != "ptr":
+                return match.group()
+            variable = re.sub(r"\W", "_", name)
+            opcode = "SW" if xlen == 32 else "SD"
+            checks = [
+                f"  ; RV{xlen}-MIR-LABEL: name: {name}",
+                f"  ; RV{xlen}-MIR: [[{variable}_D:%[0-9]+]]:{{{{gpr[a-z0-9_]*}}}} = COPY $x{10 + di}",
+                f"  ; RV{xlen}-MIR: {opcode} $x0, {{{{(killed )?}}}}[[{variable}_D]], 0",
+                f"  ; RV{xlen}-MIR-NEXT: PseudoRET",
+                f"  ; RV{xlen}-ASM-LABEL: {name}:",
+                f"  ; RV{xlen}-ASM: {opcode.lower()} zero, 0(a{di})",
+                f"  ; RV{xlen}-ASM-NEXT: ret",
+            ]
+            return (
+                header
+                + "\n  ; Constant-zero specialization.\n"
+                + "\n".join(checks)
+                + "\n  "
+                + "\n  ".join(instructions)
+                + "\n}"
+            )
         if value not in args or dest not in args:
             return match.group()
         vi, di = args.index(value), args.index(dest)
