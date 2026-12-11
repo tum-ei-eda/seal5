@@ -157,11 +157,11 @@ jobs:
                 cat "$limit"
               fi
             done
-          } > /tmp/seal5-runner-resources.txt
+          } | tee /tmp/seal5-runner-resources.txt
       - name: Run the demo
         run: |
           source .venv/bin/activate
-          /usr/bin/time -v -o /tmp/seal5-demo-time.txt env VERBOSE=${{ matrix.verbose }} PROGRESS=${{ matrix.progress }} LLVM_REF=${{ github.event.inputs.llvm_ref }} CCACHE=${{ matrix.ccache }} CLONE_DEPTH=${{ github.event.inputs.clone_depth }} BUILD_CONFIG=${{ github.event.inputs.build_config }} IGNORE_ERROR=${{ github.event.inputs.ignore_error }} TEST=${{ matrix.test }} INSTALL=${{ matrix.install }} DEPLOY=${{ matrix.deploy }} EXPORT=${{ matrix.export }} BUILD_CACHE=${{ github.event.inputs.build_cache }} DEST=/tmp/seal5_llvm ${{ steps.ctx.outputs.program }} examples/${{ github.event.inputs.script }}
+          python3 scripts/monitor_demo.py -- /usr/bin/time -v -o /tmp/seal5-demo-time.txt env VERBOSE=${{ matrix.verbose }} PROGRESS=${{ matrix.progress }} LLVM_REF=${{ github.event.inputs.llvm_ref }} CCACHE=${{ matrix.ccache }} CLONE_DEPTH=${{ github.event.inputs.clone_depth }} BUILD_CONFIG=${{ github.event.inputs.build_config }} IGNORE_ERROR=${{ github.event.inputs.ignore_error }} TEST=${{ matrix.test }} INSTALL=${{ matrix.install }} DEPLOY=${{ matrix.deploy }} EXPORT=${{ matrix.export }} BUILD_CACHE=${{ github.event.inputs.build_cache }} DEST=/tmp/seal5_llvm ${{ steps.ctx.outputs.program }} examples/${{ github.event.inputs.script }}
       - name: Upload demo resource measurements
         uses: actions/upload-artifact@v4
         if: ${{ always() }}
@@ -170,6 +170,7 @@ jobs:
           path: |
             /tmp/seal5-runner-resources.txt
             /tmp/seal5-demo-time.txt
+            /tmp/seal5-demo-diagnostics.jsonl
       - name: Upload Seal5 Logs (after error)
         uses: actions/upload-artifact@v4
         if: ${{ failure() }}
