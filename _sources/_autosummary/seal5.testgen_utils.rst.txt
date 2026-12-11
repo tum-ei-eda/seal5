@@ -9,4 +9,6 @@ seal5.testgen\_utils
    .. autosummary::
    
       collect_generated_test_files
+      identity_test_checks
+      selector_test_contents
    

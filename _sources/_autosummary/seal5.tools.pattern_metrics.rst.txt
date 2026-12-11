@@ -12,6 +12,7 @@ seal5.tools.pattern\_metrics
       count_gisel_entries
       instruction_metrics
       parse_statistics
+      record_gisel_expansion_budget
       report_rows
       write_statistics
    

@@ -195,6 +195,25 @@ instruction enumeration, timing, sizes and generation mode may be incomplete;
 regenerate the artifacts for a controlled experiment. Older files are assumed
 to use ordinary TableGen mode because they did not record the generation mode.</p>
 </section>
+<section id="globalisel-expansion-budget">
+<h2>GlobalISel expansion budget<a class="headerlink" href="#globalisel-expansion-budget" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">n_gisel_budget_excluded_patterns</span></code> counts rules marked <code class="docutils literal notranslate"><span class="pre">GISelShouldIgnore</span></code>
+by the configured expansion budget. Those rules remain available to SelectionDAG;
+this is not a pattern-generation failure. <code class="docutils literal notranslate"><span class="pre">n_gisel_budget_limited_instructions</span></code>
+counts instructions with at least one such rule. Both fields appear at instruction,
+set and global scope in CSV, JSON and Markdown reports. A partially limited
+instruction can still have other rules eligible for GlobalISel import. Eligibility
+does not establish successful import or actual instruction selection.</p>
+<p>These counters describe only expansion-budget exclusions, not separate branch or
+memory policies or direct GlobalISel matcher entries. The configured threshold is
+recorded as <code class="docutils literal notranslate"><span class="pre">gisel_max_expansion_nodes</span></code> in the instruction’s <code class="docutils literal notranslate"><span class="pre">.td.stats</span></code> file.
+Successful invocations with the budget disabled record zero exclusions. Older
+sidecars/manifests lacking this evidence retain null values; aggregate reports
+provide <code class="docutils literal notranslate"><span class="pre">_known</span></code> subtotals and <code class="docutils literal notranslate"><span class="pre">_unreported_instructions</span></code> counts rather than
+silently interpreting missing measurements as zero. Existing runs must be
+regenerated to obtain these counters; the report does not guess the exclusion
+reason from <code class="docutils literal notranslate"><span class="pre">GISelShouldIgnore</span></code> annotations alone.</p>
+</section>
 </section>
 
 

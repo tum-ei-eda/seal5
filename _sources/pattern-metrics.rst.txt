@@ -125,3 +125,24 @@ Reports also accept older ``.td.stats`` files without a manifest. In this case
 instruction enumeration, timing, sizes and generation mode may be incomplete;
 regenerate the artifacts for a controlled experiment. Older files are assumed
 to use ordinary TableGen mode because they did not record the generation mode.
+
+GlobalISel expansion budget
+--------------------------
+
+``n_gisel_budget_excluded_patterns`` counts rules marked ``GISelShouldIgnore``
+by the configured expansion budget. Those rules remain available to SelectionDAG;
+this is not a pattern-generation failure. ``n_gisel_budget_limited_instructions``
+counts instructions with at least one such rule. Both fields appear at instruction,
+set and global scope in CSV, JSON and Markdown reports. A partially limited
+instruction can still have other rules eligible for GlobalISel import. Eligibility
+does not establish successful import or actual instruction selection.
+
+These counters describe only expansion-budget exclusions, not separate branch or
+memory policies or direct GlobalISel matcher entries. The configured threshold is
+recorded as ``gisel_max_expansion_nodes`` in the instruction's ``.td.stats`` file.
+Successful invocations with the budget disabled record zero exclusions. Older
+sidecars/manifests lacking this evidence retain null values; aggregate reports
+provide ``_known`` subtotals and ``_unreported_instructions`` counts rather than
+silently interpreting missing measurements as zero. Existing runs must be
+regenerated to obtain these counters; the report does not guess the exclusion
+reason from ``GISelShouldIgnore`` annotations alone.
