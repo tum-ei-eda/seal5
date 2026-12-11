@@ -693,6 +693,7 @@ class IntrinsicDefn(YAMLSettings):
 @dataclass
 class IntrinsicsSettings(YAMLSettings):
     intrinsics: Optional[List[IntrinsicDefn]] = None
+    generate_clang_headers: Optional[bool] = None
 
 
 @dataclass

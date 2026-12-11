@@ -119,6 +119,7 @@ def run_seal5_flow(
     lookup_paths: Optional[List[str]] = None,  # TODO: expose via env?
     report: bool = REPORT,
     report_dir: Optional[Union[str, Path]] = REPORT_DIR,
+    generate_clang_headers: Optional[bool] = str2bool(os.getenv("SEAL5_CLANG_HEADERS"), allow_none=True),
 ):
     """Single entry point (wrapper) to excute the full seal5 flow for a given set of files."""
     seal5_flow = Seal5Flow(dest, name=name)
@@ -176,6 +177,9 @@ def run_seal5_flow(
         seal5_flow.load(other_files, verbose=verbose, overwrite=False)
 
     # Override settings from Python
+    if generate_clang_headers is not None:
+        seal5_flow.settings.intrinsics.generate_clang_headers = generate_clang_headers
+        seal5_flow.settings.save()
     if build_config is not None:
         seal5_flow.settings.llvm.default_config = build_config
 

@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 import pandas as pd
 
-from seal5.index import NamedPatch, write_index_yaml
+from seal5.index import File, NamedPatch, TestFile, write_index_yaml
 from seal5.settings import IntrinsicDefn, RISCVSettings
 from seal5.model_utils import load_model
 
@@ -260,6 +260,49 @@ def build_emit(arch: str, intrinsic: IntrinsicDefn):
     return emit
 
 
+def clang_header_artifacts(arch, xlen, version, intrinsics):
+    """Expose the actual Clang builtins so immediate arguments stay constant expressions."""
+    filename = f"riscv_{arch}.h"
+    guard = f"__RISCV_{arch.upper()}_H"
+    header = [
+        "/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */",
+        f"#ifndef {guard}",
+        f"#define {guard}",
+        f"#if defined(__riscv_{arch}) && __riscv_xlen == {xlen}",
+    ]
+    march = f"rv{xlen}i_{arch}{str(version).replace('.', 'p')}"
+    flags = f"--target=riscv{xlen} -march={march} -menable-experimental-extensions"
+    test = [
+        f"// RUN: clang {flags} -O0 -S -emit-llvm %s -o - | FileCheck %s",
+        f"// RUN: clang -x c++ {flags} -fsyntax-only -Werror %s",
+        f"// RUN: clang --target=riscv{xlen} -march=rv{xlen}i -DBASE_ONLY -fsyntax-only -Werror %s",
+        f"#include <{filename}>",
+        "#ifndef BASE_ONLY",
+    ]
+    for intrinsic in intrinsics:
+        name = f"{arch}_{intrinsic.intrinsic_name}"
+        api = f"__riscv_{name}"
+        header.append(f"#define {api} __builtin_riscv_{name}")
+        args = ", ".join("0" for _ in intrinsic.args)
+        call = f"{api}({args})"
+        llvm_name = name.replace("_", ".")
+        test.extend(
+            [
+                f"// CHECK-LABEL: @test_{name}(",
+                f"// CHECK: call {{{{.*}}}}@llvm.riscv.{llvm_name}(",
+                f"__typeof__({call}) test_{name}(void) {{",
+                f"  {'return ' if intrinsic.ret_type else ''}{call};",
+                "}",
+            ]
+        )
+    header.extend(["#endif", f"#endif /* {guard} */"])
+    test.append("#endif")
+    return (
+        File(f"clang/lib/Headers/{filename}", content="\n".join(header)),
+        TestFile(f"llvm/test/CodeGen/RISCV/seal5/generated/{arch}.test-header.c", content="\n".join(test)),
+    )
+
+
 @dataclass
 class PatchFrag:
     """Pairs patch contents to location to apply it"""
@@ -322,7 +365,7 @@ def main():
         # errs = []
         settings = model_obj.settings
         llvm_version = None
-        if not settings or not settings.intrinsics.intrinsics:
+        if not settings or not settings.intrinsics or not settings.intrinsics.intrinsics:
             logger.warning("No intrinsics configured; didn't need to invoke intrinsics writer.")
             quit()  # TODO: refactor this
         legacy = False
@@ -356,6 +399,7 @@ def main():
         riscv_settings = global_riscv_settings
         if model_riscv_settings is not None:
             riscv_settings = riscv_settings.merge(model_riscv_settings)
+        header_names = []
         for set_name, _ in model_obj.sets.items():
             artifacts[set_name] = []
             metrics["n_sets"] += 1
@@ -373,6 +417,7 @@ def main():
             assert riscv_settings_ is not None
             xlen = riscv_settings_.xlen
             assert xlen is not None
+            builtins = []
             for intrinsic in settings.intrinsics.intrinsics:
                 assert intrinsic.set_name is not None, f"Undefined set_name for intrinsic: {intrinsic}"
                 if intrinsic.set_name != set_name:
@@ -388,6 +433,7 @@ def main():
                         )
                     patch_frags["attr"].contents += build_attr(arch=arch_, intrinsic=intrinsic)
                     patch_frags["emit"].contents += build_emit(arch=arch_, intrinsic=intrinsic)
+                    builtins.append(intrinsic)
                     metrics["n_success"] += 1
                     metrics["success_instructions"].append(intrinsic.instr_name)
                 except Exception as ex:
@@ -395,7 +441,20 @@ def main():
                     metrics["n_failed"] += 1
                     metrics["failed_instructions"].append(intrinsic.instr_name)
                     # metrics["failed_intrinsics"].append(?)
+            if settings.intrinsics.generate_clang_headers and builtins:
+                header, test = clang_header_artifacts(arch_, xlen, ext_settings.get_version(), builtins)
+                artifacts[set_name].extend([header, test])
+                header_names.append(pathlib.Path(header.dest_path).name)
             metrics["success_sets"].append(set_name)
+
+        if header_names:
+            artifacts[None].append(
+                NamedPatch(
+                    "clang/lib/Headers/CMakeLists.txt",
+                    key="riscv_headers",
+                    content="list(APPEND riscv_files " + " ".join(sorted(header_names)) + ")",
+                )
+            )
 
         for id, frag in patch_frags.items():
             contents = frag.contents

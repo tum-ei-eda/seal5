@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import sys
 
 import pytest
+import yaml
 
 from seal5.riscv_utils import get_riscv_defaults
 from seal5.settings import RISCVSettings, Seal5Settings, ExtensionsSettings
@@ -18,21 +19,23 @@ def test_configured_xlen_is_used_as_default(width):
 
 
 @pytest.mark.parametrize("level", ["model", "extension"])
-def test_intrinsics_without_global_riscv_settings(level, tmp_path, monkeypatch):
+@pytest.mark.parametrize("headers", [None, True])
+def test_intrinsics_without_global_riscv_settings(level, headers, tmp_path, monkeypatch):
     riscv = {"xlen": 64}
     settings = Seal5Settings.from_dict(
         {
             "models": {"Example": {"riscv": riscv if level == "model" else None}},
             "intrinsics": {
+                "generate_clang_headers": headers,
                 "intrinsics": [
                     {
                         "set_name": "Custom",
                         "instr_name": "TEST",
                         "intrinsic_name": "test",
                         "ret_type": "i64",
-                        "args": [{"arg_name": "rs1", "arg_type": "i64"}],
+                        "args": [{"arg_name": "shift", "arg_type": "i32", "immediate": True}],
                     }
-                ]
+                ],
             },
         }
     )
@@ -40,11 +43,26 @@ def test_intrinsics_without_global_riscv_settings(level, tmp_path, monkeypatch):
     settings.models["Example"].extensions = {"Custom": extension}
     model = SimpleNamespace(settings=settings, sets={"Custom": SimpleNamespace(settings=extension)})
     monkeypatch.setattr(writer, "load_model", lambda *a, **kw: model)
+    index = tmp_path / "index.yml"
     monkeypatch.setattr(
-        sys, "argv", ["writer", str(tmp_path / "Example.seal5model"), "-o", str(tmp_path / "intrin.patch")]
+        sys,
+        "argv",
+        ["writer", str(tmp_path / "Example.seal5model"), "-o", str(tmp_path / "intrin.patch"), "--index", str(index)],
     )
     writer.main()
     assert "64bit" in (tmp_path / "intrin_target.patch").read_text()
+    artifacts = yaml.safe_load(index.read_text())
+    files = {f["dest_path"]: f["content"] for f in artifacts["extensions"][0]["artifacts"]}
+    registration = [a for a in artifacts["artifacts"] if a.get("key") == "riscv_headers"]
+    if headers:
+        header = files["clang/lib/Headers/riscv_xcustom.h"]
+        assert "__riscv_xlen == 64" in header
+        assert "#define __riscv_xcustom_test __builtin_riscv_xcustom_test" in header
+        assert "test-header.c" in next(path for path in files if path.endswith(".c"))
+        assert registration[0]["content"] == "list(APPEND riscv_files riscv_xcustom.h)"
+    else:
+        assert not files
+        assert not registration
 
 
 @pytest.mark.parametrize("backend", ["llvmir", "patterngen"])
