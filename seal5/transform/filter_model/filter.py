@@ -241,19 +241,18 @@ def run(args):
             logger.debug("Filtered %d instructions for set %s", diff, set_name)
 
         # for instr_name, instr_def in set_def.instructions.items():
-    for set_name, set_def in model_obj.sets.items():
-        set_def.extension = [
-            extension
-            for extension in set_def.extension
-            if extension in model_obj.sets and len(model_obj.sets[extension].instructions) > 0
-        ]
-
-    # Remove sets without instructions
-    model_obj.sets = {
-        set_name: set_def
-        for set_name, set_def in model_obj.sets.items()
-        if len(set_def.instructions) > 0 or len(set_def.extension) > 0
-    }
+    # Keep nested groups when any reachable member retains instructions.
+    retained = {name for name, item in model_obj.sets.items() if item.instructions}
+    while True:
+        parents = {name for name, item in model_obj.sets.items() if retained.intersection(item.extension)}
+        if parents <= retained:
+            break
+        retained.update(parents)
+    for set_def in model_obj.sets.values():
+        set_def.extension = [name for name in set_def.extension if name in retained]
+        if getattr(set_def, "combines", None):
+            set_def.combines = set_def.extension
+    model_obj.sets = {name: item for name, item in model_obj.sets.items() if name in retained}
 
     from seal5.assembly_aliases import resolve_assembly_aliases
 

@@ -148,6 +148,9 @@ class Seal5CoreDSL2Writer(CoreDSL2Writer):
         self.leave_block()
 
     def write_set(self, set_def):
+        if getattr(set_def, "combines", None):
+            self.write_line(f"InstructionSet {set_def.name} combines {', '.join(set_def.combines)};")
+            return
         # PatternGen's CDSL parser does not support the architectural_state section.
         if self.reduced:
             self.write("InstructionSet ")
