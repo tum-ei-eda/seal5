@@ -249,3 +249,16 @@ diff --git a/llvm/lib/Target/RISCV/MCTargetDesc/RISCVMCTargetDesc.cpp b/llvm/lib
      if (isConditionalBranch(Inst)) {
        int64_t Imm;
        if (Size == 2)
+diff --git a/clang/lib/Headers/CMakeLists.txt b/clang/lib/Headers/CMakeLists.txt
+--- a/clang/lib/Headers/CMakeLists.txt
++++ b/clang/lib/Headers/CMakeLists.txt
+@@ -323,6 +323,9 @@
+   mm_malloc.h
+ )
+
++# CMakeLists.txt - riscv_headers - INSERTION_START
++# CMakeLists.txt - riscv_headers - INSERTION_END
++
+ set(files
+   ${core_files}
+   ${arm_common_files}

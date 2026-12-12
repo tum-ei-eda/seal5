@@ -189,6 +189,24 @@ NAME                            # Label of the Seal5 flow (used in Git tags,...)
 ```
 
 
+## Clang intrinsic headers
+
+Set `SEAL5_CLANG_HEADERS=1` when running an example, or enable headers in the flow's YAML configuration.
+
+```yaml
+intrinsics:
+  generate_clang_headers: true
+```
+
+Seal5 emits a Clang resource header named `riscv_<arch>.h` for each extension
+with generated builtins. The header exposes `__riscv_<arch>_<intrinsic>` for
+C and C++ when compiling for that extension and register width. The aliases
+preserve Clang's builtin argument checks, including immediate operands.
+
+For example, run `PREPATCHED=0 SEAL5_CLANG_HEADERS=1 python examples/openasip_demo.py`
+and include `<riscv_xopenasipbase.h>` from code targeting the OpenASIP base extension.
+The flow generates a compile and IR test alongside each header.
+
 ## Documentation
 
 Checkout [Seal5's ReadTheDocs Page](https://seal5.readthedocs.io/en/latest/).
