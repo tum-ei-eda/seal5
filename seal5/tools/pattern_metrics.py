@@ -102,6 +102,8 @@ def instruction_metrics(dest, mode, status):
     count = measured.get("n_patterns", raw.get("Generated patterns", 0))
     excluded = measured.get("n_gisel_budget_excluded_patterns") if mode in ("tablegen", "gisel_table") else 0
     values = {
+        "n_generation_profiles": measured.get("n_profiles", 0),
+        "n_failed_generation_profiles": measured.get("n_failed_profiles", 0),
         "n_gisel_budget_excluded_patterns": excluded,
         "n_gisel_budget_limited_instructions": int(excluded > 0) if excluded is not None else None,
         "n_extracted_patterns": count,
@@ -142,6 +144,8 @@ def aggregate(rows):
             key: 0
             for key in (
                 *GISEL_BUDGET_METRICS,
+                "n_generation_profiles",
+                "n_failed_generation_profiles",
                 "n_extracted_patterns",
                 "n_instructions",
                 "n_processed_instructions",
@@ -198,6 +202,8 @@ def report_rows(rows, scope="all"):
     # evidence must not become a measured zero when mixed with newer runs.
     rows = [dict(row) for row in rows]
     for row in rows:
+        row.setdefault("n_generation_profiles", 0)
+        row.setdefault("n_failed_generation_profiles", 0)
         default = 0 if row["status"] == "skipped" or row["mode"] not in ("tablegen", "gisel_table") else None
         for key in GISEL_BUDGET_METRICS:
             row.setdefault(key, default)

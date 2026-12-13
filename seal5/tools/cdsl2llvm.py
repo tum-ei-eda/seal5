@@ -676,13 +676,27 @@ def run_pattern_gen(
     num_register_outputs=None,
     may_store=False,
     gisel_max_expansion_nodes=None,
+    opt_level=None,
+    generation_profiles=None,
+    test_mattr=None,
 ):
-    """Excute pattern-gen executable."""
+    """Execute PatternGen, optionally merging isolated extraction profiles."""
+    if generation_profiles:
+        options = dict(locals())
+        from seal5.tools.pattern_profiles import run_profiles
+
+        for key in ("build_dir", "src", "dest", "generation_profiles"):
+            options.pop(key)
+        return run_profiles(run_pattern_gen, build_dir, src, dest, generation_profiles, options)
+    if opt_level is not None and (type(opt_level) is not int or opt_level not in range(4)):
+        raise ValueError("opt_level must be an integer from 0 to 3")
     if not isinstance(build_dir, Path):
         build_dir = Path(build_dir)
     if num_register_outputs is None:
         num_register_outputs = int(has_register_output)
     pattern_gen_args = [src]
+    if opt_level is not None:
+        pattern_gen_args.extend(["-O", str(opt_level)])
     if gisel_table:
         pattern_gen_args.append("--gisel-table")
     # pattern_gen_args.extend(["-custom-legalizer-settings=foo", "-disable-gisel-legality-check"])
@@ -810,6 +824,8 @@ def run_pattern_gen(
             )
     if skip_patterns or dest.is_file():
         record_gisel_expansion_budget(dest, gisel_max_expansion_nodes, limited)
+    if test_mattr is not None:
+        mattr = test_mattr
     if not skip_patterns:
         # errs = None
         # opt_ll = None

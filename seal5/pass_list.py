@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 from typing import Optional
 
@@ -1123,6 +1124,7 @@ def convert_behav_to_tablegen(
     dag_only_memory: bool = False,
     gisel_max_expansion_nodes: Optional[int] = None,
     gisel_table: bool = False,
+    generation_profiles: Optional[list] = None,
     **_kwargs,
 ):
     assert split, "TODO"
@@ -1159,6 +1161,8 @@ def convert_behav_to_tablegen(
         args.append("--patterns")
     if gisel_table and patterns:
         args.append("--gisel-table")
+    if generation_profiles and patterns:
+        args.extend(["--generation-profiles", json.dumps(generation_profiles)])
     if added_complexity:
         args.extend(["--added-complexity", str(added_complexity)])
     if gen_metrics_file:

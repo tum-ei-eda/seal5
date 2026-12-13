@@ -5,10 +5,28 @@ models:
       XCoreVSimd:
         backend_features: [FeatureGPR32V, FeatureGPR32VAdd, FeatureGPR32VSub, FeatureGPR32VCmp]
   XCoreVAlu:
+    passes:
+      overrides:
+        behav_to_pat:
+          generation_profiles:
+            - name: legalized
+              opt_level: 3
+              features: [+seal5-minmax32]
+            - name: baseline
+              opt_level: 3
     extensions:
       XCoreVAlu:
         backend_features: [FeatureSeal5MinMax32]
   XCoreVBitmanip:
+    passes:
+      overrides:
+        behav_to_pat:
+          generation_profiles:
+            - name: legalized
+              opt_level: 3
+              features: [+seal5-rotate32]
+            - name: baseline
+              opt_level: 3
     extensions:
       XCoreVBitmanip:
         backend_features: [FeatureSeal5Rotate32]

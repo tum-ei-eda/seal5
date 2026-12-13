@@ -169,6 +169,7 @@ def main():
     parser.add_argument(
         "--added-complexity", type=int, default=0, help="Extra selection priority for generated patterns"
     )
+    parser.add_argument("--generation-profiles", type=json.loads, default=None, help="JSON extraction profile list")
     parser.add_argument("--metrics", default=None, help="Output metrics to file")
     parser.add_argument("--index", default=None, help="Output index to file")
     parser.add_argument("--ext", type=str, default="td", help="Default file extension (if using --splitted)")
@@ -312,6 +313,7 @@ def main():
                         and (Seal5InstrAttribute.MAY_LOAD in attrs or Seal5InstrAttribute.MAY_STORE in attrs),
                         gisel_table=args.gisel_table,
                         gisel_max_expansion_nodes=args.gisel_max_expansion_nodes,
+                        generation_profiles=args.generation_profiles if args.patterns else None,
                     )
                     if output_file.is_file():
                         if args.patterns:
