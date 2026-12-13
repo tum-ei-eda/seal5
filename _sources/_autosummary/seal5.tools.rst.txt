@@ -21,3 +21,4 @@ seal5.tools
    m2isar
    packed_checks
    pattern_metrics
+   pattern_profiles

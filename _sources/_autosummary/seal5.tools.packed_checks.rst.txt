@@ -14,5 +14,6 @@ seal5.tools.packed\_checks
       oracle
       packed_spec
       parse
+      selection_required
       signed
    

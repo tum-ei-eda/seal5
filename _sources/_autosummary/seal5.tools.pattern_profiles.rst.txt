@@ -1,0 +1,16 @@
+seal5.tools.pattern\_profiles
+=============================
+
+.. automodule:: seal5.tools.pattern_profiles
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      generation_time
+      merge_profiles
+      run_profiles
+      split_rules
+      validate_profiles
+   

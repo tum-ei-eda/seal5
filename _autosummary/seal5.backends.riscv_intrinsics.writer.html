@@ -101,6 +101,9 @@
 <li class="toctree-l1"><a class="reference internal" href="../gnu-toolchain.html">GNU binutils and GDB backend</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../assembly-aliases.html">Assembly aliases</a></li>
 </ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../pattern-generation-profiles.html">Pattern generation profiles</a></li>
+</ul>
 
         </div>
       </div>
@@ -138,25 +141,28 @@
 <tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">build_attr</span></code>(arch, intrinsic)</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">build_emit</span></code>(arch, intrinsic)</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">build_builtin_test</span></code>(arch, attr, intrinsic, xlen)</p></td>
+<td><p>Exercise Clang's builtin registration and typed intrinsic lowering.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">build_emit</span></code>(arch, intrinsic)</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">build_target</span></code>(arch, intrinsic)</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">build_target</span></code>(arch, intrinsic)</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">build_target_new</span></code>(arch, attr, intrinsic[, ...])</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">build_target_new</span></code>(arch, attr, intrinsic[, ...])</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">ir_type_lookup_new</span></code>(llvm_ty, signed)</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">ir_type_lookup_new</span></code>(llvm_ty, signed)</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">ir_type_to_pattern</span></code>(ir_type)</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">ir_type_to_pattern</span></code>(ir_type)</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">ir_type_to_text</span></code>(ir_type[, signed, legacy])</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">ir_type_to_text</span></code>(ir_type[, signed, legacy])</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">main</span></code>()</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">main</span></code>()</p></td>
 <td><p>Main app entrypoint.</p></td>
 </tr>
 </tbody>

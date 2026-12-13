@@ -1,0 +1,165 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pattern generation profiles &mdash; Seal5 v0.1.2 documentation</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=69c7a37b"></script>
+      <script src="_static/doctools.js?v=9bcbadda"></script>
+      <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="prev" title="Assembly aliases" href="assembly-aliases.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            Seal5
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="_autosummary/seal5.html">seal5</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="readme.html">Seal5</a></li>
+<li class="toctree-l1"><a class="reference internal" href="seal5-diagrams.html">Seal5 architecture diagrams</a></li>
+<li class="toctree-l1"><a class="reference internal" href="packed-simd.html">Packed SIMD: TableGen-first investigation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="gnu-toolchain.html">GNU binutils and GDB backend</a></li>
+<li class="toctree-l1"><a class="reference internal" href="assembly-aliases.html">Assembly aliases</a></li>
+</ul>
+<ul class="current">
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Pattern generation profiles</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">Seal5</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Pattern generation profiles</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/pattern-generation-profiles.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="pattern-generation-profiles">
+<h1>Pattern generation profiles<a class="headerlink" href="#pattern-generation-profiles" title="Link to this heading"></a></h1>
+<p>Pattern generation uses one invocation by default. To collect complementary
+TableGen rules, configure <code class="docutils literal notranslate"><span class="pre">passes.overrides.behav_to_pat.generation_profiles</span></code>
+globally or in a model’s pass overrides:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">models</span><span class="p">:</span>
+  <span class="n">XCoreVAlu</span><span class="p">:</span>
+    <span class="n">passes</span><span class="p">:</span>
+      <span class="n">overrides</span><span class="p">:</span>
+        <span class="n">behav_to_pat</span><span class="p">:</span>
+          <span class="n">generation_profiles</span><span class="p">:</span>
+            <span class="o">-</span> <span class="n">name</span><span class="p">:</span> <span class="n">legalized</span>
+              <span class="n">opt_level</span><span class="p">:</span> <span class="mi">3</span>
+              <span class="n">features</span><span class="p">:</span> <span class="p">[</span><span class="o">+</span><span class="n">seal5</span><span class="o">-</span><span class="n">minmax32</span><span class="p">]</span>
+            <span class="o">-</span> <span class="n">name</span><span class="p">:</span> <span class="n">baseline</span>
+              <span class="n">opt_level</span><span class="p">:</span> <span class="mi">3</span>
+</pre></div>
+</div>
+<p>Each profile has a unique path-safe name, an IR optimization level from 0 to 3
+(default 3), and an optional list of signed feature names. Features are appended
+to the normal extraction feature list. They do not change instruction predicates,
+extension dependencies, or the feature flags in generated compiler tests.
+Machine legalization remains enabled; this setting controls IR optimization.
+Older PatternGen revisions hardcoded O3 and cannot accurately run O0/O1/O2.</p>
+<p>The first successful profile supplies the IR and generated tests. Other profiles
+contribute rules. Complete rules are deduplicated conservatively, including
+operand mappings and GlobalISel eligibility flags. Declaration or predicate
+mismatches are rejected. This is not semantic-equivalence deduplication.
+Existing PatternGen canonicalization helpers remain enabled.</p>
+<p>Every attempt is retained below <code class="docutils literal notranslate"><span class="pre">&lt;instruction&gt;.profiles/&lt;name&gt;/</span></code>. The
+<code class="docutils literal notranslate"><span class="pre">&lt;instruction&gt;.profiles.json</span></code> manifest records failures, commands through the
+per-profile artifacts, timings, primary profile and rule provenance. Failed
+attempts are excluded from the merge. All profiles failing fails the instruction.
+CSV and Markdown pattern reports include <code class="docutils literal notranslate"><span class="pre">n_generation_profiles</span></code> and
+<code class="docutils literal notranslate"><span class="pre">n_failed_generation_profiles</span></code>; successful fallback never hides a failed attempt.</p>
+<p>The GlobalISel expansion budget is applied after merging. Existing exclusions
+remain intact. Following the existing conservative test policy, an instruction’s
+GlobalISel fixture is marked unsupported if its primary profile exceeds the budget;
+Oversized supplemental rules do not disable the primary profile tests.
+SelectionDAG fixtures remain runnable. An instruction can still have other
+importable rules, so an unsupported fixture does not establish that every
+GlobalISel input fails.</p>
+<p>Profiles support TableGen pattern generation and LLVM’s imported GlobalISel
+matcher. They do not support format generation or the experimental direct
+<code class="docutils literal notranslate"><span class="pre">gisel_table</span></code> emitter; these combinations are rejected explicitly.</p>
+<p>The CoreV demo enables optimized legalized/baseline profiles for XCoreVAlu and
+XCoreVBitmanip. Other models keep their existing single-profile behavior. It uses
+<code class="docutils literal notranslate"><span class="pre">seal5-minmax32</span></code> and <code class="docutils literal notranslate"><span class="pre">seal5-rotate32</span></code> respectively. True O0 extraction can
+still fail on unoptimized stack slots, control flow and specialization helpers;
+these are reported failures, not prerequisites for the optimized profiles.</p>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="assembly-aliases.html" class="btn btn-neutral float-left" title="Assembly aliases" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2024, TUM Department of Electrical and Computer Engineering - Chair of Electronic Design Automation.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

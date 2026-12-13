@@ -9,6 +9,7 @@ seal5.backends.riscv\_intrinsics.writer
    .. autosummary::
    
       build_attr
+      build_builtin_test
       build_emit
       build_target
       build_target_new
