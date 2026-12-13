@@ -81,7 +81,13 @@ def main():
 
     if test_cv_df is not None and len(test_cv_df) > 0:
         stat_prop_result_cv_df = pd.merge(
-            stat_prop_result_df, test_cv_df, on=["model", "set", "xlen", "instr"], how="left"
+            stat_prop_result_df,
+            test_cv_df,
+            on=["model", "set", "xlen", "instr"],
+            how="left",
+            # Coverage now includes observed pass/fail counts too. Keep result
+            # counts authoritative and preserve coverage counts separately.
+            suffixes=("", "_coverage"),
         )
     else:
         stat_prop_result_cv_df = stat_prop_result_df
@@ -180,35 +186,18 @@ def main():
     #     return perc_result
 
     def calc_coverage_percentage():
-        perc_required = (
-            (stat_prop_result_coverage["n_required_exists"] * 100) / stat_prop_result_coverage["n_required"]
-        ).astype(
-            int
-        )  # .astype(str
-        perc_optional = (
-            (stat_prop_result_coverage["n_optional_exists"] * 100) / stat_prop_result_coverage["n_optional"]
-        ).astype(
-            int
-        )  # .astype(str)
-        perc_exists = (
-            (stat_prop_result_coverage["n_exists"] * 100)
-            / (stat_prop_result_coverage["n_required"] + stat_prop_result_coverage["n_optional"])
-        ).astype(
-            int
-        )  # .astype(str)
+        def percentage(numerator, denominator):
+            # No required/optional tests is not a measured zero-percent result.
+            values = (100 * numerator / denominator.where(denominator != 0)).round(0)
+            return values.map(lambda value: "N/A" if pd.isna(value) else f"{int(value)}%")
 
-        perc_result = (
-            "["
-            + round(perc_required, 0).astype(str)
-            + "%"
-            + " / "
-            + round(perc_optional, 0).astype(str)
-            + "%"
-            + " / "
-            + round(perc_exists, 0).astype(str)
-            + "%]"
+        required = percentage(stat_prop_result_coverage["n_required_exists"], stat_prop_result_coverage["n_required"])
+        optional = percentage(stat_prop_result_coverage["n_optional_exists"], stat_prop_result_coverage["n_optional"])
+        total = percentage(
+            stat_prop_result_coverage["n_exists"],
+            stat_prop_result_coverage["n_required"] + stat_prop_result_coverage["n_optional"],
         )
-        return perc_result
+        return "[" + required + " / " + optional + " / " + total + "]"
 
     stat_result_summary = (
         stat_prop_result_all["n_success"].astype(str)

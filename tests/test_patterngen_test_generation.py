@@ -28,7 +28,12 @@ class PatternGenTestGenerationTests(unittest.TestCase):
         source = root / "test.core_desc"
         source.touch()
         destination = root / "test.td"
-        ir = "define void @implTEST() {\n  ret void\n}\n"
+        count = num_register_outputs or 1
+        outputs = ", ".join(f"ptr noalias writeonly %rd{i}" for i in range(count))
+        ir = f"define void @implTEST({outputs}, i{xlen} %lhs, i{xlen} %rhs) {{\n"
+        ir += f"  %v = add i{xlen} %lhs, %rhs\n"
+        ir += "".join(f"  store i{xlen} %v, ptr %rd{i}\n" for i in range(count))
+        ir += "  ret void\n}\n"
         if may_load:
             ir = (
                 f"define void @implTEST(ptr %base, ptr %rd) {{\n"
@@ -62,7 +67,11 @@ class PatternGenTestGenerationTests(unittest.TestCase):
             source = root / "test.core_desc"
             source.touch()
             source.with_suffix(".ll").write_text(
-                "define void @implTEST_0() {\n  ret void\n}\n" "define void @implTEST_2() {\n  ret void\n}\n"
+                "define void @implTEST_0(ptr %rd) {\n  store i32 0, ptr %rd\n  ret void\n}\n"
+                "declare i32 @llvm.smax.i32(i32, i32)\n"
+                "define void @implTEST_2(ptr %rd, i32 %a) {\n"
+                "  %v = call i32 @llvm.smax.i32(i32 %a, i32 0)\n"
+                "  store i32 %v, ptr %rd\n  ret void\n}\n"
             )
             destination = root / "test.td"
 
@@ -141,7 +150,11 @@ class PatternGenTestGenerationTests(unittest.TestCase):
             source.touch()
             destination = root / "test.td"
             source.with_suffix(".ll").write_text(
-                "define void @implTEST_0() {\n  ret void\n}\n" "define void @implTEST_1() {\n  ret void\n}\n"
+                "define void @implTEST_0(ptr %rd, i32 %a, i32 %b) {\n"
+                "  %v = mul i32 %a, %b\n  store i32 %v, ptr %rd\n  ret void\n}\n"
+                "define void @implTEST_1(ptr %rd, i32 %a, i32 %b) {\n"
+                "  %v = mul i32 %a, %b\n  %r = ashr i32 %v, 1\n"
+                "  store i32 %r, ptr %rd\n  ret void\n}\n"
             )
 
             def execute(*_args, **_kwargs):
