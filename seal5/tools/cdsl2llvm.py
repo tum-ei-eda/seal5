@@ -1096,6 +1096,7 @@ def run_pattern_gen(
                 encoded_spec = shlex.quote(json.dumps(packed, separators=(",", ":")))
                 selectors = ["-global-isel=0", "-global-isel=1 -global-isel-abort=1"]
                 header = "; Validate lowering semantics; exact instruction coverage is separate.\n"
+                header += "; Redundant zero-shift ADD/SUB variants are semantic-only (selection not required).\n"
                 for selector in selectors:
                     header += (
                         f"; RUN: llc -mtriple=riscv32 -mattr={mattr} %s {selector} "

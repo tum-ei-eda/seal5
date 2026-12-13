@@ -83,7 +83,8 @@ def identity_test_checks(contents, xlen):
             checks = [
                 f"  ; RV{xlen}-MIR-LABEL: name: {name}",
                 f"  ; RV{xlen}-MIR: [[{variable}_D:%[0-9]+]]:{{{{gpr[a-z0-9_]*}}}} = COPY $x{10 + di}",
-                f"  ; RV{xlen}-MIR: {opcode} $x0, {{{{(killed )?}}}}[[{variable}_D]], 0",
+                f"  ; RV{xlen}-MIR: [[{variable}_Z:%[0-9]+]]:{{{{gpr[a-z0-9_]*}}}} = COPY $x0",
+                f"  ; RV{xlen}-MIR: {opcode} {{{{(killed )?}}}}[[{variable}_Z]], {{{{(killed )?}}}}[[{variable}_D]], 0",
                 f"  ; RV{xlen}-MIR-NEXT: PseudoRET",
                 f"  ; RV{xlen}-ASM-LABEL: {name}:",
                 f"  ; RV{xlen}-ASM: {opcode.lower()} zero, 0(a{di})",

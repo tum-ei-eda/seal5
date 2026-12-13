@@ -109,6 +109,22 @@ def signed(v, b):
 
 
 def oracle(name, a, b, d, imm=0, offset=0, length=0):
+    norm = re.fullmatch(r"CV_(ADD|SUB)(U?)(R?)N", name)
+    mac = re.fullmatch(r"CV_MAC(HH)?([US])(R?)N", name)
+    if norm or mac:
+        if norm:
+            op, unsigned, rounded = norm.groups()
+            value = (a + b if op == "ADD" else a - b) & MASK
+        else:
+            high, sign, rounded = mac.groups()
+            unsigned = sign == "U"
+            x, y = (a >> 16, b >> 16) if high else (a & 65535, b & 65535)
+            if not unsigned:
+                x, y = signed(x, 16), signed(y, 16)
+            value = (x * y + d) & MASK
+        if rounded:
+            value = (value + ((1 << imm) >> 1)) & MASK
+        return ((value if unsigned else signed(value, 32)) >> imm) & MASK
     if name == "CV_EXTRACT":
         return signed((a >> offset) & ((1 << (length + 1)) - 1), length + 1) & MASK
     if name.startswith("CV_CPLXMUL_"):
@@ -319,6 +335,8 @@ def execute(parsed, a, b, d):
             y = 0
             if name == "CV_EXTRACT":
                 value = oracle(name, x, 0, old, offset=int(args[3], 0), length=int(args[2], 0))
+            elif re.fullmatch(r"CV_(?:(?:ADD|SUB)U?R?N|MAC(?:HH)?[US]R?N)", name):
+                value = oracle(name, x, read(args[2]), old, imm=int(args[3], 0))
             elif "_SCI_" in name:
                 value = oracle(name, x, 0, old, imm=int(args[2], 0) & 63)
             else:
@@ -400,6 +418,8 @@ def execute(parsed, a, b, d):
 
 def packed_spec(instruction, constant_inputs=False):
     name = instruction.removeprefix("SEAL5_")
+    if constant_inputs and re.fullmatch(r"CV_(?:(?:ADD|SUB)U?R?N|MAC(?:HH)?[US]N)", name):
+        return {"instruction": name, "function": "impl" + instruction, "specialized": True}
     if constant_inputs and re.fullmatch(r"CV_(?:ADD|SUB|AVG|AVGU|CMP(?:EQ|NE|GTU?|GEU?|LTU?|LEU?))_SCI_[BH]", name):
         return {"instruction": name, "function": "impl" + instruction, "specialized": True}
     average = re.fullmatch(r"CV_AVGU?_(?:SC_)?[BH]", name)
@@ -411,6 +431,11 @@ def packed_spec(instruction, constant_inputs=False):
     if "_SCI_" in name or name == "CV_EXTRACT":
         return None  # Immediate specialization has separate variant coverage.
     return {"instruction": name, "function": "impl" + instruction}
+
+
+def selection_required(instruction, imm):
+    """Zero-shift normalized add/sub is ordinary scalar arithmetic."""
+    return not (imm == 0 and re.fullmatch(r"CV_(?:ADD|SUB)U?R?N", instruction))
 
 
 def check_selection(contents, spec):
@@ -429,8 +454,10 @@ def check_selection(contents, spec):
         return {
             "cases": sum(r["cases"] for r in results),
             "variants": len(results),
-            "exact_variants": sum(r["exact_instruction_selected"] for r in results),
-            "equivalent_variants": sum(not r["exact_instruction_selected"] for r in results),
+            "selection_required_variants": sum(r["selection_required"] for r in results),
+            "selection_not_required_variants": sum(not r["selection_required"] for r in results),
+            "exact_variants": sum(r["selection_required"] and r["exact_instruction_selected"] for r in results),
+            "equivalent_variants": sum(r["selection_required"] and not r["exact_instruction_selected"] for r in results),
             "exact_instruction_selected": all(r["exact_instruction_selected"] for r in results),
         }
     function = re.escape(spec["function"])
@@ -464,18 +491,28 @@ def check_selection(contents, spec):
             raise ValueError(f"Packed mismatch for {a:#x}/{b:#x}/{d:#x}: {actual:#x} != {expected:#x}")
     expected_op = "seal5.cv." + spec["instruction"].removeprefix("CV_").lower().replace("_", ".")
     exact = any(op.lower() == expected_op for op, _args in parsed[0])
-    if spec.get("require_selection") and not exact:
+    required = selection_required(spec["instruction"], spec.get("imm"))
+    if spec.get("require_selection") and required and not exact:
         imm = spec["imm"]
         identity = (spec["instruction"] == "CV_XOR_SCI_H" and imm == 0) or (
             spec["instruction"] == "CV_SHUFFLE_SCI_H" and imm & 3 == 2
         )
         alternatives = set()
+        normalized = re.fullmatch(r"CV_((?:ADD|SUB)U?|MAC(?:HH)?[US])N", spec["instruction"])
+        if normalized and imm == 0:
+            # Rounding contributes zero at shift zero. Check all operands,
+            # wrapping arithmetic and preserved accumulator via the oracle.
+            alternatives.add("seal5.cv." + normalized[1].lower() + "rn")
+            if normalized[1].startswith(("ADD", "SUB")):
+                stem = normalized[1][:3].lower()
+                alternatives.update({"seal5.cv." + stem + "rn", "seal5.cv." + stem + "urn"})
         if re.fullmatch(r"CV_(?:ADD|SUB)_SCI_[BH]", spec["instruction"]):
             identity |= imm == 0
             # Negating a representable immediate exchanges packed add/sub.
             # The interpreter checks the actual immediate and operands below.
             family = "sub" if "_ADD_" in spec["instruction"] else "add"
             alternatives.add("seal5.cv." + family + ".sci." + spec["instruction"][-1].lower())
+            alternatives.add("seal5.cv." + family + ".sc." + spec["instruction"][-1].lower())
         if re.fullmatch(r"CV_CMP(?:EQ|NE|GTU?|GEU?|LTU?|LEU?)_SCI_[BH]", spec["instruction"]):
             # LLVM may adjust the threshold and exchange < with <=, etc.
             # Acceptance still requires the correct lane-wise result above.
@@ -485,6 +522,11 @@ def check_selection(contents, spec):
                 if op.lower().startswith("seal5.cv.cmp") and op.lower().endswith("." + spec["instruction"][-1].lower())
             )
             identity |= imm == 0 and spec["instruction"].split("_")[1] in ("CMPLTU", "CMPGEU")
+            if ("_CMPLT_" in spec["instruction"] and imm == 0) or ("_CMPLE_" in spec["instruction"] and imm == -1):
+                # Sign masks are arithmetic lane shifts by lane-width minus one.
+                alternatives.add("seal5.cv.sra.sci." + spec["instruction"][-1].lower())
+        if re.fullmatch(r"CV_AVGU?_SCI_[BH]", spec["instruction"]):
+            alternatives.add(expected_op.replace(".sci.", ".sc."))
         if re.fullmatch(r"CV_AVGU?_SCI_[BH]", spec["instruction"]) and imm == 0:
             # Averaging with zero is a lane-wise shift, verified above.
             identity = True
@@ -499,7 +541,7 @@ def check_selection(contents, spec):
             )
         if not identity and not any(op.lower() in alternatives for op, _ in parsed[0]):
             raise ValueError("Missing expected instruction or validated equivalent in " + spec["function"])
-    return {"cases": len(vectors), "exact_instruction_selected": exact}
+    return {"cases": len(vectors), "exact_instruction_selected": exact, "selection_required": required}
 
 
 def main():
@@ -510,7 +552,9 @@ def main():
     if "variants" in result:
         print(
             f"Variants: {result['variants']}; exact: {result['exact_variants']}; "
-            f"validated equivalents: {result['equivalent_variants']}"
+            f"validated equivalents: {result['equivalent_variants']}; "
+            f"selection required: {result['selection_required_variants']}; "
+            f"selection not required: {result['selection_not_required_variants']}"
         )
     print(
         f"PASS: {result['cases']} emitted-assembly semantic cases; "

@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 import pandas as pd
 
-from seal5.index import NamedPatch, write_index_yaml
+from seal5.index import NamedPatch, TestFile, write_index_yaml
 from seal5.settings import IntrinsicDefn, RISCVSettings
 from seal5.model_utils import load_model
 
@@ -260,6 +260,50 @@ def build_emit(arch: str, intrinsic: IntrinsicDefn):
     return emit
 
 
+def build_builtin_test(arch, attr, intrinsic, xlen):
+    """Exercise Clang's builtin registration and typed intrinsic lowering.
+
+    No prototype is declared: an absent builtin must fail, rather than silently
+    become an ordinary external C function. Named arguments make operand-order
+    checks independent of instruction selection and register allocation.
+    """
+
+    def ctype(ty, signed):
+        if ty is None:
+            return "void"
+        if ty == "i1":
+            return "_Bool"
+        if ty.startswith("i") and ty[1:] in ("8", "16", "32", "64"):
+            return f"__{'INT' if signed else 'UINT'}{ty[1:]}_TYPE__"
+        return {"f16": "_Float16", "f32": "float", "f64": "double"}[ty]
+
+    ret = intrinsic.ret_type or "void"
+    name = intrinsic.instr_name
+    params = [f"{ctype(a.arg_type, a.signed)} arg{i}" for i, a in enumerate(intrinsic.args) if not a.immediate]
+    lines = [
+        "// Generated builtin-to-intrinsic test; codegen selection is tested separately.",
+        f"// RUN: clang -target riscv{xlen}-unknown-elf -Xclang -target-feature -Xclang +{attr} "
+        "-O1 -fno-discard-value-names -Werror=implicit-function-declaration -S -emit-llvm %s -o - "
+        "| FileCheck %s",
+        "",
+    ]
+    for value in [0, 1] if any(a.immediate for a in intrinsic.args) else [0]:
+        function = f"test_{name}_{value}"
+        args = [str(value) if a.immediate else f"arg{i}" for i, a in enumerate(intrinsic.args)]
+        ir_args = [f"{a.arg_type} " + (str(value) if a.immediate else f"%arg{i}") for i, a in enumerate(intrinsic.args)]
+        ir_name = f"llvm.riscv.{arch}.{intrinsic.intrinsic_name}".replace("_", ".")
+        lines += [
+            f"// CHECK-LABEL: define {{{{.*}}}}@{function}(",
+            f"// CHECK: call {ret} @{ir_name}({', '.join(ir_args)})",
+            f"// CHECK: ret {ret}",
+            f"{ctype(intrinsic.ret_type, intrinsic.ret_signed)} {function}({', '.join(params) or 'void'}) {{",
+            f"  {'return ' if intrinsic.ret_type else ''}__builtin_riscv_{arch}_{intrinsic.intrinsic_name}({', '.join(args)});",
+            "}",
+            "",
+        ]
+    return "\n".join(lines)
+
+
 @dataclass
 class PatchFrag:
     """Pairs patch contents to location to apply it"""
@@ -284,6 +328,7 @@ def main():
     parser.add_argument("--ext", type=str, default="td", help="Default file extension (if using --splitted)")
     parser.add_argument("--ignore-failing", action="store_true", help="Do not crash in case of errors.")
     parser.add_argument("--compat", action="store_true")
+    parser.add_argument("--generate-tests", action="store_true")
     args = parser.parse_args()
 
     # initialize logging
@@ -388,6 +433,15 @@ def main():
                         )
                     patch_frags["attr"].contents += build_attr(arch=arch_, intrinsic=intrinsic)
                     patch_frags["emit"].contents += build_emit(arch=arch_, intrinsic=intrinsic)
+                    if args.generate_tests:
+                        test_path = out_path.parent / f"{intrinsic.instr_name}.test-builtin.c"
+                        test_path.write_text(build_builtin_test(arch_, attr_, intrinsic, xlen))
+                        artifacts[set_name].append(
+                            TestFile(
+                                f"llvm/test/CodeGen/RISCV/seal5/generated/{test_path.name}",
+                                src_path=test_path,
+                            )
+                        )
                     metrics["n_success"] += 1
                     metrics["success_instructions"].append(intrinsic.instr_name)
                 except Exception as ex:

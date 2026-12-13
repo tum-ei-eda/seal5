@@ -159,7 +159,7 @@ def test_zero_and_noop_specializations_do_not_demand_an_arithmetic_opcode():
 
     code = "define void @implTEST_0(ptr %rd) {\n  ; RV32-MIR: TEST_\n  store i32 0, ptr %rd, align 4\n  ret void\n}"
     result = identity_test_checks(code, 32)
-    assert "SW $x0" in result and "sw zero, 0(a0)" in result
+    assert "= COPY $x0" in result and "[[implTEST_0_Z]]" in result and "sw zero, 0(a0)" in result
     assert "RV32-MIR: TEST_" not in result
     code = "define void @implTEST_0(ptr %rd) {\n  ; RV32-MIR: TEST_\n  ret void\n}"
     result = identity_test_checks(code, 32)

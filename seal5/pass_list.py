@@ -1449,6 +1449,7 @@ def gen_riscv_intrinsics(
     split: bool = False,
     log_level: str = "warning",
     ignore_failing: bool = False,
+    gen_tests: bool = True,
     **kwargs,
 ):
     assert not split, "TODO"
@@ -1470,6 +1471,8 @@ def gen_riscv_intrinsics(
         "--output",
         out_dir / "riscv_intrinsics_info.patch",
     ]
+    if gen_tests:
+        args.append("--generate-tests")
     if split:
         args.append("--splitted")
     if ignore_failing:
