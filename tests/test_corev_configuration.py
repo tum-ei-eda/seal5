@@ -130,9 +130,20 @@ class CoreVConfigurationTests(unittest.TestCase):
                     self.assertTrue((overlay.parent / entry["file"]).is_file(), entry)
                 tests = {p for p in files if p.suffix in (".c", ".s", ".ll")}
                 self.assertIn(ROOT / "tests/simd/*.c", tests)
+                self.assertIn(ROOT / "tests/compat/*.ll", tests)
                 inventories.append(tests)
         if len(inventories) == 2:
             self.assertEqual(inventories[0], inventories[1])
+
+    def test_older_versions_do_not_load_llvm22_23_compatibility_tests(self):
+        from seal5 import wrapper
+
+        with (
+            patch.object(wrapper, "LLVM_REF", "llvmorg-20.1.0"),
+            patch.object(wrapper, "run_seal5_flow") as run,
+        ):
+            runpy.run_path(str(ROOT.parent / "corev_demo.py"))
+        self.assertNotIn(ROOT / "tests/compat/*.ll", run.call_args.args[0])
 
 
 if __name__ == "__main__":

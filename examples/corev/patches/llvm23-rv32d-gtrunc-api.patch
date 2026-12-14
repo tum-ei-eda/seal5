@@ -1,0 +1,12 @@
+--- a/llvm/lib/Target/RISCV/GISel/RISCVInstructionSelector.cpp
++++ b/llvm/lib/Target/RISCV/GISel/RISCVInstructionSelector.cpp
+@@ -1236,7 +1236,8 @@
+         isRegInFprb(MI.getOperand(1).getReg()) &&
+         isRegInGprb(MI.getOperand(0).getReg())) {
+       MI.setDesc(TII.get(RISCV::FMV_X_W_FPR64));
+-      return constrainSelectedInstRegOperands(MI, TII, TRI, RBI);
++      constrainSelectedInstRegOperands(MI, TII, TRI, RBI);
++      return true;
+     }
+     return selectCopy(MI);
+   case TargetOpcode::G_BITCAST:

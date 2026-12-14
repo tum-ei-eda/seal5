@@ -436,3 +436,21 @@ python -m seal5.cli.main --dir /tmp/seal5_llvm_corev_llvm22 test --parallel 8 --
 to one lit invocation, which manages its own worker pool and updates shared
 suite timing caches once. Progress counts completed tests using lit's discovered
 total, including tests inside directory inputs. Result summaries are sorted by name.
+
+The shared LLVM 22/23 patches also include the RV32D GlobalISel `G_TRUNC`
+repair from `llvm-corev-20261211` commit `2e3fb004991b`: an `s64` load stays
+in a 64-bit FP bank, and its low word is transferred with `fmv.x.w` without
+requiring Zfa. `tests/compat/rv32d-truncate-load.ll` exercises this with strict
+GlobalISel and machine-instruction verification. This fixes a register-bank
+assertion; it does not add support for the remaining FP/vector legalizer gaps.
+
+A separate shared legalizer patch scalarizes fixed-vector FP arithmetic and
+ordered FP reductions. The reduction regression checks the initial accumulator
+and each lane's addition in sequence for both float and double; the arithmetic
+regressions check scalar FP instructions, including fused multiply-add, signed
+and unsigned conversions, comparisons, negation, and width conversions, for
+2- and 4-lane vectors. These tests use strict GlobalISel with machine verification.
+For benchmark sweeps, keep `global_isel.abort=1` when measuring GlobalISel support;
+use `global_isel.abort=2` only when SelectionDAG fallback is allowed and report
+that coverage separately. Absence of post-increment memory forms is a separate
+instruction-selection question, not evidence that these compilation fixes failed.

@@ -11,3 +11,9 @@ patches:
     file: ../patches/llvm23-subtarget-feature-capacity.patch
     comment: Fit the full CORE-V target's 391 features in LLVM 23's feature bitset
     onlyif: "'MAX_SUBTARGET_WORDS = 6;' in (settings.source_dir / 'llvm/include/llvm/TargetParser/SubtargetFeature.h').read_text()"
+  - name: corev_rv32d_gtrunc_api
+    target: llvm
+    stage: 0
+    priority: -1  # After the shared RV32D truncation patch.
+    file: ../patches/llvm23-rv32d-gtrunc-api.patch
+    comment: Adapt the RV32D register constraints to the LLVM 23 void-return API

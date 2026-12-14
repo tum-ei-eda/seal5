@@ -55,6 +55,19 @@ passes:
       # Keep their SelectionDAG patterns; smaller rules retain both selectors.
       gisel_max_expansion_nodes: 8
 patches:
+  - name: corev_fp_vector_legalization
+    target: llvm
+    stage: 0
+    priority: 0
+    file: ../patches/fp-vector-legalization.patch
+    comment: Scalarize vector FP arithmetic and ordered reductions without reassociation
+  # Ported from llvm-corev-20261211 commit 2e3fb004991b.
+  - name: corev_rv32d_gtrunc
+    target: llvm
+    stage: 0
+    priority: 0
+    file: ../patches/rv32d-gtrunc.patch
+    comment: Preserve the RV32D s64 FPR bank when truncating a loaded integer
   - name: corev_bitwise_pattern_types
     target: llvm
     stage: 0
