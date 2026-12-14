@@ -425,3 +425,14 @@ python examples/corev/check_simd_comparison_semantics.py \
   "$DEST/.seal5/temp/XCoreVSimd/XCoreVSimd" \
   --pattern-gen "$DEST/.seal5/build/release_assertions/bin/pattern-gen"
 ```
+
+Run test paths concurrently with a bounded worker count:
+
+```sh
+python -m seal5.cli.main --dir /tmp/seal5_llvm_corev_llvm22 test --parallel 8 --progress --ignore-error
+```
+
+`--parallel N` (or `-j N`) defaults to one process. With multiple processes,
+progress advances as test paths finish, while result summaries retain input order.
+Each process uses one lit worker. Parallel inputs must be distinct and must not
+contain one another (for example, a test directory and a file inside it).

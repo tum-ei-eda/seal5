@@ -24,6 +24,7 @@ import shutil
 import shlex
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 from pathlib import Path
 from typing import List, Optional, Union
@@ -306,20 +307,16 @@ def _test_path_progress(paths, mode):
         bar.start()
         task = bar.add_task("Testing LLVM", total=len(paths))
 
-    def entries():
-        for path in paths:
-            if mode == "tqdm":
-                bar.set_description(f"Testing {Path(path).name}")
-            elif mode == "rich":
-                bar.update(task, description=f"Testing {Path(path).name}")
-            yield path
-            if mode == "tqdm":
+    def update(path, completed=False):
+        if mode == "tqdm":
+            bar.set_description(f"Testing {Path(path).name}")
+            if completed:
                 bar.update(1)
-            elif mode == "rich":
-                bar.update(task, advance=1)
+        elif mode == "rich":
+            bar.update(task, description=f"Testing {Path(path).name}", advance=int(completed))
 
     try:
-        yield entries()
+        yield update
     finally:
         if mode == "tqdm":
             bar.close()
@@ -334,8 +331,11 @@ def test_llvm(
     verbose: bool = False,
     unsupported_tests: Optional[List[str]] = None,
     progress: Optional[str] = None,
+    parallel: int = 1,
 ):
     """Run lit, optionally collecting skips without including them in the score."""
+    if isinstance(parallel, bool) or not isinstance(parallel, int) or parallel < 1:
+        raise ValueError("parallel must be a positive integer")
     if progress not in (None, "none", "tqdm", "rich"):
         raise ValueError(f"Invalid test progress mode: {progress}")
     if test_paths is None:
@@ -346,56 +346,79 @@ def test_llvm(
     lit_exe = build_dir / "bin" / "llvm-lit"
     passed_tests = []
     failing_tests = []
-    with _test_path_progress(test_paths, progress) as paths:
-        for test_path in paths:
+    files = []
+    for test_path in test_paths:
+        test_path = Path(test_path)
+        test_file = test_path if test_path.is_absolute() else base / test_path
+        if not test_path.is_absolute() and not test_file.exists():
+            try:
+                test_path = test_path.relative_to(base)
+            except ValueError as exc:
+                raise RuntimeError(f"Relative test path needs to be relative to base ({base}): {test_path}") from exc
+            test_file = base / test_path
+            assert test_file.exists()
+        files.append(test_file)
+    if parallel > 1:
+        # Overlapping lit inputs can write to the same test temporary files.
+        resolved = [path.resolve() for path in files]
+        unique = set(resolved)
+        if len(unique) != len(resolved) or any(parent in unique for path in unique for parent in path.parents):
+            raise ValueError("Parallel test paths must not duplicate or contain one another")
 
-            def handler(code, _out):
-                if code == 1:
-                    return 0
-                return code
+    def run(test_file):
+        def handler(code, _out):
+            return 0 if code == 1 else code
 
-            test_path = Path(test_path)
-            if test_path.is_absolute():
-                test_file = test_path
+        # Use the current Python, and avoid nested lit worker pools.
+        options = ["--workers=1"] if parallel > 1 else []
+        out = utils.python(
+            lit_exe,
+            "--verbose",  # Required for result collection even with quiet logging.
+            *options,
+            test_file,
+            print_func=logger.info if verbose else logger.debug,
+            live=parallel == 1,  # Log each parallel job's output as a whole.
+            env=env,
+            handle_exit=handler,
+        )
+        results = re.findall(
+            r"^(PASS|FLAKYPASS|XFAIL|FAIL|XPASS|UNRESOLVED|TIMEOUT|UNSUPPORTED): " r"[^\n]+? :: (.+) \(\d+ of \d+\)$",
+            out,
+            re.MULTILINE,
+        )
+        if not results:
+            raise RuntimeError(f"lit produced no PASS/FAIL results for {test_file}:\n{out}")
+        return results
+
+    results_by_path = [None] * len(files)
+    with _test_path_progress(files, progress) as update:
+        if parallel == 1:
+            for index, path in enumerate(files):
+                update(path)
+                results_by_path[index] = run(path)
+                update(path, completed=True)
+        else:
+            with ThreadPoolExecutor(max_workers=parallel) as executor:
+                futures = {executor.submit(run, path): index for index, path in enumerate(files)}
+                try:
+                    for future in as_completed(futures):
+                        index = futures[future]
+                        results_by_path[index] = future.result()
+                        update(files[index], completed=True)
+                finally:
+                    for future in futures:
+                        future.cancel()
+
+    # Completion order must not affect reports or mutate shared result lists.
+    for results in results_by_path:
+        for status, name in results:
+            if status == "UNSUPPORTED":
+                if unsupported_tests is not None:
+                    unsupported_tests.append(name)
+            elif status in ("PASS", "FLAKYPASS", "XFAIL"):
+                passed_tests.append(name)
             else:
-                test_file = base / test_path
-                if not test_file.is_file():
-                    try:
-                        test_path = test_path.relative_to(base)
-                    except ValueError as exc:
-                        raise RuntimeError(
-                            f"Relative test path needs to be relative to base ({base}): {test_path}"
-                        ) from exc
-                    test_file = base / test_path
-                    assert test_file.is_file()
-            # The generated shebang may refer to a stale or bundled interpreter.
-            out = utils.python(
-                lit_exe,
-                # PASS records are required to populate test results even when
-                # console logging is quiet. The logger still controls display.
-                "--verbose",
-                test_file,
-                print_func=logger.info if verbose else logger.debug,
-                live=True,
-                env=env,
-                handle_exit=handler,
-            )
-            results = re.findall(
-                r"^(PASS|FLAKYPASS|XFAIL|FAIL|XPASS|UNRESOLVED|TIMEOUT|UNSUPPORTED): "
-                r"[^\n]+? :: (.+) \(\d+ of \d+\)$",
-                out,
-                re.MULTILINE,
-            )
-            for status, name in results:
-                if status == "UNSUPPORTED":
-                    if unsupported_tests is not None:
-                        unsupported_tests.append(name)
-                elif status in ("PASS", "FLAKYPASS", "XFAIL"):
-                    passed_tests.append(name)
-                else:
-                    failing_tests.append(name)
-            if not results:
-                raise RuntimeError(f"lit produced no PASS/FAIL results for {test_file}:\n{out}")
+                failing_tests.append(name)
 
     return passed_tests, failing_tests
 

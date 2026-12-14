@@ -1151,7 +1151,12 @@ class Seal5Flow:
         self.logger.info("Completed application of Seal5 patches")
 
     def test(
-        self, debug: bool = False, verbose: bool = False, ignore_error: bool = False, config: Optional[str] = None
+        self,
+        debug: bool = False,
+        verbose: bool = False,
+        ignore_error: bool = False,
+        config: Optional[str] = None,
+        parallel: int = 1,
     ):
         """Test Seal5 LLVM."""
         del debug  # unused
@@ -1173,6 +1178,7 @@ class Seal5Flow:
                 verbose=verbose,
                 unsupported_tests=unsupported_tests,
                 progress=get_progress_mode(self.settings),
+                parallel=parallel,
             )
             num_tests = len(passed_tests) + len(failing_tests)
             if num_tests == 0:

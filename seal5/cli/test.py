@@ -26,9 +26,23 @@ from seal5.logging import Logger
 logger = Logger("cli")
 
 
+def _positive_int(value):
+    count = int(value)
+    if count < 1:
+        raise argparse.ArgumentTypeError("worker count must be positive")
+    return count
+
+
 def add_test_options(parser):
     """Setup parser for test argument group."""
     test_parser = parser.add_argument_group("test options")
+    test_parser.add_argument(
+        "--parallel",
+        "-j",
+        type=_positive_int,
+        default=1,
+        help="Number of concurrent lit processes (default: 1)",
+    )
     test_parser.add_argument(
         "--progress",
         nargs="?",
@@ -74,4 +88,5 @@ def handle(args):
         verbose=args.verbose,
         ignore_error=args.ignore_error,
         config=args.config,
+        parallel=args.parallel,
     )

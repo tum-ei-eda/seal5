@@ -152,3 +152,109 @@ def test_test_cli_progress_accepts_bare_flag_and_preserves_global_option():
     assert parser.parse_args(["--progress", "rich", "test"]).progress == "rich"
     assert parser.parse_args(["--progress", "rich", "test", "--progress", "none"]).progress == "none"
     assert parser.parse_args(["test"]).progress is None
+
+
+def test_parallel_runner_bounds_workers_and_preserves_results(tmp_path, monkeypatch):
+    from threading import Barrier, Lock
+    from pathlib import Path
+    import pytest
+
+    barrier = Barrier(2, timeout=5)
+    lock = Lock()
+    active = 0
+    peak = 0
+    paths = [tmp_path / f"{i}.ll" for i in range(4)]
+    for path in paths:
+        path.touch()
+
+    def execute(*args, **kwargs):
+        nonlocal active, peak
+        assert "--workers=1" in args
+        assert kwargs["live"] is False
+        with lock:
+            active += 1
+            peak = max(peak, active)
+        barrier.wait()  # A serial implementation cannot pass this barrier.
+        with lock:
+            active -= 1
+        name = Path(args[-1]).name
+        return (
+            f"PASS: LLVM :: {name} (1 of 3)\n"
+            f"FAIL: LLVM :: fail-{name} (2 of 3)\n"
+            f"UNSUPPORTED: LLVM :: skip-{name} (3 of 3)\n"
+        )
+
+    monkeypatch.setattr(llvm.utils, "python", execute)
+    for mode in (None, "tqdm", "rich"):
+        skipped = []
+        passed, failed = llvm.test_llvm(tmp_path, tmp_path, paths, parallel=2, progress=mode, unsupported_tests=skipped)
+        assert peak == 2
+        assert passed == [p.name for p in paths]
+        assert failed == [f"fail-{p.name}" for p in paths]
+        assert skipped == [f"skip-{p.name}" for p in paths]
+    for count in (0, -1, True, 1.5):
+        with pytest.raises(ValueError, match="positive integer"):
+            llvm.test_llvm(tmp_path, tmp_path, paths, parallel=count)
+
+
+def test_parallel_runner_rejects_overlapping_inputs_before_launch(tmp_path, monkeypatch):
+    import pytest
+
+    source = tmp_path / "test.ll"
+    source.touch()
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("overlapping inputs must be rejected before starting lit")
+
+    monkeypatch.setattr(llvm.utils, "python", unexpected)
+    for paths in ([source, source], [tmp_path, source]):
+        with pytest.raises(ValueError, match="must not duplicate or contain"):
+            llvm.test_llvm(tmp_path, tmp_path, paths, parallel=2)
+
+
+def test_parallel_startup_error_closes_progress(tmp_path, monkeypatch):
+    import pytest
+    import tqdm
+
+    bars = []
+    real_tqdm = tqdm.tqdm
+
+    def create_bar(*args, **kwargs):
+        bar = real_tqdm(*args, **kwargs)
+        bars.append(bar)
+        return bar
+
+    monkeypatch.setattr(tqdm, "tqdm", create_bar)
+    monkeypatch.setattr(llvm.utils, "python", lambda *a, **kw: "Traceback: broken lit")
+    with pytest.raises(RuntimeError, match="no PASS/FAIL results"):
+        llvm.test_llvm(tmp_path, tmp_path, [tmp_path / "test.ll"], parallel=2, progress="tqdm")
+    assert bars[0].n == 0
+    assert bars[0].disable
+
+
+def test_parallel_cli_validation_and_forwarding(monkeypatch):
+    import argparse
+    import pytest
+    from seal5.cli import test as cli_test
+    from seal5.cli.common import add_common_options
+
+    parser = argparse.ArgumentParser()
+    add_common_options(parser)
+    cli_test.get_parser(parser.add_subparsers())
+    assert parser.parse_args(["test"]).parallel == 1
+    assert parser.parse_args(["test", "-j", "3"]).parallel == 3
+    for count in ("0", "-2", "no", "1.5"):
+        with pytest.raises(SystemExit):
+            parser.parse_args(["test", "--parallel", count])
+    seen = []
+
+    class Flow:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def test(self, **kwargs):
+            seen.append(kwargs)
+
+    monkeypatch.setattr(cli_test, "Seal5Flow", Flow)
+    cli_test.handle(parser.parse_args(["test", "--parallel", "4", "--progress"]))
+    assert seen[0]["parallel"] == 4
