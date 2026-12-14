@@ -19,6 +19,8 @@
 """Settings module for seal5."""
 
 import logging
+import os
+import tempfile
 from pathlib import Path
 from dataclasses import dataclass, field, asdict, fields, replace
 from typing import List, Union, Optional, Dict
@@ -216,8 +218,20 @@ class YAMLSettings:  # TODO: make abstract
     def to_yaml_file(self, path: Path):
         """Write settings to YAML file."""
         text = self.to_yaml()
-        with open(path, "w", encoding="utf-8") as file:
-            file.write(text)
+        path = Path(path)
+        temporary = None
+        try:
+            # Parallel passes read this file in subprocesses. Publish a complete
+            # snapshot with a same-directory rename instead of truncating it.
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=path.parent, prefix=f".{path.name}.", delete=False
+            ) as file:
+                temporary = Path(file.name)
+                file.write(text)
+            os.replace(temporary, path)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
 
     def merge(self, other: "YAMLSettings", overwrite: bool = False, inplace: bool = False):
         """Merge two instances of YAMLSettings."""
