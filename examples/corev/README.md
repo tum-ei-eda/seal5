@@ -74,10 +74,10 @@ Resume testing an existing build with a progress display:
 python -m seal5.cli.main --dir /tmp/seal5_llvm_corev_llvm22 test --progress --ignore-error
 ```
 
-The display counts completed test paths and names the current file. Use
+The display counts completed tests and names the most recently completed test. Use
 `--progress rich` for the Rich display or `--progress none` to disable it.
 `SEAL5_PROGRESS` and `logging.progress` also apply to testing; the CLI flag
-has priority. A directory supplied as a test path counts as one lit invocation.
+has priority. Directory inputs contribute all tests discovered by lit.
 
 
 The example includes 310 instruction descriptions from XCoreVAlu, XCoreVBitmanip,
@@ -432,7 +432,7 @@ Run test paths concurrently with a bounded worker count:
 python -m seal5.cli.main --dir /tmp/seal5_llvm_corev_llvm22 test --parallel 8 --progress --ignore-error
 ```
 
-`--parallel N` (or `-j N`) defaults to one process. With multiple processes,
-progress advances as test paths finish, while result summaries retain input order.
-Each process uses one lit worker. Parallel inputs must be distinct and must not
-contain one another (for example, a test directory and a file inside it).
+`--parallel N` (or `-j N`) defaults to one worker. All test paths are passed
+to one lit invocation, which manages its own worker pool and updates shared
+suite timing caches once. Progress counts completed tests using lit's discovered
+total, including tests inside directory inputs. Result summaries are sorted by name.

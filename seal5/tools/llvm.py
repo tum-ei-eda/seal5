@@ -24,7 +24,6 @@ import shutil
 import shlex
 import sys
 import tempfile
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 from pathlib import Path
 from typing import List, Optional, Union
@@ -293,13 +292,13 @@ def build_llvm(
 
 @contextmanager
 def _test_path_progress(paths, mode):
-    """Display completed lit invocations, including the current input path."""
+    """Display completed tests, using lit's discovered total when available."""
     bar = None
     task = None
     if mode == "tqdm":
         from tqdm import tqdm
 
-        bar = tqdm(total=len(paths), desc="Testing LLVM", unit="path")
+        bar = tqdm(total=len(paths), desc="Testing LLVM", unit="test")
     elif mode == "rich":
         from rich.progress import Progress, TextColumn, BarColumn, MofNCompleteColumn, TimeElapsedColumn
 
@@ -307,13 +306,15 @@ def _test_path_progress(paths, mode):
         bar.start()
         task = bar.add_task("Testing LLVM", total=len(paths))
 
-    def update(path, completed=False):
+    def update(path, completed=False, total=None):
         if mode == "tqdm":
+            if total is not None:
+                bar.total = total
             bar.set_description(f"Testing {Path(path).name}")
             if completed:
                 bar.update(1)
         elif mode == "rich":
-            bar.update(task, description=f"Testing {Path(path).name}", advance=int(completed))
+            bar.update(task, description=f"Testing {Path(path).name}", advance=int(completed), total=total)
 
     try:
         yield update
@@ -358,67 +359,49 @@ def test_llvm(
             test_file = base / test_path
             assert test_file.exists()
         files.append(test_file)
-    if parallel > 1:
-        # Overlapping lit inputs can write to the same test temporary files.
-        resolved = [path.resolve() for path in files]
-        unique = set(resolved)
-        if len(unique) != len(resolved) or any(parent in unique for path in unique for parent in path.parents):
-            raise ValueError("Parallel test paths must not duplicate or contain one another")
+    if not files:
+        return passed_tests, failing_tests
 
-    def run(test_file):
-        def handler(code, _out):
-            return 0 if code == 1 else code
+    def handler(code, _out):
+        return 0 if code == 1 else code
 
-        # Use the current Python, and avoid nested lit worker pools.
-        options = ["--workers=1"] if parallel > 1 else []
+    result_pattern = re.compile(
+        r"^(PASS|FLAKYPASS|XFAIL|FAIL|XPASS|UNRESOLVED|TIMEOUT|UNSUPPORTED): " r"[^\n]+? :: (.+) \(\d+ of (\d+)\)$",
+        re.MULTILINE,
+    )
+    with _test_path_progress(files, progress) as update:
+
+        def log_line(line):
+            (logger.info if verbose else logger.debug)(line)
+            for match in result_pattern.finditer(line):
+                update(match[2], completed=True, total=int(match[3]))
+
+        # All paths belong to one lit invocation: independent invocations race
+        # while rewriting suite-wide .lit_test_times.txt, even for distinct files.
+        # Let lit own the worker pool and write timing data once after completion.
         out = utils.python(
             lit_exe,
             "--verbose",  # Required for result collection even with quiet logging.
-            *options,
-            test_file,
-            print_func=logger.info if verbose else logger.debug,
-            live=parallel == 1,  # Log each parallel job's output as a whole.
+            f"--workers={parallel}",
+            *files,
+            print_func=log_line,
+            live=True,
             env=env,
             handle_exit=handler,
         )
-        results = re.findall(
-            r"^(PASS|FLAKYPASS|XFAIL|FAIL|XPASS|UNRESOLVED|TIMEOUT|UNSUPPORTED): " r"[^\n]+? :: (.+) \(\d+ of \d+\)$",
-            out,
-            re.MULTILINE,
-        )
+        results = result_pattern.findall(out)
         if not results:
-            raise RuntimeError(f"lit produced no PASS/FAIL results for {test_file}:\n{out}")
-        return results
+            raise RuntimeError(f"lit produced no PASS/FAIL results for {files[0]}:\n{out}")
 
-    results_by_path = [None] * len(files)
-    with _test_path_progress(files, progress) as update:
-        if parallel == 1:
-            for index, path in enumerate(files):
-                update(path)
-                results_by_path[index] = run(path)
-                update(path, completed=True)
+    # Lit reports in completion order; keep saved reports deterministic.
+    for status, name, _total in sorted(results, key=lambda result: result[1]):
+        if status == "UNSUPPORTED":
+            if unsupported_tests is not None:
+                unsupported_tests.append(name)
+        elif status in ("PASS", "FLAKYPASS", "XFAIL"):
+            passed_tests.append(name)
         else:
-            with ThreadPoolExecutor(max_workers=parallel) as executor:
-                futures = {executor.submit(run, path): index for index, path in enumerate(files)}
-                try:
-                    for future in as_completed(futures):
-                        index = futures[future]
-                        results_by_path[index] = future.result()
-                        update(files[index], completed=True)
-                finally:
-                    for future in futures:
-                        future.cancel()
-
-    # Completion order must not affect reports or mutate shared result lists.
-    for results in results_by_path:
-        for status, name in results:
-            if status == "UNSUPPORTED":
-                if unsupported_tests is not None:
-                    unsupported_tests.append(name)
-            elif status in ("PASS", "FLAKYPASS", "XFAIL"):
-                passed_tests.append(name)
-            else:
-                failing_tests.append(name)
+            failing_tests.append(name)
 
     return passed_tests, failing_tests
 

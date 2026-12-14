@@ -77,8 +77,8 @@ def test_extended_lit_statuses_are_not_confused_with_pass_fail(tmp_path, monkeyp
     output = "\n".join(f"{s}: Custom :: {s}.ll ({i+1} of 7)" for i, s in enumerate(statuses))
     monkeypatch.setattr(llvm.utils, "exec_getout", lambda *a, **kw: output)
     passed, failed = llvm.test_llvm(tmp_path, tmp_path, [str(source)])
-    assert passed == ["PASS.ll", "XFAIL.ll", "FLAKYPASS.ll"]
-    assert failed == ["XPASS.ll", "FAIL.ll", "UNRESOLVED.ll", "TIMEOUT.ll"]
+    assert passed == ["FLAKYPASS.ll", "PASS.ll", "XFAIL.ll"]
+    assert failed == ["FAIL.ll", "TIMEOUT.ll", "UNRESOLVED.ll", "XPASS.ll"]
 
 
 def test_lit_uses_current_python_despite_broken_shebang(tmp_path):
@@ -110,11 +110,17 @@ def test_progress_preserves_results(tmp_path, monkeypatch, capsys):
     source = tmp_path / "example.ll"
     source.touch()
     output = "PASS: LLVM :: good.ll (1 of 2)\nFAIL: LLVM :: bad.ll (2 of 2)\n"
-    monkeypatch.setattr(llvm.utils, "python", lambda *a, **kw: output)
+
+    def execute(*args, **kwargs):
+        for line in output.splitlines():
+            kwargs["print_func"](line)
+        return output
+
+    monkeypatch.setattr(llvm.utils, "python", execute)
     for mode in ("tqdm", "rich"):
         assert llvm.test_llvm(tmp_path, tmp_path, [str(source)], progress=mode) == (["good.ll"], ["bad.ll"])
         captured = capsys.readouterr()
-        assert "example.ll" in captured.out + captured.err
+        assert "bad.ll" in captured.out + captured.err
 
 
 def test_progress_closes_on_lit_startup_error(tmp_path, monkeypatch):
@@ -154,62 +160,55 @@ def test_test_cli_progress_accepts_bare_flag_and_preserves_global_option():
     assert parser.parse_args(["test"]).progress is None
 
 
-def test_parallel_runner_bounds_workers_and_preserves_results(tmp_path, monkeypatch):
-    from threading import Barrier, Lock
-    from pathlib import Path
+def test_parallel_runner_uses_one_lit_invocation_and_counts_discovered_tests(tmp_path, monkeypatch):
     import pytest
+    import tqdm
 
-    barrier = Barrier(2, timeout=5)
-    lock = Lock()
-    active = 0
-    peak = 0
-    paths = [tmp_path / f"{i}.ll" for i in range(4)]
-    for path in paths:
-        path.touch()
+    paths = [tmp_path / "suite", tmp_path / "other.ll"]
+    paths[0].mkdir()
+    paths[1].touch()
+    calls = []
+    bars = []
+    real_tqdm = tqdm.tqdm
+
+    def create_bar(*args, **kwargs):
+        bar = real_tqdm(*args, **kwargs)
+        bars.append(bar)
+        return bar
 
     def execute(*args, **kwargs):
-        nonlocal active, peak
-        assert "--workers=1" in args
-        assert kwargs["live"] is False
-        with lock:
-            active += 1
-            peak = max(peak, active)
-        barrier.wait()  # A serial implementation cannot pass this barrier.
-        with lock:
-            active -= 1
-        name = Path(args[-1]).name
-        return (
-            f"PASS: LLVM :: {name} (1 of 3)\n"
-            f"FAIL: LLVM :: fail-{name} (2 of 3)\n"
-            f"UNSUPPORTED: LLVM :: skip-{name} (3 of 3)\n"
+        calls.append(args)
+        assert args[-2:] == tuple(paths)
+        assert kwargs["live"] is True
+        output = (
+            "PASS: LLVM :: z.ll (1 of 4)\n"
+            "FAIL: LLVM :: bad.ll (2 of 4)\n"
+            "UNSUPPORTED: LLVM :: skip.ll (3 of 4)\n"
+            "PASS: LLVM :: a.ll (4 of 4)\n"
         )
+        for line in output.splitlines():
+            kwargs["print_func"](line)
+        return output
 
+    monkeypatch.setattr(tqdm, "tqdm", create_bar)
     monkeypatch.setattr(llvm.utils, "python", execute)
-    for mode in (None, "tqdm", "rich"):
+    for workers in (1, 4):
         skipped = []
-        passed, failed = llvm.test_llvm(tmp_path, tmp_path, paths, parallel=2, progress=mode, unsupported_tests=skipped)
-        assert peak == 2
-        assert passed == [p.name for p in paths]
-        assert failed == [f"fail-{p.name}" for p in paths]
-        assert skipped == [f"skip-{p.name}" for p in paths]
+        before = len(calls)
+        passed, failed = llvm.test_llvm(
+            tmp_path, tmp_path, paths, parallel=workers, progress="tqdm", unsupported_tests=skipped
+        )
+        assert len(calls) == before + 1  # One writer for suite-wide timing caches.
+        assert f"--workers={workers}" in calls[-1]
+        assert passed == ["a.ll", "z.ll"]
+        assert failed == ["bad.ll"]
+        assert skipped == ["skip.ll"]
+        assert bars[-1].total == 4  # Discovered tests, not the two input paths.
+        assert bars[-1].n == 4
+        assert bars[-1].disable
     for count in (0, -1, True, 1.5):
         with pytest.raises(ValueError, match="positive integer"):
             llvm.test_llvm(tmp_path, tmp_path, paths, parallel=count)
-
-
-def test_parallel_runner_rejects_overlapping_inputs_before_launch(tmp_path, monkeypatch):
-    import pytest
-
-    source = tmp_path / "test.ll"
-    source.touch()
-
-    def unexpected(*args, **kwargs):
-        pytest.fail("overlapping inputs must be rejected before starting lit")
-
-    monkeypatch.setattr(llvm.utils, "python", unexpected)
-    for paths in ([source, source], [tmp_path, source]):
-        with pytest.raises(ValueError, match="must not duplicate or contain"):
-            llvm.test_llvm(tmp_path, tmp_path, paths, parallel=2)
 
 
 def test_parallel_startup_error_closes_progress(tmp_path, monkeypatch):

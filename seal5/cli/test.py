@@ -41,7 +41,7 @@ def add_test_options(parser):
         "-j",
         type=_positive_int,
         default=1,
-        help="Number of concurrent lit processes (default: 1)",
+        help="Number of lit test workers (default: 1)",
     )
     test_parser.add_argument(
         "--progress",
@@ -49,7 +49,7 @@ def add_test_options(parser):
         const="tqdm",
         default=argparse.SUPPRESS,
         choices=["none", "tqdm", "rich"],
-        help="Show test-path progress (default mode: tqdm); overrides environment and settings",
+        help="Show test progress (default mode: tqdm); overrides environment and settings",
     )
     test_parser.add_argument(
         "--debug",
