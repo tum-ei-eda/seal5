@@ -24,6 +24,7 @@ import shutil
 import shlex
 import sys
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 from typing import List, Optional, Union
 
@@ -289,14 +290,54 @@ def build_llvm(
     )
 
 
+@contextmanager
+def _test_path_progress(paths, mode):
+    """Display completed lit invocations, including the current input path."""
+    bar = None
+    task = None
+    if mode == "tqdm":
+        from tqdm import tqdm
+
+        bar = tqdm(total=len(paths), desc="Testing LLVM", unit="path")
+    elif mode == "rich":
+        from rich.progress import Progress, TextColumn, BarColumn, MofNCompleteColumn, TimeElapsedColumn
+
+        bar = Progress(TextColumn("{task.description}"), BarColumn(), MofNCompleteColumn(), TimeElapsedColumn())
+        bar.start()
+        task = bar.add_task("Testing LLVM", total=len(paths))
+
+    def entries():
+        for path in paths:
+            if mode == "tqdm":
+                bar.set_description(f"Testing {Path(path).name}")
+            elif mode == "rich":
+                bar.update(task, description=f"Testing {Path(path).name}")
+            yield path
+            if mode == "tqdm":
+                bar.update(1)
+            elif mode == "rich":
+                bar.update(task, advance=1)
+
+    try:
+        yield entries()
+    finally:
+        if mode == "tqdm":
+            bar.close()
+        elif mode == "rich":
+            bar.stop()
+
+
 def test_llvm(
     base: Path,
     build_dir: Path,
     test_paths: Optional[List[str]] = None,
     verbose: bool = False,
     unsupported_tests: Optional[List[str]] = None,
+    progress: Optional[str] = None,
 ):
     """Run lit, optionally collecting skips without including them in the score."""
+    if progress not in (None, "none", "tqdm", "rich"):
+        raise ValueError(f"Invalid test progress mode: {progress}")
     if test_paths is None:
         test_paths = []
     env = os.environ.copy()
@@ -305,54 +346,56 @@ def test_llvm(
     lit_exe = build_dir / "bin" / "llvm-lit"
     passed_tests = []
     failing_tests = []
-    for test_path in test_paths:
+    with _test_path_progress(test_paths, progress) as paths:
+        for test_path in paths:
 
-        def handler(code, _out):
-            if code == 1:
-                return 0
-            return code
+            def handler(code, _out):
+                if code == 1:
+                    return 0
+                return code
 
-        test_path = Path(test_path)
-        if test_path.is_absolute():
-            test_file = test_path
-        else:
-            test_file = base / test_path
-            if not test_file.is_file():
-                try:
-                    test_path = test_path.relative_to(base)
-                except ValueError as exc:
-                    raise RuntimeError(
-                        f"Relative test path needs to be relative to base ({base}): {test_path}"
-                    ) from exc
-                test_file = base / test_path
-                assert test_file.is_file()
-        # The generated shebang may refer to a stale or bundled interpreter.
-        out = utils.python(
-            lit_exe,
-            # PASS records are required to populate test results even when
-            # console logging is quiet. The logger still controls display.
-            "--verbose",
-            test_file,
-            print_func=logger.info if verbose else logger.debug,
-            live=True,
-            env=env,
-            handle_exit=handler,
-        )
-        results = re.findall(
-            r"^(PASS|FLAKYPASS|XFAIL|FAIL|XPASS|UNRESOLVED|TIMEOUT|UNSUPPORTED): " r"[^\n]+? :: (.+) \(\d+ of \d+\)$",
-            out,
-            re.MULTILINE,
-        )
-        for status, name in results:
-            if status == "UNSUPPORTED":
-                if unsupported_tests is not None:
-                    unsupported_tests.append(name)
-            elif status in ("PASS", "FLAKYPASS", "XFAIL"):
-                passed_tests.append(name)
+            test_path = Path(test_path)
+            if test_path.is_absolute():
+                test_file = test_path
             else:
-                failing_tests.append(name)
-        if not results:
-            raise RuntimeError(f"lit produced no PASS/FAIL results for {test_file}:\n{out}")
+                test_file = base / test_path
+                if not test_file.is_file():
+                    try:
+                        test_path = test_path.relative_to(base)
+                    except ValueError as exc:
+                        raise RuntimeError(
+                            f"Relative test path needs to be relative to base ({base}): {test_path}"
+                        ) from exc
+                    test_file = base / test_path
+                    assert test_file.is_file()
+            # The generated shebang may refer to a stale or bundled interpreter.
+            out = utils.python(
+                lit_exe,
+                # PASS records are required to populate test results even when
+                # console logging is quiet. The logger still controls display.
+                "--verbose",
+                test_file,
+                print_func=logger.info if verbose else logger.debug,
+                live=True,
+                env=env,
+                handle_exit=handler,
+            )
+            results = re.findall(
+                r"^(PASS|FLAKYPASS|XFAIL|FAIL|XPASS|UNRESOLVED|TIMEOUT|UNSUPPORTED): "
+                r"[^\n]+? :: (.+) \(\d+ of \d+\)$",
+                out,
+                re.MULTILINE,
+            )
+            for status, name in results:
+                if status == "UNSUPPORTED":
+                    if unsupported_tests is not None:
+                        unsupported_tests.append(name)
+                elif status in ("PASS", "FLAKYPASS", "XFAIL"):
+                    passed_tests.append(name)
+                else:
+                    failing_tests.append(name)
+            if not results:
+                raise RuntimeError(f"lit produced no PASS/FAIL results for {test_file}:\n{out}")
 
     return passed_tests, failing_tests
 

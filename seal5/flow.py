@@ -46,7 +46,7 @@ from seal5.dependencies import CDSL2LLVMDependency
 from seal5 import utils
 from seal5.tools import llvm, cdsl2llvm, inject_patches
 from seal5.resources.resources import get_patches, get_test_cfg
-from seal5.passes import Seal5Pass, PassType, PassScope, PassManager, filter_passes
+from seal5.passes import Seal5Pass, PassType, PassScope, PassManager, filter_passes, get_progress_mode
 import seal5.pass_list as passes
 from seal5.testgen_utils import collect_generated_test_files
 from seal5.build_cache import combine_hashes, hash_arguments, get_patch_id, query_build_cache
@@ -1172,6 +1172,7 @@ class Seal5Flow:
                 test_paths,
                 verbose=verbose,
                 unsupported_tests=unsupported_tests,
+                progress=get_progress_mode(self.settings),
             )
             num_tests = len(passed_tests) + len(failing_tests)
             if num_tests == 0:

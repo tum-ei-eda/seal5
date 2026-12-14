@@ -86,9 +86,7 @@ def test_lit_uses_current_python_despite_broken_shebang(tmp_path):
     (build / "bin").mkdir(parents=True)
     launcher = build / "bin/llvm-lit"
     launcher.write_text(
-        "#!/nonexistent/bundled/python\n"
-        "import xml.sax.saxutils\n"
-        "print('PASS: LLVM :: example.ll (1 of 1)')\n"
+        "#!/nonexistent/bundled/python\n" "import xml.sax.saxutils\n" "print('PASS: LLVM :: example.ll (1 of 1)')\n"
     )
     launcher.chmod(0o755)
     source = tmp_path / "example.ll"
@@ -106,3 +104,51 @@ def test_cmake_python_defaults_to_current_interpreter_and_respects_override(tmp_
         llvm.build_llvm(tmp_path, tmp_path / "build", cmake_options=options)
         assert f"-DPython3_EXECUTABLE={expected}" in seen[-1]
     assert options == {"Python3_EXECUTABLE": "/custom/python"}
+
+
+def test_progress_preserves_results(tmp_path, monkeypatch, capsys):
+    source = tmp_path / "example.ll"
+    source.touch()
+    output = "PASS: LLVM :: good.ll (1 of 2)\nFAIL: LLVM :: bad.ll (2 of 2)\n"
+    monkeypatch.setattr(llvm.utils, "python", lambda *a, **kw: output)
+    for mode in ("tqdm", "rich"):
+        assert llvm.test_llvm(tmp_path, tmp_path, [str(source)], progress=mode) == (["good.ll"], ["bad.ll"])
+        captured = capsys.readouterr()
+        assert "example.ll" in captured.out + captured.err
+
+
+def test_progress_closes_on_lit_startup_error(tmp_path, monkeypatch):
+    import pytest
+    import tqdm
+
+    bars = []
+    real_tqdm = tqdm.tqdm
+
+    def create_bar(*args, **kwargs):
+        bar = real_tqdm(*args, **kwargs)
+        bars.append(bar)
+        return bar
+
+    monkeypatch.setattr(tqdm, "tqdm", create_bar)
+    monkeypatch.setattr(llvm.utils, "python", lambda *a, **kw: "Traceback: broken lit")
+    source = tmp_path / "example.ll"
+    source.touch()
+    with pytest.raises(RuntimeError, match="no PASS/FAIL results"):
+        llvm.test_llvm(tmp_path, tmp_path, [str(source)], progress="tqdm")
+    assert bars[0].n == 0
+    assert bars[0].disable  # tqdm.close() marks the display closed.
+
+
+def test_test_cli_progress_accepts_bare_flag_and_preserves_global_option():
+    import argparse
+    from seal5.cli.common import add_common_options
+    from seal5.cli.test import get_parser
+
+    parser = argparse.ArgumentParser()
+    add_common_options(parser)
+    get_parser(parser.add_subparsers())
+    assert parser.parse_args(["test", "--progress"]).progress == "tqdm"
+    assert parser.parse_args(["test", "--progress", "rich"]).progress == "rich"
+    assert parser.parse_args(["--progress", "rich", "test"]).progress == "rich"
+    assert parser.parse_args(["--progress", "rich", "test", "--progress", "none"]).progress == "none"
+    assert parser.parse_args(["test"]).progress is None

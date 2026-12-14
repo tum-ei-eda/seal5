@@ -68,6 +68,18 @@ benchmark artifacts separate when comparing versions. `SEAL5_NUM_THREADS=1` is
 not required for correctness: settings updates use atomic file replacement.
 Set the thread count to suit the available resources.
 
+Resume testing an existing build with a progress display:
+
+```sh
+python -m seal5.cli.main --dir /tmp/seal5_llvm_corev_llvm22 test --progress --ignore-error
+```
+
+The display counts completed test paths and names the current file. Use
+`--progress rich` for the Rich display or `--progress none` to disable it.
+`SEAL5_PROGRESS` and `logging.progress` also apply to testing; the CLI flag
+has priority. A directory supplied as a test path counts as one lit invocation.
+
+
 The example includes 310 instruction descriptions from XCoreVAlu, XCoreVBitmanip,
 XCoreVMac, XCoreVSimd, XCoreVMem and XCoreVBranchImmediate. Hardware loops
 are not included. Upstream currently disables `CV_CLB`; its intrinsic mapping
