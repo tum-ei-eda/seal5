@@ -22,6 +22,7 @@ import re
 import os
 import shutil
 import shlex
+import sys
 import tempfile
 from pathlib import Path
 from typing import List, Optional, Union
@@ -209,6 +210,8 @@ def build_llvm(
     if cmake_options is None:
         cmake_options = {}
     cmake_options = dict(cmake_options)
+    # Avoid discovering an unrelated bundled Python with an incomplete stdlib.
+    cmake_options.setdefault("Python3_EXECUTABLE", sys.executable)
     if install:
         assert install_dir is not None
         assert Path(install_dir).parent.is_dir()
@@ -323,7 +326,8 @@ def test_llvm(
                     ) from exc
                 test_file = base / test_path
                 assert test_file.is_file()
-        out = utils.exec_getout(
+        # The generated shebang may refer to a stale or bundled interpreter.
+        out = utils.python(
             lit_exe,
             # PASS records are required to populate test results even when
             # console logging is quiet. The logger still controls display.

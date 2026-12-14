@@ -79,3 +79,30 @@ def test_extended_lit_statuses_are_not_confused_with_pass_fail(tmp_path, monkeyp
     passed, failed = llvm.test_llvm(tmp_path, tmp_path, [str(source)])
     assert passed == ["PASS.ll", "XFAIL.ll", "FLAKYPASS.ll"]
     assert failed == ["XPASS.ll", "FAIL.ll", "UNRESOLVED.ll", "TIMEOUT.ll"]
+
+
+def test_lit_uses_current_python_despite_broken_shebang(tmp_path):
+    build = tmp_path / "build"
+    (build / "bin").mkdir(parents=True)
+    launcher = build / "bin/llvm-lit"
+    launcher.write_text(
+        "#!/nonexistent/bundled/python\n"
+        "import xml.sax.saxutils\n"
+        "print('PASS: LLVM :: example.ll (1 of 1)')\n"
+    )
+    launcher.chmod(0o755)
+    source = tmp_path / "example.ll"
+    source.touch()
+    assert llvm.test_llvm(tmp_path, build, [str(source)]) == (["example.ll"], [])
+
+
+def test_cmake_python_defaults_to_current_interpreter_and_respects_override(tmp_path, monkeypatch):
+    import sys
+
+    seen = []
+    monkeypatch.setattr(llvm.utils, "cmake", lambda *args, **kwargs: seen.append(args))
+    monkeypatch.setattr(llvm.utils, "make", lambda *args, **kwargs: None)
+    for options, expected in (({}, sys.executable), ({"Python3_EXECUTABLE": "/custom/python"}, "/custom/python")):
+        llvm.build_llvm(tmp_path, tmp_path / "build", cmake_options=options)
+        assert f"-DPython3_EXECUTABLE={expected}" in seen[-1]
+    assert options == {"Python3_EXECUTABLE": "/custom/python"}
