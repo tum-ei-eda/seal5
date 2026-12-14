@@ -1,0 +1,221 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shared instruction legalization &mdash; Seal5 v0.1.2 documentation</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=69c7a37b"></script>
+      <script src="_static/doctools.js?v=9bcbadda"></script>
+      <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="GNU binutils and GDB backend" href="gnu-toolchain.html" />
+    <link rel="prev" title="Generated packed-dot selection" href="packed-dot.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            Seal5
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="_autosummary/seal5.html">seal5</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="readme.html">Seal5</a></li>
+<li class="toctree-l1"><a class="reference internal" href="seal5-diagrams.html">Seal5 architecture diagrams</a></li>
+<li class="toctree-l1"><a class="reference internal" href="packed-simd.html">Packed SIMD: TableGen-first investigation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="packed-dot.html">Generated packed-dot selection</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Shared instruction legalization</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#selector-specific-overrides">Selector-specific overrides</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#explicit-semantic-mappings">Explicit semantic mappings</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="gnu-toolchain.html">GNU binutils and GDB backend</a></li>
+<li class="toctree-l1"><a class="reference internal" href="assembly-aliases.html">Assembly aliases</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="pattern-generation-profiles.html">Pattern generation profiles</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">Seal5</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Shared instruction legalization</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/legalization.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="shared-instruction-legalization">
+<h1>Shared instruction legalization<a class="headerlink" href="#shared-instruction-legalization" title="Link to this heading"></a></h1>
+<p>Use top-level <code class="docutils literal notranslate"><span class="pre">riscv.legalization.common</span></code> for rules that apply to both
+SelectionDAG (<code class="docutils literal notranslate"><span class="pre">dagisel</span></code>) and GlobalISel (<code class="docutils literal notranslate"><span class="pre">gisel</span></code>):</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">riscv</span><span class="p">:</span>
+  <span class="n">legalization</span><span class="p">:</span>
+    <span class="n">common</span><span class="p">:</span>
+      <span class="n">ops</span><span class="p">:</span>
+      <span class="o">-</span> <span class="n">name</span><span class="p">:</span> <span class="p">[</span><span class="n">SMIN</span><span class="p">,</span> <span class="n">SMAX</span><span class="p">,</span> <span class="n">UMIN</span><span class="p">,</span> <span class="n">UMAX</span><span class="p">]</span>
+        <span class="n">types</span><span class="p">:</span> <span class="p">[</span><span class="n">v2i16</span><span class="p">,</span> <span class="n">v4i8</span><span class="p">]</span>
+        <span class="n">onlyif</span><span class="p">:</span> <span class="n">HasGPR32V</span>
+        <span class="n">xlen</span><span class="p">:</span> <span class="mi">32</span>
+        <span class="n">action</span><span class="p">:</span> <span class="n">legal</span>
+</pre></div>
+</div>
+<p>This is an example of a target-support assertion, not a recommendation to
+mark all packed operations legal. Both selectors need matching instruction
+patterns, and the vector types themselves must be supported. Legality does
+not supply selection patterns, custom lowering handlers, or TTI costs.</p>
+<p><code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">types</span></code> and <code class="docutils literal notranslate"><span class="pre">onlyif</span></code> accept a string or a list. Feature guards
+are conjunctive, and use the same subtarget accessor spelling as existing
+GISel rules (<code class="docutils literal notranslate"><span class="pre">HasGPR32V</span></code> becomes <code class="docutils literal notranslate"><span class="pre">hasGPR32V()</span></code>). <code class="docutils literal notranslate"><span class="pre">xlen</span></code> optionally
+restricts a rule to RV32 or RV64. The default action is <code class="docutils literal notranslate"><span class="pre">legal</span></code>;
+<code class="docutils literal notranslate"><span class="pre">lower</span></code> emits SelectionDAG <code class="docutils literal notranslate"><span class="pre">Expand</span></code> and GISel <code class="docutils literal notranslate"><span class="pre">lowerFor</span></code>. These request
+each selector’s expansion machinery; they do not promise identical lowered
+code. <code class="docutils literal notranslate"><span class="pre">custom</span></code> requires an implemented handler in each affected selector.</p>
+<p>Supported common operation names are <code class="docutils literal notranslate"><span class="pre">ADD</span></code>, <code class="docutils literal notranslate"><span class="pre">SUB</span></code>, <code class="docutils literal notranslate"><span class="pre">MUL</span></code>, <code class="docutils literal notranslate"><span class="pre">AND</span></code>,
+<code class="docutils literal notranslate"><span class="pre">OR</span></code>, <code class="docutils literal notranslate"><span class="pre">XOR</span></code>, <code class="docutils literal notranslate"><span class="pre">SMIN</span></code>, <code class="docutils literal notranslate"><span class="pre">SMAX</span></code>, <code class="docutils literal notranslate"><span class="pre">UMIN</span></code>, <code class="docutils literal notranslate"><span class="pre">UMAX</span></code>, <code class="docutils literal notranslate"><span class="pre">CTPOP</span></code>, <code class="docutils literal notranslate"><span class="pre">BSWAP</span></code>
+and <code class="docutils literal notranslate"><span class="pre">BITREVERSE</span></code>. Common rules currently cover integer operations with one
+GISel type index. Shifts, conversions, memory operations, and zero-count
+operations are not yet supported by the common schema. Unknown common
+operations are errors, never silently skipped. Types use LLVM spelling,
+for example <code class="docutils literal notranslate"><span class="pre">i32</span></code>, <code class="docutils literal notranslate"><span class="pre">v2i16</span></code>, <code class="docutils literal notranslate"><span class="pre">v4i8</span></code>; legacy <code class="docutils literal notranslate"><span class="pre">s32</span></code> means <code class="docutils literal notranslate"><span class="pre">i32</span></code>.</p>
+<section id="selector-specific-overrides">
+<h2>Selector-specific overrides<a class="headerlink" href="#selector-specific-overrides" title="Link to this heading"></a></h2>
+<p>Keep an override explicit when support differs:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">riscv</span><span class="p">:</span>
+  <span class="n">legalization</span><span class="p">:</span>
+    <span class="n">common</span><span class="p">:</span>
+      <span class="n">ops</span><span class="p">:</span>
+      <span class="o">-</span> <span class="n">name</span><span class="p">:</span> <span class="n">SMAX</span>
+        <span class="n">types</span><span class="p">:</span> <span class="n">v2i16</span>
+        <span class="n">onlyif</span><span class="p">:</span> <span class="n">HasGPR32V</span>
+        <span class="n">xlen</span><span class="p">:</span> <span class="mi">32</span>
+    <span class="n">gisel</span><span class="p">:</span>
+      <span class="n">ops</span><span class="p">:</span>
+      <span class="o">-</span> <span class="n">name</span><span class="p">:</span> <span class="n">G_SMAX</span>
+        <span class="n">types</span><span class="p">:</span> <span class="n">v2i16</span>
+        <span class="n">onlyif</span><span class="p">:</span> <span class="n">HasGPR32V</span>
+        <span class="n">xlen</span><span class="p">:</span> <span class="mi">32</span>
+        <span class="n">action</span><span class="p">:</span> <span class="n">lower</span>
+</pre></div>
+</div>
+<p>The override replaces the common rule for the same operation, type, guards
+and XLEN. Common rules follow generated semantic-operation defaults;
+selector-specific rules follow common rules. Later applicable rules win.
+Conflicting duplicate keys within one group are rejected. Keep more specific
+rules after general rules within a group. Existing <code class="docutils literal notranslate"><span class="pre">gisel.ops</span></code> configuration
+remains selector-specific; it is not implicitly promoted to both selectors.
+Selector-specific opcodes may use <code class="docutils literal notranslate"><span class="pre">ISD::</span></code> or <code class="docutils literal notranslate"><span class="pre">TargetOpcode::</span></code> prefixes.
+They still use this schema’s single-type form, not arbitrary LLVM rule APIs.
+Place user rules at the top level, not under <code class="docutils literal notranslate"><span class="pre">models</span></code>.</p>
+<p>Seal5 installs DAG rules at the end of its constructor so native defaults
+cannot overwrite them. GISel rules precede native rules. Chained shared
+GISel builders touched by user rules are split into per-opcode builders,
+preserving their original chains. Unrecognized named shared builders fail
+explicitly instead of aliasing user rules; older min/max builders reuse
+Seal5’s version-aware legalizer-split transformation.</p>
+</section>
+<section id="explicit-semantic-mappings">
+<h2>Explicit semantic mappings<a class="headerlink" href="#explicit-semantic-mappings" title="Link to this heading"></a></h2>
+<p>The initial semantic mapping supports scalar GPR population count:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">models</span><span class="p">:</span>
+  <span class="n">MyBitOperations</span><span class="p">:</span>
+    <span class="n">extensions</span><span class="p">:</span>
+      <span class="n">MyBitOperations</span><span class="p">:</span>
+        <span class="n">vendor</span><span class="p">:</span> <span class="n">true</span>
+    <span class="n">riscv</span><span class="p">:</span>
+      <span class="n">operations</span><span class="p">:</span>
+      <span class="o">-</span> <span class="n">operation</span><span class="p">:</span> <span class="n">ctpop</span>
+        <span class="nb">type</span><span class="p">:</span> <span class="n">i32</span>
+        <span class="n">instruction</span><span class="p">:</span> <span class="n">SEAL5_MY_POPCOUNT</span>
+        <span class="n">set_name</span><span class="p">:</span> <span class="n">MyBitOperations</span>
+</pre></div>
+</div>
+<p>This contract asserts that the instruction computes pure population count.
+Seal5 emits a <code class="docutils literal notranslate"><span class="pre">ctpop</span></code> TableGen pattern, marks the instruction free of side
+effects, and generates guarded legality defaults for both selectors. The
+feature predicate comes from the declared extension; XLEN comes from the
+mapping type. Only one untied GPR input and output are accepted, and explicit
+memory/control effects or implicit register uses/defs are rejected.</p>
+<p><code class="docutils literal notranslate"><span class="pre">selectors:</span> <span class="pre">[dagisel]</span></code> or <code class="docutils literal notranslate"><span class="pre">[gisel]</span></code> can restrict generated legality defaults.
+The TableGen pattern remains available to LLVM’s import machinery; this field
+is not an instruction-selector exclusion predicate. Explicit legalization
+rules can override the defaults. This is a user-provided semantic contract,
+not automatic proof of equivalence or inference from a CoreDSL helper body.
+The CORE-V demo config uses this mapping for <code class="docutils literal notranslate"><span class="pre">SEAL5_CV_CNT</span></code>.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="packed-dot.html" class="btn btn-neutral float-left" title="Generated packed-dot selection" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="gnu-toolchain.html" class="btn btn-neutral float-right" title="GNU binutils and GDB backend" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2024, TUM Department of Electrical and Computer Engineering - Chair of Electronic Design Automation.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

@@ -15,6 +15,8 @@
    build_cache
    cli
    dependencies
+   dot
+   dot_gisel
    flow
    frontends
    index
@@ -22,6 +24,7 @@
    metrics
    model
    model_utils
+   operations
    pass_list
    passes
    register_pairs

@@ -1,0 +1,18 @@
+seal5.backends.riscv\_legalizer.writer
+======================================
+
+.. automodule:: seal5.backends.riscv_legalizer.writer
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      generate
+      identifier
+      items
+      main
+      normalized
+      opcode
+      type_expr
+   

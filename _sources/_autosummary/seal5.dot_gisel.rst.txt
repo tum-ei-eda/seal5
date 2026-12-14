@@ -1,0 +1,13 @@
+seal5.dot\_gisel
+================
+
+.. automodule:: seal5.dot_gisel
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      generate
+      instruction_map
+   

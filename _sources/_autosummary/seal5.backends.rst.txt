@@ -23,6 +23,7 @@ seal5.backends
    riscv_instr_info
    riscv_intrinsics
    riscv_isa_info
+   riscv_legalizer
    riscv_register_info
    viewer_seal5
    yaml

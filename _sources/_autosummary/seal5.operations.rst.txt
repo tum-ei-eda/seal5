@@ -1,0 +1,16 @@
+seal5.operations
+================
+
+.. automodule:: seal5.operations
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      legalization_defaults
+      mapping_for_instruction
+      model_operations
+      pattern
+      validate
+   

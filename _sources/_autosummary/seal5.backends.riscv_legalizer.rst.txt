@@ -1,0 +1,14 @@
+seal5.backends.riscv\_legalizer
+===============================
+
+.. automodule:: seal5.backends.riscv_legalizer
+
+   
+.. rubric:: Modules
+
+.. autosummary::
+   :toctree:
+   :recursive:
+
+   patch
+   writer

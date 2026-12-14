@@ -1,0 +1,16 @@
+seal5.backends.riscv\_legalizer.patch
+=====================================
+
+.. automodule:: seal5.backends.riscv_legalizer.patch
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      closing
+      install
+      mask_cpp
+      materialize
+      unshare_builders
+   

@@ -1,0 +1,23 @@
+seal5.dot
+=========
+
+.. automodule:: seal5.dot
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      collect
+      generate
+      insert_body
+      instruction_pattern
+      main
+      materialize
+      node_name
+      node_opcode
+      patched_files
+      signature
+      validate_dot
+      validate_instruction
+   

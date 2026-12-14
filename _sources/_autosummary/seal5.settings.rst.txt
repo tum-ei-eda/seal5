@@ -28,6 +28,7 @@ seal5.settings
       IntrinsicDefn
       IntrinsicsSettings
       LLVMConfig
+      LLVMOperationSetting
       LLVMSettings
       LLVMState
       LLVMVersion
