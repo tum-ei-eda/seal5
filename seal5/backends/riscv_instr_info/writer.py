@@ -320,10 +320,13 @@ def main():
     settings = model_obj.settings
     model_name = top_level.stem
     for mapping in model_operations(settings, model_name):
-        if mapping.set_name not in model_obj.sets or mapping.instruction not in {
-            i.name for i in model_obj.sets[mapping.set_name].instructions.values()
-        }:
-            raise ValueError(f"Unknown semantic-mapping instruction: {mapping.set_name}/{mapping.instruction}")
+        names = {mapping.instruction}
+        if mapping.accumulating_instruction:
+            names.add(mapping.accumulating_instruction)
+        if mapping.set_name not in model_obj.sets or not names.issubset(
+            {i.name for i in model_obj.sets[mapping.set_name].instructions.values()}
+        ):
+            raise ValueError(f"Unknown semantic-mapping instruction in {mapping.set_name}: {sorted(names)}")
     resolve_assembly_aliases(model_obj)
     artifacts = {}
     artifacts[None] = []  # used for global artifacts

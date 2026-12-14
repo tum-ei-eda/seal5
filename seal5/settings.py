@@ -544,6 +544,12 @@ class LLVMOperationSetting(YAMLSettings):
     instruction: str
     set_name: str
     selectors: List[str] = field(default_factory=lambda: ["dagisel", "gisel"])
+    lanes: Optional[int] = None
+    lane_width: Optional[int] = None
+    signedness: Optional[List[str]] = None
+    operands: Optional[List[str]] = None
+    accumulating_instruction: Optional[str] = None
+    accumulator: Optional[str] = None
 
 
 @dataclass

@@ -1,0 +1,68 @@
+models:
+  XCoreVSimd:
+    riscv:
+      operations:
+      - operation: dot
+        type: i32
+        instruction: SEAL5_CV_DOTSP_B
+        set_name: XCoreVSimd
+        selectors:
+        - dagisel
+        lanes: 4
+        lane_width: 8
+        signedness:
+        - signed
+        - signed
+        operands:
+        - rs1
+        - rs2
+        accumulating_instruction: SEAL5_CV_SDOTSP_B
+        accumulator: rd
+      - operation: dot
+        type: i32
+        instruction: SEAL5_CV_DOTUP_B
+        set_name: XCoreVSimd
+        selectors:
+        - dagisel
+        lanes: 4
+        lane_width: 8
+        signedness:
+        - unsigned
+        - unsigned
+        operands:
+        - rs1
+        - rs2
+        accumulating_instruction: SEAL5_CV_SDOTUP_B
+        accumulator: rd
+      - operation: dot
+        type: i32
+        instruction: SEAL5_CV_DOTSP_H
+        set_name: XCoreVSimd
+        selectors:
+        - dagisel
+        lanes: 2
+        lane_width: 16
+        signedness:
+        - signed
+        - signed
+        operands:
+        - rs1
+        - rs2
+        accumulating_instruction: SEAL5_CV_SDOTSP_H
+        accumulator: rd
+      - operation: dot
+        type: i32
+        instruction: SEAL5_CV_DOTUP_H
+        set_name: XCoreVSimd
+        selectors:
+        - dagisel
+        lanes: 2
+        lane_width: 16
+        signedness:
+        - unsigned
+        - unsigned
+        operands:
+        - rs1
+        - rs2
+        accumulating_instruction: SEAL5_CV_SDOTUP_H
+        accumulator: rd

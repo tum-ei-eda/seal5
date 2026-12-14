@@ -70,6 +70,8 @@ FILES = [
 if LLVM_REF.startswith(("llvmorg-22.", "llvmorg-23.")):
     LLVM_MAJOR = LLVM_REF.removeprefix("llvmorg-").split(".")[0]
     FILES.append(EXAMPLES_DIR / "corev" / "cfg" / "corev.yml")
+    FILES.append(EXAMPLES_DIR / "corev" / "cfg" / "dot.yml")
+    FILES.append(EXAMPLES_DIR / "corev" / "tests" / "simd" / "semantic-dot" / "*.ll")
     FILES.append(EXAMPLES_DIR / "corev" / "cfg" / f"llvm{LLVM_MAJOR}.yml")
     FILES.append(EXAMPLES_DIR / "corev" / "tests" / "simd" / "*.c")
 

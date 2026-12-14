@@ -116,6 +116,7 @@ GENERATE_PASS_MAP = [
     # ("riscv_instr_formats", passes.gen_riscv_instr_formats_patch, {}),
     ("riscv_register_info", passes.gen_riscv_register_info_patch, {}),
     ("riscv_field_types", passes.gen_riscv_field_types_patch, {}),
+    ("riscv_dot", passes.gen_riscv_dot_patch, {}),
     ("riscv_instr_info", passes.gen_riscv_instr_info_patch, {}),
     ("riscv_intrinsics", passes.gen_riscv_intrinsics, {}),
     ("riscv_disass", passes.gen_riscv_disass_patch, {}),  # Needs to be added after instr_info
@@ -327,6 +328,7 @@ class Seal5Flow:
         for pass_name, pass_handler, pass_options in GENERATE_PASS_MAP:
             if pass_name in [
                 "seal5_td",
+                "riscv_dot",
                 "riscv_dagisel_legalizer",
                 "riscv_gisel_legalizer",
                 "riscv_field_types",
@@ -975,7 +977,11 @@ class Seal5Flow:
             # TODO: maybe move to pass_list?
             if len(generated_test_files) > 0:
                 self.settings.test.paths.extend(generated_test_files)
-            if patch.generated and name in ("riscv_dagisel_legalizer", "riscv_gisel_legalizer"):
+            if patch.generated and name == "riscv_dot":
+                from seal5.dot import materialize
+
+                materialize(patch.index, llvm_dir, file)
+            elif patch.generated and name in ("riscv_dagisel_legalizer", "riscv_gisel_legalizer"):
                 from seal5.backends.riscv_legalizer.patch import materialize
 
                 selector = "dagisel" if name == "riscv_dagisel_legalizer" else "gisel"

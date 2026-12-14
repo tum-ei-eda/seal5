@@ -12,6 +12,11 @@ def model_operations(settings, model_name):
 
 
 def validate(mapping):
+    if mapping.operation == "dot":
+        from seal5.dot import validate_dot
+
+        validate_dot(mapping)
+        return
     if mapping.operation not in OPERATIONS:
         raise ValueError(f"Unsupported semantic operation: {mapping.operation}")
     if mapping.type not in ("i32", "i64"):
@@ -29,7 +34,7 @@ def legalization_defaults(settings, selector):
     for name, model in (settings.models or {}).items():
         for mapping in model_operations(settings, name):
             validate(mapping)
-            if selector not in mapping.selectors:
+            if mapping.operation == "dot" or selector not in mapping.selectors:
                 continue
             extension = (model.extensions or {}).get(mapping.set_name)
             if extension is None:
@@ -49,7 +54,9 @@ def legalization_defaults(settings, selector):
 
 def mapping_for_instruction(settings, model_name, set_name, instr):
     matches = [
-        m for m in model_operations(settings, model_name) if m.set_name == set_name and m.instruction == instr.name
+        m
+        for m in model_operations(settings, model_name)
+        if m.set_name == set_name and instr.name in (m.instruction, m.accumulating_instruction)
     ]
     if len(matches) > 1:
         raise ValueError(f"Multiple semantic mappings for {instr.name}")
@@ -57,6 +64,11 @@ def mapping_for_instruction(settings, model_name, set_name, instr):
         return None
     mapping = matches[0]
     validate(mapping)
+    if mapping.operation == "dot":
+        from seal5.dot import validate_instruction
+
+        validate_instruction(mapping, instr)
+        return mapping
     # ctpop is one scalar GPR input and output, without memory/control effects.
     if len(instr.llvm_reads) != 1 or len(instr.llvm_writes) != 1 or instr.llvm_constraints:
         raise ValueError(f"{instr.name}: ctpop requires one untied input/output")
@@ -68,6 +80,10 @@ def mapping_for_instruction(settings, model_name, set_name, instr):
 
 
 def pattern(mapping, instr):
+    if mapping.operation == "dot":
+        from seal5.dot import instruction_pattern
+
+        return instruction_pattern(mapping, instr)
     node = OPERATIONS[mapping.operation][1]
     # The metamodel supplies the operand spelling/register class. No vendor names.
     operand = instr.llvm_ins_str

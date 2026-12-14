@@ -19,6 +19,7 @@ Welcome to Seal5's documentation!
    readme
    seal5-diagrams
    packed-simd
+   packed-dot
    legalization
    gnu-toolchain
    assembly-aliases
