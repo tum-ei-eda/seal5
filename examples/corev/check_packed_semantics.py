@@ -29,7 +29,8 @@ def cast(v, ty):
         return v
     size = int(arch.get_const_or_val(size))
     v &= (1 << size) - 1
-    return signed(v, size) if ty.kind == TypeKind.INT else v
+    # Empty slices have no sign bit and contribute zero to concatenations.
+    return signed(v, size) if size and ty.kind == TypeKind.INT else v
 
 
 class Evaluator:

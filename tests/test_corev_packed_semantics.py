@@ -55,3 +55,12 @@ def test_complex_and_shift_boundaries():
     assert oracle("CV_SRL_SCI_B", 0x80808080, 0, 0, imm=63) == 0x01010101
     assert oracle("CV_SRA_SCI_H", 0x80008000, 0, 0, imm=63) == 0xFFFFFFFF
     assert oracle("CV_EXTRACT", 0x80000000, 0, 0, offset=31, length=0) == 0xFFFFFFFF
+
+
+def test_empty_typed_values():
+    from types import SimpleNamespace
+    from m2isar.metamodel.type_info import TypeKind
+    from examples.corev.check_packed_semantics import cast
+
+    assert cast(-1, SimpleNamespace(size=0, kind=TypeKind.INT)) == 0
+    assert cast(255, SimpleNamespace(size=8, kind=TypeKind.INT)) == -1
