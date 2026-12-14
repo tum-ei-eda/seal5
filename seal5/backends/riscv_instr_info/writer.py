@@ -22,6 +22,7 @@ from m2isar.metamodel import arch
 from seal5.index import NamedPatch, File, write_index_yaml
 from seal5.utils import is_power_of_two
 from seal5.settings import IntrinsicDefn, ExtensionsSettings
+from seal5.operations import mapping_for_instruction, model_operations, pattern as operation_pattern
 from seal5.model_utils import load_model
 from seal5.assembly_aliases import resolve_assembly_aliases, gen_assembly_alias
 
@@ -185,7 +186,7 @@ def write_riscv_instruction_info(
     return out_str
 
 
-def gen_riscv_instr_info_str(instr, set_def):
+def gen_riscv_instr_info_str(instr, set_def, semantic_mapping=None):
     # print("instr", instr)
     name = instr.name
     # operands = instr.operands
@@ -213,7 +214,9 @@ def gen_riscv_instr_info_str(instr, set_def):
     # print("fields")
     encoding = instr.encoding
     # print("encoding")
-    attrs = instr.llvm_attributes
+    attrs = dict(instr.llvm_attributes)
+    if semantic_mapping is not None:
+        attrs["hasSideEffects"] = 0
     ext_settings = set_def.settings
     decoder_namespace = ext_settings.get_decoder_namespace(name=set_def.name)
 
@@ -241,6 +244,8 @@ def gen_riscv_instr_info_str(instr, set_def):
         full_width_operands=[name for name in instr.operands if instr.is_bformat_branch_offset(name)],
         format_str="InstFormatB" if any(instr.is_bformat_branch_offset(name) for name in instr.operands) else None,
     )
+    if semantic_mapping is not None:
+        tablegen_str += "\n" + operation_pattern(semantic_mapping, instr) + "\n"
     return tablegen_str
 
 
@@ -313,6 +318,12 @@ def main():
     # preprocess model
     # print("model", model)
     settings = model_obj.settings
+    model_name = top_level.stem
+    for mapping in model_operations(settings, model_name):
+        if mapping.set_name not in model_obj.sets or mapping.instruction not in {
+            i.name for i in model_obj.sets[mapping.set_name].instructions.values()
+        }:
+            raise ValueError(f"Unknown semantic-mapping instruction: {mapping.set_name}/{mapping.instruction}")
     resolve_assembly_aliases(model_obj)
     artifacts = {}
     artifacts[None] = []  # used for global artifacts
@@ -346,7 +357,10 @@ def main():
                 try:
                     metrics["n_success"] += 1
                     metrics["success_instructions"].append(instr_def.name)
-                    content = gen_riscv_instr_info_str(instr_def, set_def)
+                    mapping = mapping_for_instruction(settings, model_name, set_name, instr_def)
+                    if mapping is not None and mapping.type != f"i{xlen}":
+                        raise ValueError("Semantic mapping type must match instruction XLEN")
+                    content = gen_riscv_instr_info_str(instr_def, set_def, semantic_mapping=mapping)
                     if len(content) > 0:
                         for alias in getattr(set_def, "aliases", {}).values():
                             if alias.target == instr_def.name:

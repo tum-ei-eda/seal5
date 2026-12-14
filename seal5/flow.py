@@ -126,7 +126,7 @@ GENERATE_PASS_MAP = [
     # instruction_infos
     # disassembler
     # mc_tests
-    # selection_dag_legalizer
+    ("riscv_dagisel_legalizer", passes.gen_riscv_dagisel_legalizer_patch, {}),
     # scalar_costs
     # simd_costs
     # isel_patterns
@@ -325,7 +325,13 @@ class Seal5Flow:
 
         # Generates
         for pass_name, pass_handler, pass_options in GENERATE_PASS_MAP:
-            if pass_name in ["seal5_td", "riscv_gisel_legalizer", "riscv_field_types", "riscv_gnu"]:  # TODO: refactor
+            if pass_name in [
+                "seal5_td",
+                "riscv_dagisel_legalizer",
+                "riscv_gisel_legalizer",
+                "riscv_field_types",
+                "riscv_gnu",
+            ]:  # TODO: refactor
                 pass_scope = PassScope.GLOBAL
             else:
                 pass_scope = PassScope.MODEL
@@ -969,15 +975,21 @@ class Seal5Flow:
             # TODO: maybe move to pass_list?
             if len(generated_test_files) > 0:
                 self.settings.test.paths.extend(generated_test_files)
-            inject_patches.generate_patch(
-                patch.index,
-                llvm_dir=llvm_dir,
-                out_file=file,
-                author=self.settings.git.author,
-                mail=self.settings.git.mail,
-                msg=msg,
-                append=True,
-            )
+            if patch.generated and name in ("riscv_dagisel_legalizer", "riscv_gisel_legalizer"):
+                from seal5.backends.riscv_legalizer.patch import materialize
+
+                selector = "dagisel" if name == "riscv_dagisel_legalizer" else "gisel"
+                materialize(patch.index, llvm_dir, file, selector)
+            else:
+                inject_patches.generate_patch(
+                    patch.index,
+                    llvm_dir=llvm_dir,
+                    out_file=file,
+                    author=self.settings.git.author,
+                    mail=self.settings.git.mail,
+                    msg=msg,
+                    append=True,
+                )
 
         else:
             file = self.resolve_patch_file(patch.file)

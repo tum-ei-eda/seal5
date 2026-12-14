@@ -1656,6 +1656,48 @@ def gen_riscv_register_info_patch(
     return PassResult(metrics=metrics)
 
 
+def _gen_riscv_legalizer_patch(selector, input_model, settings, env, verbose, log_level):
+    assert input_model is None
+    name = f"riscv_{selector}_legalizer"
+    logger.info("Writing %s legalization patch", selector)
+    out_dir = settings.patches_dir / "seal5"
+    out_dir.mkdir(exist_ok=True)
+    index_file = out_dir / f"{name}_index.yml"
+    utils.python(
+        "-m",
+        "seal5.backends.riscv_legalizer.writer",
+        "none",
+        "--selector",
+        selector,
+        "--yaml",
+        settings.settings_file,
+        "--log",
+        log_level if not verbose else "debug",
+        "--output",
+        out_dir / f"{name}.patch",
+        "--index",
+        index_file,
+        env=env,
+        print_func=logger.info if verbose else logger.debug,
+        live=verbose,
+    )
+    # Regeneration may disable all rules; retire its old index reference too.
+    settings.patches = [p for p in (settings.patches or []) if not (p.generated and p.name == name)]
+    if index_file.is_file():
+        settings.add_patch(
+            PatchSettings(
+                name=name,
+                stage=int(PatchStage.PHASE_1),
+                comment=f"Generated {selector} legalization rules",
+                index=str(index_file),
+                generated=True,
+                target="llvm",
+            )
+        )
+    settings.to_yaml_file(settings.settings_file)
+    return PassResult(metrics={})
+
+
 def gen_riscv_gisel_legalizer_patch(
     input_model: str,
     settings: Optional[Seal5Settings] = None,
@@ -1664,60 +1706,18 @@ def gen_riscv_gisel_legalizer_patch(
     log_level: str = "warning",
     **_kwargs,
 ):
-    gen_metrics_file = False  # TODO
-    gen_index_file = True
-    assert input_model is None
-    # input_file = settings.models_dir / f"{input_model}.seal5model"
-    # assert input_file.is_file(), f"File not found: {input_file}"
-    # name = input_file.name
-    # new_name = name.replace(".seal5model", "")
-    logger.info("Writing RISCVLegalizerInfo.cpp patch")
-    out_dir = settings.patches_dir / "seal5"
-    out_dir.mkdir(exist_ok=True)
+    return _gen_riscv_legalizer_patch("gisel", input_model, settings, env, verbose, log_level)
 
-    args = [
-        "none",
-        "--yaml",
-        settings.settings_file,
-        "--log",
-        log_level if not verbose else "debug",
-        "--output",
-        out_dir / "riscv_gisel_legalizer.patch",
-    ]
-    if gen_metrics_file:
-        metrics_file = out_dir / ("riscv_gisel_legalizer_metrics.csv")
-        args.extend(["--metrics", metrics_file])
-    if gen_index_file:
-        index_file = out_dir / ("riscv_gisel_legalizer_index.yml")
-        args.extend(["--index", index_file])
-    utils.python(
-        "-m",
-        "seal5.backends.riscv_gisel_legalizer.writer",
-        *args,
-        env=env,
-        print_func=logger.info if verbose else logger.debug,
-        live=verbose,
-    )
-    if gen_index_file:
-        if index_file.is_file():
-            patch_name = "riscv_gisel_legalizer"
-            patch_settings = PatchSettings(
-                name=patch_name,
-                stage=int(PatchStage.PHASE_1),
-                comment="Generated RISCVLegalizerInfo.cpp patch",
-                index=str(index_file),
-                generated=True,
-                target="llvm",
-            )
-            settings.add_patch(patch_settings)
-            settings.to_yaml_file(settings.settings_file)
-        else:
-            logger.warning("No patches found!")
-    # TODO: introduce global (model-independed) settings file
-    metrics = {}
-    if gen_metrics_file:
-        metrics = read_metrics(metrics_file)
-    return PassResult(metrics=metrics)
+
+def gen_riscv_dagisel_legalizer_patch(
+    input_model: str,
+    settings: Optional[Seal5Settings] = None,
+    env: Optional[dict] = None,
+    verbose: bool = False,
+    log_level: str = "warning",
+    **_kwargs,
+):
+    return _gen_riscv_legalizer_patch("dagisel", input_model, settings, env, verbose, log_level)
 
 
 # def convert_behav_to_tablegen_splitted(inplace: bool = True):

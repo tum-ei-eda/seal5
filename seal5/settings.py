@@ -524,6 +524,8 @@ class RISCVLegalizerSetting(YAMLSettings):
     name: Optional[Union[str, List[str]]] = None
     types: Optional[Union[str, List[str]]] = None
     onlyif: Optional[Union[str, List[str]]] = None
+    action: str = "legal"
+    xlen: Optional[int] = None
 
 
 @dataclass
@@ -531,6 +533,17 @@ class RISCVLegalizerSettings(YAMLSettings):
     """Seal5 riscv legalizer settings."""
 
     ops: Optional[List[RISCVLegalizerSetting]] = None
+
+
+@dataclass
+class LLVMOperationSetting(YAMLSettings):
+    """Explicit semantic contract between an instruction and a standard operation."""
+
+    operation: str
+    type: str
+    instruction: str
+    set_name: str
+    selectors: List[str] = field(default_factory=lambda: ["dagisel", "gisel"])
 
 
 @dataclass
@@ -547,6 +560,7 @@ class RISCVSettings(YAMLSettings):
     # options: see ttiimpl_notes.txt
     # TODO: processor/pipeline/mcpu/tune -> ProcessorSettings
     legalization: Optional[Dict[str, RISCVLegalizerSettings]] = None
+    operations: Optional[List[LLVMOperationSetting]] = None
 
 
 @dataclass

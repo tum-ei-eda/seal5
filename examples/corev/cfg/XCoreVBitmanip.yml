@@ -1,6 +1,12 @@
 ---
 models:
   XCoreVBitmanip:
+    riscv:
+      operations:
+      - operation: ctpop
+        type: i32
+        instruction: SEAL5_CV_CNT
+        set_name: XCoreVBitmanip
     extensions:
       XCoreVBitmanip:
         # feature: XCVbitmanip
