@@ -29,13 +29,10 @@ def test_dag_rules_override_later_native_defaults():
 
 
 def test_gisel_groups_do_not_alias_configured_opcodes():
-    source = (
-        marker("riscv_legalizer_info")
-        + """  getActionDefinitionsBuilder({G_ADD, G_SUB})
+    source = marker("riscv_legalizer_info") + """  getActionDefinitionsBuilder({G_ADD, G_SUB})
     .legalIf([](const LegalityQuery &Q) { int x = 1; return Q.Types[0].isScalar() && x; })
     .lower();
 """
-    )
     result = install(source, "getActionDefinitionsBuilder(TargetOpcode::G_SUB).legalFor({LLT::scalar(32)});\n", "gisel")
     assert "for (unsigned Seal5Opcode : {G_ADD, G_SUB})" in result
     assert "int x = 1; return" in result
@@ -50,8 +47,7 @@ def test_unknown_named_builder_fails_without_modifying_input():
 
 def test_yaml_cli_both_selectors_and_stale_index(tmp_path):
     config = tmp_path / "settings.yml"
-    config.write_text(
-        """riscv:
+    config.write_text("""riscv:
   legalization:
     common:
       ops:
@@ -66,8 +62,7 @@ def test_yaml_cli_both_selectors_and_stale_index(tmp_path):
         onlyif: HasGPR32V
         xlen: 32
         action: lower
-"""
-    )
+""")
     for selector in ("dagisel", "gisel"):
         output = tmp_path / (selector + ".cpp")
         index = tmp_path / (selector + ".yml")
@@ -177,17 +172,14 @@ def test_corev_popcount_real_model(tmp_path):
     include = os.environ.get("SEAL5_TEST_LLVM_INCLUDE")
     if tblgen and include:
         wrapper = tmp_path / "popcount.td"
-        wrapper.write_text(
-            """include "llvm/Target/Target.td"
+        wrapper.write_text("""include "llvm/Target/Target.td"
 def R0 : Register<"r0">;
 def GPR : RegisterClass<"RISCV", [i32], 32, (add R0)>;
 def HasVendorXCoreVBitmanip : Predicate<"true">;
 def IsRV32 : Predicate<"true">;
 def TestInstrInfo : InstrInfo;
 def TestTarget : Target { let InstructionSet = TestInstrInfo; }
-"""
-            + text
-        )
+""" + text)
         for mode in ("-gen-dag-isel", "-gen-global-isel"):
             output = tmp_path / (mode + ".inc")
             subprocess.run([tblgen, mode, str(wrapper), "-I", include, "-o", str(output)], check=True)

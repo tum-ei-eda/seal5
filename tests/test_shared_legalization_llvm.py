@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Optional live LLVM validation, with no downloads or LLVM rebuild."""
+
 import os
 import shlex
 import subprocess

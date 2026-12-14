@@ -162,18 +162,14 @@ def test_actual_corev_model_and_patterns(tmp_path):
     includes = os.environ.get("SEAL5_TEST_LLVM_INCLUDE")
     if tblgen and includes:
         fixture = tmp_path / "dot.td"
-        fixture.write_text(
-            """include "llvm/Target/Target.td"
+        fixture.write_text("""include "llvm/Target/Target.td"
 def R0 : Register<"r0">;
 def GPR : RegisterClass<"RISCV", [i32], 32, (add R0)>;
 def HasVendorXCoreVSimd : Predicate<"true">;
 def IsRV32 : Predicate<"true">;
 def TestInfo : InstrInfo;
 def TestTarget : Target { let InstructionSet = TestInfo; }
-"""
-            + generate(s)["nodes"]
-            + "\n".join(p.read_text() for p in files)
-        )
+""" + generate(s)["nodes"] + "\n".join(p.read_text() for p in files))
         for mode in ("-gen-dag-isel", "-gen-global-isel"):
             out = tmp_path / (mode + ".inc")
             subprocess.run([tblgen, mode, str(fixture), "-I", includes, "-o", str(out)], check=True)
@@ -191,11 +187,9 @@ def test_materialized_patch_applies_and_is_repeatable(tmp_path):
     target.mkdir(parents=True)
     (target / "RISCVSelectionDAGInfo.h").write_text("#define GET_SDNODE_ENUM\n")
     (target / "RISCVInstrInfo.td").write_text("// RISCVInstrInfo.td - riscv_instr_info_includes - INSERTION_START\n")
-    (target / "RISCVISelLowering.cpp").write_text(
-        """RISCVTargetLowering::RISCVTargetLowering() { initialize(); }
+    (target / "RISCVISelLowering.cpp").write_text("""RISCVTargetLowering::RISCVTargetLowering() { initialize(); }
 SDValue RISCVTargetLowering::PerformDAGCombine() { return {}; }
-"""
-    )
+""")
     (target / "GISel").mkdir()
     for name in ("RISCVPreLegalizerCombiner", "RISCVO0PreLegalizerCombiner"):
         (target / "GISel" / (name + ".cpp")).write_text(

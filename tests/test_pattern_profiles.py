@@ -7,7 +7,10 @@ import yaml
 
 from seal5.tools.pattern_profiles import merge_profiles, run_profiles, validate_profiles
 
-DECL = "let hasSideEffects = 0, mayLoad = 0, mayStore = 0 in def TEST_ : RVInst_TEST<(outs GPR:$rd), (ins GPR:$a, GPR:$b)>;"
+DECL = (
+    "let hasSideEffects = 0, mayLoad = 0, mayStore = 0 in def TES"
+    "T_ : RVInst_TEST<(outs GPR:$rd), (ins GPR:$a, GPR:$b)>;"
+)
 RULE = "def : Pat<(i32 (smin GPR:$a, GPR:$b)), (TEST_ GPR:$a, GPR:$b)>;"
 
 

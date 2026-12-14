@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Generate early GlobalISel selection from explicit packed-dot contracts."""
+
 from seal5.model_utils import load_model
 
 
@@ -44,8 +45,7 @@ def generate(entries, instructions):
             emit_code = f"auto Selected = {emit[0]};"
         ext = ["TargetOpcode::G_SEXT" if s == "signed" else "TargetOpcode::G_ZEXT" for s in m.signedness]
         guard = predicate[0].lower() + predicate[1:]
-        cases.append(
-            f"""    if (ST.{guard}() && MRI.getType(ProductReg) == LLT::fixed_vector({m.lanes}, 32)) {{
+        cases.append(f"""    if (ST.{guard}() && MRI.getType(ProductReg) == LLT::fixed_vector({m.lanes}, 32)) {{
       Register A = Product->getOperand(1).getReg(), C = Product->getOperand(2).getReg();
       for (unsigned Order = 0; Order != 2; ++Order, std::swap(A, C)) {{
         MachineInstr *EA = MRI.getVRegDef(A), *EB = MRI.getVRegDef(C);
@@ -81,8 +81,7 @@ def generate(entries, instructions):
         Root.eraseFromParent();
         return true;
       }}
-    }}"""
-        )
+    }}""")
     if not cases:
         return ""
     constrain_cases = "\n".join(

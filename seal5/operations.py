@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Explicit standard-operation mappings, independent of any vendor extension."""
+
 from seal5.settings import RISCVLegalizerSetting
 
 # Contracts are deliberately explicit. No arbitrary helper body is assumed pure.

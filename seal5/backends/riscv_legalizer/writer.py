@@ -3,6 +3,7 @@
 
 Legality is a user assertion of target support, not inferred instruction support.
 """
+
 import argparse
 import re
 from seal5.index import NamedPatch, write_index_yaml

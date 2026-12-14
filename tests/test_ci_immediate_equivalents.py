@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Equivalent opcodes must preserve immediates, operands and accumulator state."""
+
 import pytest
 from seal5.tools.packed_checks import packed_spec, check_selection
 from seal5.backends.riscv_intrinsics.writer import build_builtin_test
@@ -76,7 +77,9 @@ def test_builtin_generation_uses_real_builtin_and_intrinsic_operand_order():
     assert "implicit-function-declaration" in text
 
 
-@pytest.mark.parametrize("name", ["CV_ADDN", "CV_ADDUN", "CV_SUBN", "CV_SUBUN", "CV_ADDRN", "CV_ADDURN", "CV_SUBRN", "CV_SUBURN"])
+@pytest.mark.parametrize(
+    "name", ["CV_ADDN", "CV_ADDUN", "CV_SUBN", "CV_SUBUN", "CV_ADDRN", "CV_ADDURN", "CV_SUBRN", "CV_SUBURN"]
+)
 def test_zero_shift_scalar_arithmetic_keeps_semantic_check(name):
     op = "add" if "ADD" in name else "sub"
     body = f"{op} a3, a1, a2\nsw a3, 0(a0)\nret"
@@ -91,8 +94,19 @@ def test_zero_shift_scalar_arithmetic_keeps_semantic_check(name):
 
 def test_zero_shift_mac_still_requires_custom_selection():
     from seal5.tools.packed_checks import selection_required
+
     assert selection_required("CV_MACUN", 0)
-    body = "lw a3, 0(a0)\nslli a4, a1, 16\nsrli a4, a4, 16\nslli a5, a2, 16\nsrli a5, a5, 16\nmul a4, a4, a5\nadd a3, a3, a4\nsw a3, 0(a0)\nret"
+    body = (
+        "lw a3, 0(a0)\n"
+        "slli a4, a1, 16\n"
+        "srli a4, a4, 16\n"
+        "slli a5, a2, 16\n"
+        "srli a5, a5, 16\n"
+        "mul a4, a4, a5\n"
+        "add a3, a3, a4\n"
+        "sw a3, 0(a0)\n"
+        "ret"
+    )
     with pytest.raises(ValueError, match="Missing expected instruction"):
         check("CV_MACUN", 0, body)
 

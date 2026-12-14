@@ -297,7 +297,8 @@ def build_builtin_test(arch, attr, intrinsic, xlen):
             f"// CHECK: call {ret} @{ir_name}({', '.join(ir_args)})",
             f"// CHECK: ret {ret}",
             f"{ctype(intrinsic.ret_type, intrinsic.ret_signed)} {function}({', '.join(params) or 'void'}) {{",
-            f"  {'return ' if intrinsic.ret_type else ''}__builtin_riscv_{arch}_{intrinsic.intrinsic_name}({', '.join(args)});",
+            f"  {'return ' if intrinsic.ret_type else ''}"
+            f"__builtin_riscv_{arch}_{intrinsic.intrinsic_name}({', '.join(args)});",
             "}",
             "",
         ]

@@ -6,7 +6,10 @@ from seal5.backends.report.test_results.writer import selector_counts, test_sele
 
 
 def test_selectors_have_independent_run_commands():
-    text = "; RUN: llc %s -global-isel=1 -global-isel-abort=1 -stop-after=instruction-select -o - \\\n; RUN: | FileCheck %s\n"
+    text = (
+        "; RUN: llc %s -global-isel=1 -global-isel-abort=1 -stop-after=instruction-select -o - \\\n"
+        "; RUN: | FileCheck %s\n"
+    )
     result = selector_test_contents(text)
     assert "-global-isel=0 -stop-after=finalize-isel" in result["sdag"]
     assert "-global-isel=1 -global-isel-abort=1 -stop-after=instruction-select" in result["gisel"]
@@ -27,7 +30,13 @@ def test_duplicate_existing_selector_commands_are_not_repeated():
 
 
 def test_identity_checks_original_operand_and_destination():
-    text = "define void @implEXTRACT_0_31(ptr noalias %rd, i32 %value) {\n  ; RV32-MIR: {{^ *[^;]*}} EXTRACT{{[ ,]}}\n  store i32 %value, ptr %rd, align 4\n  ret void\n}\n"
+    text = (
+        "define void @implEXTRACT_0_31(ptr noalias %rd, i32 %value) {\n"
+        "  ; RV32-MIR: {{^ *[^;]*}} EXTRACT{{[ ,]}}\n"
+        "  store i32 %value, ptr %rd, align 4\n"
+        "  ret void\n"
+        "}\n"
+    )
     result = identity_test_checks(text, 32)
     assert "; RV32-MIR: EXTRACT" not in result
     assert "= COPY $x10" in result and "= COPY $x11" in result

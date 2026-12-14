@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Stream bounded Linux runner diagnostics while preserving demo exit status."""
+
 import argparse
 import datetime
 import json

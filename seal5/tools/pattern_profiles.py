@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Optional, isolated PatternGen extraction profiles and conservative rule merging."""
+
 import json
 from pathlib import Path
 import re

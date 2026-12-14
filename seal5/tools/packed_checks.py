@@ -457,7 +457,9 @@ def check_selection(contents, spec):
             "selection_required_variants": sum(r["selection_required"] for r in results),
             "selection_not_required_variants": sum(not r["selection_required"] for r in results),
             "exact_variants": sum(r["selection_required"] and r["exact_instruction_selected"] for r in results),
-            "equivalent_variants": sum(r["selection_required"] and not r["exact_instruction_selected"] for r in results),
+            "equivalent_variants": sum(
+                r["selection_required"] and not r["exact_instruction_selected"] for r in results
+            ),
             "exact_instruction_selected": all(r["exact_instruction_selected"] for r in results),
         }
     function = re.escape(spec["function"])

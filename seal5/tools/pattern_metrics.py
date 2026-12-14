@@ -7,7 +7,6 @@ from pathlib import Path
 
 import yaml
 
-
 GISEL_BUDGET_METRICS = ("n_gisel_budget_excluded_patterns", "n_gisel_budget_limited_instructions")
 
 
