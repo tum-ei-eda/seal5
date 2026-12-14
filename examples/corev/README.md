@@ -57,14 +57,16 @@ directory, alongside `results.json` and `report.md`.
 Run from the repository root with the Python environment activated:
 
 ```sh
-LLVM_REF=llvmorg-22.1.8 SEAL5_NUM_THREADS=1 CCACHE=1 \
+LLVM_REF=llvmorg-22.1.8 CCACHE=1 \
 BUILD_CONFIG=release_assertions IGNORE_ERROR=1 TEST=1 INSTALL=0 DEPLOY=0 EXPORT=0 \
 DEST=/tmp/seal5_llvm_corev_llvm22 python examples/corev_demo.py
 ```
 
 Use `LLVM_REF=llvmorg-23.1.3` and a separate destination such as
 `DEST=/tmp/seal5_llvm_corev_llvm23` for LLVM 23. Keep the LLVM 22 build and
-benchmark artifacts separate when comparing versions.
+benchmark artifacts separate when comparing versions. `SEAL5_NUM_THREADS=1` is
+not required for correctness: settings updates use atomic file replacement.
+Set the thread count to suit the available resources.
 
 The example includes 310 instruction descriptions from XCoreVAlu, XCoreVBitmanip,
 XCoreVMac, XCoreVSimd, XCoreVMem and XCoreVBranchImmediate. Hardware loops
@@ -76,10 +78,16 @@ use the upstream `CV_SLE` and `CV_SLEU` names and mnemonics.
 The bit manipulation input wrapper supplies the missing standalone `RVI`
 import without modifying the pinned upstream descriptions. Both LLVM versions load `cfg/corev.yml` for shared arithmetic typing,
 capability features, memory normalization and immediate-branch patterns.
-`cfg/llvm22.yml` and `cfg/llvm23.yml` select their packed-SIMD PatternGen branch
-and version-specific rotate, min/max and comparison patches. LLVM 23 also
-raises subtarget feature capacity to fit the full generated target. Portable patches
-retain their existing filenames. Both use ordinary TableGen patterns, without
+`cfg/llvm22.yml` and `cfg/llvm23.yml` pin immutable PatternGen snapshots with
+matching packed extraction, scalar canonicalization, rotate/min/max/comparison
+capabilities, splat handling, lane combines, and TableGen variant indexing.
+LLVM 23 additionally adapts the changed LLVM APIs and preserves computed
+scalar/vector bitcasts, including wrapping byte averages. Its feature-capacity
+patch remains necessary when importing into unmodified upstream LLVM.
+The register-offset assembly parser and multiply-mask cost patches apply to
+both versions through `corev.yml`; their `llvm22-` filenames are retained.
+Other shared compatibility patches are skipped when the pinned dependency
+already contains the fix. Both use ordinary TableGen patterns, without
 direct GISel tables. The same source tests, including SIMD C tests, run for both
 versions.
 
@@ -114,12 +122,13 @@ GlobalISel; GlobalISel fallback is disabled in those tests.
 The CoreDSL sources import `RVI.core_desc` through the common base lookup
 path. The memory descriptions use byte ranges for halfword/word accesses;
 casting a single `MEM[address]` byte would describe a different operation.
-LLVM 23 validation is a separate follow-up.
+The LLVM 23 snapshot passes targeted generator and backend regressions; full
+demo validation remains a separate CI run.
 
 The checked-in compatibility patch supplies packed operation capabilities
 and scalar fallbacks when the downloaded PatternGen branch predates them.
 It is skipped when the dependency already defines `FeatureGPR32VAdd`.
-The register-offset assembly parser patch is also required on LLVM 22.
+The register-offset assembly parser patch is required on both LLVM versions.
 
 ## LLVM 22 validation
 
@@ -347,10 +356,10 @@ python examples/corev/check_mac_semantics.py \
 
 ## Packed comparison patterns
 
-The LLVM 22 configuration enables `FeatureGPR32VCmp` through the generated
+Both LLVM configurations enable `FeatureGPR32VCmp` through the generated
 XCoreVSimd feature. Its `gpr32v-cmp` switch preserves byte and halfword integer
 comparisons during legalization. Disable it explicitly to use scalar expansion:
-`-mattr=+m,+xcorevsimd,-gpr32v-cmp`. LLVM 23 remains a separate follow-up.
+`-mattr=+m,+xcorevsimd,-gpr32v-cmp`.
 
 All 60 register, scalar-broadcast, and immediate-broadcast comparison forms now
 extract vector patterns. Byte rules use `v4i8` and `GPR32V4`; halfword rules use

@@ -124,7 +124,7 @@ class CoreVConfigurationTests(unittest.TestCase):
                 data = yaml.safe_load(overlay.read_text())
                 self.assertEqual(
                     data["tools"]["pattern_gen"]["ref"],
-                    f"llvm-{release}-seal5-20261213" if major == 22 else f"llvm-{release}-packed-simd",
+                    f"llvm-{release}-seal5-20261213" if major == 22 else f"llvm-{release}-seal5-20261214",
                 )
                 for entry in data["patches"]:
                     self.assertTrue((overlay.parent / entry["file"]).is_file(), entry)
