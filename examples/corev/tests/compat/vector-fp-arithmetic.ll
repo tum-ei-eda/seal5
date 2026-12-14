@@ -171,4 +171,3 @@ define void @fma_v4f64(ptr %dst, ptr %a, ptr %b, ptr %c) {
 }
 
 declare <4 x double> @llvm.fma.v4f64(<4 x double>, <4 x double>, <4 x double>)
-

@@ -303,4 +303,3 @@ define void @fptrunc_4(ptr %dst, ptr %src) {
   store <4 x float> %r, ptr %dst
   ret void
 }
-
