@@ -18,8 +18,8 @@ from seal5.settings import Seal5Settings
 def validate_dot(mapping):
     if mapping.type != "i32" or (mapping.lanes, mapping.lane_width) not in ((4, 8), (2, 16)):
         raise ValueError("Packed dot currently requires i32 with 4x8 or 2x16 lanes")
-    if mapping.selectors != ["dagisel"]:
-        raise ValueError("Packed dot currently supports selectors: [dagisel]; GlobalISel lowering is not implemented")
+    if not mapping.selectors or set(mapping.selectors) - {"dagisel", "gisel"}:
+        raise ValueError("Packed dot selectors must be dagisel and/or gisel")
     if not mapping.signedness or len(mapping.signedness) != 2 or set(mapping.signedness) - {"signed", "unsigned"}:
         raise ValueError("dot signedness requires two entries: signed or unsigned")
     if not mapping.operands or len(mapping.operands) != 2 or len(set(mapping.operands)) != 2:
@@ -72,6 +72,8 @@ def validate_instruction(mapping, instr):
 
 
 def instruction_pattern(mapping, instr):
+    if "dagisel" not in mapping.selectors:
+        return ""
     accumulated = instr.name == mapping.accumulating_instruction
     a, b = [f"GPR:${name}" for name in mapping.operands]
     dot = f"({node_name(mapping)}{'_oneuse' if accumulated else ''} {a}, {b})"
@@ -98,7 +100,7 @@ def collect(settings):
     return entries
 
 
-def generate(settings):
+def generate(settings, instructions=None):
     entries = collect(settings)
     nodes = []
     cases = []
@@ -115,6 +117,8 @@ def {name}_oneuse : PatFrag<(ops node:$lhs, node:$rhs),
 """
             )
             seen.add(name)
+        if "dagisel" not in mapping.selectors:
+            continue
         exts = ["ISD::SIGN_EXTEND" if sign == "signed" else "ISD::ZERO_EXTEND" for sign in mapping.signedness]
         lanes, width = mapping.lanes, mapping.lane_width
         condition = f"Subtarget.{predicate[0].lower() + predicate[1:]}()"
@@ -152,7 +156,12 @@ def {name}_oneuse : PatFrag<(ops node:$lhs, node:$rhs),
   }
 """
     )
+    from seal5.dot_gisel import generate as generate_gisel, instruction_map
+
+    gisel_entries = [(m, p) for m, p in entries if "gisel" in m.selectors]
+    gisel = generate_gisel(gisel_entries, instructions if instructions is not None else instruction_map(settings))
     return {
+        "gisel": gisel,
         "nodes": "\n".join(nodes),
         "combine": combine,
         "constructor": "  setTargetDAGCombine(ISD::VECREDUCE_ADD);\n",
@@ -190,7 +199,51 @@ def patched_files(root, payload):
         # Definitions must precede the generated per-instruction patterns.
         pos = td.index("// RISCVInstrInfo.td - riscv_instr_info_includes - INSERTION_START")
         td = td[:pos] + include + "\n" + td[pos:]
-    return {cpp_path: cpp, td_path: td, target + "seal5/Seal5DotNodes.td": payload["nodes"]}
+    files = {cpp_path: cpp, td_path: td, target + "seal5/Seal5DotNodes.td": payload["nodes"]}
+    if payload.get("gisel"):
+        files[target + "seal5/Seal5DotGISel.inc"] = payload["gisel"]
+        for basename in ("RISCVPreLegalizerCombiner", "RISCVO0PreLegalizerCombiner"):
+            path = target + "GISel/" + basename + ".cpp"
+            src = (root / path).read_text()
+            include = '#include "seal5/Seal5DotGISel.inc"'
+            if include not in src:
+                src = src.replace("#define GET_GICOMBINER_DEPS", include + "\n\n#define GET_GICOMBINER_DEPS", 1)
+                anchor = "  if (MF.getProperties().hasFailedISel())\n    return false;"
+                if src.count(anchor) != 1 or src.count("return Impl.combineMachineInstrs();") != 1:
+                    raise ValueError("Unrecognized GlobalISel combiner layout")
+                src = src.replace(anchor, anchor + "\n  bool Seal5Changed = selectSeal5Dots(MF);")
+                src = src.replace(
+                    "return Impl.combineMachineInstrs();",
+                    "bool Combined = Impl.combineMachineInstrs();\n  constrainSeal5Dots(MF);\n"
+                    "  return Combined || Seal5Changed;",
+                )
+                cse_anchor = "  auto *CSEInfo = &Wrapper.get(TPC.getCSEConfig());"
+                if basename == "RISCVPreLegalizerCombiner":
+                    if cse_anchor not in src:
+                        raise ValueError("Unrecognized GlobalISel CSE initialization")
+                    src = src.replace(cse_anchor, "  if (Seal5Changed) Wrapper.setComputed(false);\n" + cse_anchor)
+                    src = src.replace(
+                        "  constrainSeal5Dots(MF);",
+                        "  constrainSeal5Dots(MF);\n  if (Seal5Changed) Wrapper.setComputed(false);",
+                    )
+            files[path] = src
+        path = target + "GISel/RISCVLegalizerInfo.cpp"
+        src = (root / path).read_text()
+        marker = "// SEAL5_DOT_REDUCTION_FALLBACK"
+        if marker not in src:
+            if re.search(r"getActionDefinitionsBuilder\([^)]*\bG_VECREDUCE_ADD\b", src):
+                raise ValueError("Existing reduction rules require explicit reconciliation")
+            src = insert_body(
+                src,
+                "RISCVLegalizerInfo::RISCVLegalizerInfo(",
+                marker + "\n  getActionDefinitionsBuilder(TargetOpcode::G_VECREDUCE_ADD)\n"
+                "      .scalarizeIf([](const LegalityQuery &Q) {\n"
+                "        return Q.Types[1].isFixedVector() &&\n"
+                "               Q.Types[0] == Q.Types[1].getElementType();\n"
+                "      }, 1).lower();\n",
+            )
+        files[path] = src
+    return files
 
 
 def materialize(index, root, output):

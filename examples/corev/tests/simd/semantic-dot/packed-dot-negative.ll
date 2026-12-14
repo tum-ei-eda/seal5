@@ -1,3 +1,4 @@
+; RUN: llc -mtriple=riscv32 -mattr=+m,+gpr32v,+xcorevsimd -O3 -global-isel=1 -global-isel-abort=1 -verify-machineinstrs %s -o - | FileCheck %s
 ; RUN: llc -mtriple=riscv32 -mattr=+m,+gpr32v,+xcorevsimd -O3 -verify-machineinstrs %s -o - | FileCheck %s
 ; CHECK-NOT: seal5.cv.{{s?dot(sp|up)}}
 ; Narrow products wrap before extension; mixed signedness needs a separate contract.

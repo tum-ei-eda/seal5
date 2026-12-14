@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
-from seal5.dot import generate, validate_dot, validate_instruction, instruction_pattern, insert_body
+from seal5.dot import generate as generate_impl, validate_dot, validate_instruction, instruction_pattern, insert_body
 from seal5.operations import legalization_defaults
 from seal5.settings import Seal5Settings
 
@@ -21,6 +21,24 @@ def settings():
     return Seal5Settings.from_dict(data)
 
 
+def generate(s):
+    instrs = {}
+    for model in s.models.values():
+        for m in model.riscv.operations:
+            for name in filter(None, [m.instruction, m.accumulating_instruction]):
+                accumulated = name == m.accumulating_instruction
+                ops = ([m.accumulator] if accumulated else []) + m.operands
+                instrs[name] = SimpleNamespace(
+                    name=name,
+                    llvm_ins_str=", ".join("GPR:$" + op for op in ops),
+                    llvm_outs_str="GPR:$result",
+                    llvm_writes=["result"],
+                    llvm_constraints=(f"${m.accumulator} = $result" if accumulated else ""),
+                    llvm_attributes={},
+                )
+    return generate_impl(s, instrs)
+
+
 def test_generic_generation_and_selector_limits():
     s = settings()
     generated = generate(s)
@@ -31,8 +49,9 @@ def test_generic_generation_and_selector_limits():
     assert "return N->hasOneUse()" in generated["nodes"]
     assert legalization_defaults(s, "gisel") == []
     mapping = s.models["XCoreVSimd"].riscv.operations[0]
-    mapping.selectors = ["dagisel", "gisel"]
-    with pytest.raises(ValueError, match="GlobalISel lowering is not implemented"):
+    assert "G_VECREDUCE_ADD" in generated["gisel"]
+    mapping.selectors = ["invalid"]
+    with pytest.raises(ValueError, match="selectors"):
         validate_dot(mapping)
 
 
@@ -120,6 +139,15 @@ def test_actual_corev_model_and_patterns(tmp_path):
     ):
         run("seal5.transform." + mod, model)
     run("seal5.transform.process_settings.transform", model, "--yaml", cfg)
+    import shutil
+
+    s.meta_dir = str(tmp_path / "meta")
+    s.models_dir.mkdir(parents=True)
+    shutil.copyfile(model, s.models_dir / model.name)
+    s.to_yaml_file(cfg)
+    index = tmp_path / "dot-index.yml"
+    run("seal5.dot", "--yaml", cfg, "--index", index)
+    assert "G_VECREDUCE_ADD" in yaml.safe_load(index.read_text())["dot"]["gisel"]
     output = tmp_path / "generated"
     output.mkdir()
     run("seal5.backends.riscv_instr_info.writer", model, "-o", output, "--splitted", "--no-add-intrinsics")
@@ -152,7 +180,7 @@ def TestTarget : Target { let InstructionSet = TestInfo; }
             if mode == "-gen-dag-isel":
                 assert all(name in out.read_text() for name in names)
             else:
-                # No G_* equivalent or custom GISel lowering exists yet.
+                # GISel uses generated early selection, not imported SDNode patterns.
                 assert all(name not in out.read_text() for name in names)
 
 
@@ -167,6 +195,18 @@ def test_materialized_patch_applies_and_is_repeatable(tmp_path):
         """RISCVTargetLowering::RISCVTargetLowering() { initialize(); }
 SDValue RISCVTargetLowering::PerformDAGCombine() { return {}; }
 """
+    )
+    (target / "GISel").mkdir()
+    for name in ("RISCVPreLegalizerCombiner", "RISCVO0PreLegalizerCombiner"):
+        (target / "GISel" / (name + ".cpp")).write_text(
+            "#define GET_GICOMBINER_DEPS\n"
+            "bool run(MachineFunction &MF) {\n"
+            "  if (MF.getProperties().hasFailedISel())\n    return false;\n"
+            "  auto *CSEInfo = &Wrapper.get(TPC.getCSEConfig());\nreturn Impl.combineMachineInstrs();\n}\n"
+        )
+    (target / "GISel/RISCVLegalizerInfo.cpp").write_text("RISCVLegalizerInfo::RISCVLegalizerInfo() {}\n")
+    (target / "GISel/RISCVInstructionSelector.cpp").write_text(
+        "bool RISCVInstructionSelector::select(MachineInstr &MI) {}\n"
     )
     payload = generate(settings())
     index = tmp_path / "index.yml"
@@ -195,3 +235,15 @@ def test_invalid_dot_contract_rejected(field, value):
     setattr(mapping, field, value)
     with pytest.raises(ValueError):
         validate_dot(mapping)
+
+
+def test_selectors_are_independent():
+    s = settings()
+    for m in s.models["XCoreVSimd"].riscv.operations:
+        m.selectors = ["dagisel"]
+    assert generate(s)["gisel"] == ""
+    for m in s.models["XCoreVSimd"].riscv.operations:
+        m.selectors = ["gisel"]
+    out = generate(s)
+    assert "getBitcast" not in out["combine"]
+    assert "G_VECREDUCE_ADD" in out["gisel"]

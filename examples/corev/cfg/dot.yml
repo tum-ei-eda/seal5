@@ -8,6 +8,7 @@ models:
         set_name: XCoreVSimd
         selectors:
         - dagisel
+        - gisel
         lanes: 4
         lane_width: 8
         signedness:
@@ -24,6 +25,7 @@ models:
         set_name: XCoreVSimd
         selectors:
         - dagisel
+        - gisel
         lanes: 4
         lane_width: 8
         signedness:
@@ -40,6 +42,7 @@ models:
         set_name: XCoreVSimd
         selectors:
         - dagisel
+        - gisel
         lanes: 2
         lane_width: 16
         signedness:
@@ -56,6 +59,7 @@ models:
         set_name: XCoreVSimd
         selectors:
         - dagisel
+        - gisel
         lanes: 2
         lane_width: 16
         signedness:

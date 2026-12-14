@@ -22,7 +22,7 @@ example maps an extension's plain and accumulating signed byte dots::
           lanes: 4
           lane_width: 8
           signedness: [signed, signed]
-          selectors: [dagisel]
+          selectors: [dagisel, gisel]
 
 Instruction and operand names refer to the converted Seal5 model. Both
 ``accumulating_instruction`` and ``accumulator`` can be omitted for a plain
@@ -62,20 +62,32 @@ explicit-contract implementation; automatic semantic inference is separate.
 Selector coverage and validation
 --------------------------------
 
-This lowering currently supports SelectionDAG only. The mapping must say
-``selectors: [dagisel]``; requesting GlobalISel fails explicitly. Generated
-semantic-node patterns are marked ``GISelShouldIgnore``. This does not change
-the shared legalization configuration: shared rules still target both
-selectors. GlobalISel needs a reduction combine/lowering and a corresponding
-representation before it can benefit from this dot mapping.
+Both selectors can be requested together or independently. SelectionDAG uses
+semantic SDNodes and generated TableGen patterns. GlobalISel uses generated
+early selection in both its optimized and O0 pre-legalizer passes. It recognizes
+the widening multiply/reduction before scalarization, emits the configured
+instruction with model-derived operand order, and isolates its classed GPR
+operands and result from generic values with copies. Later combines can therefore
+replace generic loads, bitcasts and PHIs without conflicting register classes.
+The copies are eligible for normal coalescing; final instruction constraints
+are applied after the pre-legalizer combines finish. The CSE cache is invalidated when
+selection or register constraints change its inputs. Accumulations are considered before plain dots.
+Generated semantic-node TableGen patterns remain ``GISelShouldIgnore`` because
+the GlobalISel path does not import these SelectionDAG nodes.
 
-The isolated LLVM 23.1.3 validation covers ordinary dot, accumulator on either
-side of ADD, shared dot results, and live accumulators for all four CORE-V
-pairs. It also checks extension-disabled and RV64 cases, excludes narrow
-wrapping products and unconfigured mixed signedness, and checks selected code
-against modular arithmetic with a bounded interpreter. This is not an ISS
-run or a whole-benchmark performance evaluation. Strict GlobalISel probes
-fail at G_VECREDUCE_ADD legalization in both the baseline and candidate.
+When GlobalISel dot mappings are enabled, unmatched ``G_VECREDUCE_ADD`` operations
+receive a generic scalarization fallback. This removes the reduction legalization
+blocker without declaring an unsupported vector operation legal. It does not
+promise support for every vector producer or every vector type. Merely adding
+the fallback would lose the direct packed-dot opportunity; early recognition
+preserves it. No instruction names or encodings are hardcoded in the generator.
+
+Executable validation uses isolated incremental builds of LLVM 22.1.8 and
+23.1.3, with strict GlobalISel fallback rejection and machine verification. The tests cover
+ordinary dot, accumulator on either side of ADD, shared dot results, live
+accumulators, vector loads with loop PHIs, extension guards, and narrow-wrapping
+negative cases. Bounded
+arithmetic checks are not an ISS run or whole-benchmark performance evaluation.
 
 For optional TableGen validation in the Python tests, set
 ``SEAL5_TEST_LLVM_TBLGEN`` and ``SEAL5_TEST_LLVM_INCLUDE`` to an existing

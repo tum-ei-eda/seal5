@@ -1,3 +1,5 @@
+; RUN: llc -mtriple=riscv32 -mattr=+m,+gpr32v,+xcorevsimd -O3 -global-isel=1 -global-isel-abort=1 -verify-machineinstrs %s -o - | FileCheck %s
+; RUN: llc -mtriple=riscv32 -mattr=+m,+gpr32v,+xcorevsimd -O0 -global-isel=1 -global-isel-abort=1 -verify-machineinstrs %s -o - | FileCheck %s
 ; RUN: llc -mtriple=riscv32 -mattr=+m,+gpr32v,+xcorevsimd -O3 -verify-machineinstrs %s -o - | FileCheck %s
 ; RUN: llc -mtriple=riscv32 -mattr=+m,+gpr32v,-xcorevsimd -O3 -verify-machineinstrs %s -o - | FileCheck %s --check-prefix=OFF
 ; RUN: llc -mtriple=riscv64 -mattr=+m,+gpr32v,+xcorevsimd -O3 -verify-machineinstrs %s -o - | FileCheck %s --check-prefix=OFF
@@ -282,3 +284,28 @@ define i32 @u16_zero(i32 %a, i32 %b, i32 %acc, ptr %out) {
 }
 declare i32 @llvm.vector.reduce.add.v2i32(<2 x i32>)
 declare i32 @llvm.vector.reduce.add.v4i32(<4 x i32>)
+
+; Generic loads and loop PHIs must remain unconstrained by early target selection.
+; CHECK-LABEL: s8_memory_loop:
+; CHECK: seal5.cv.sdotsp.b
+define i32 @s8_memory_loop(ptr %a, ptr %b, i32 %acc, i32 %count) {
+entry:
+ br label %loop
+loop:
+ %i = phi i32 [ 0, %entry ], [ %next, %loop ]
+ %sum = phi i32 [ %acc, %entry ], [ %updated, %loop ]
+ %pa = getelementptr <4 x i8>, ptr %a, i32 %i
+ %pb = getelementptr <4 x i8>, ptr %b, i32 %i
+ %av = load <4 x i8>, ptr %pa, align 4
+ %bv = load <4 x i8>, ptr %pb, align 4
+ %ae = sext <4 x i8> %av to <4 x i32>
+ %be = sext <4 x i8> %bv to <4 x i32>
+ %mul = mul <4 x i32> %ae, %be
+ %dot = call i32 @llvm.vector.reduce.add.v4i32(<4 x i32> %mul)
+ %updated = add i32 %sum, %dot
+ %next = add i32 %i, 1
+ %more = icmp ult i32 %next, %count
+ br i1 %more, label %loop, label %done
+done:
+ ret i32 %updated
+}
