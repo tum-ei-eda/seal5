@@ -24,6 +24,7 @@ from seal5.utils import is_power_of_two
 from seal5.settings import IntrinsicDefn, ExtensionsSettings
 from seal5.operations import mapping_for_instruction, model_operations, pattern as operation_pattern
 from seal5.model_utils import load_model
+from seal5.tablegen_artifacts import combine_tablegen_artifacts
 from seal5.assembly_aliases import resolve_assembly_aliases, gen_assembly_alias
 
 # from seal5.settings import ExtensionsSettings
@@ -282,7 +283,9 @@ def main():
     parser.add_argument("top_level", help="A .m2isarmodel or .seal5model file.")
     parser.add_argument("--log", default="info", choices=["critical", "error", "warning", "info", "debug"])
     parser.add_argument("--output", "-o", type=str, default=None)
-    parser.add_argument("--splitted", action="store_true", help="Split per set")
+    parser.add_argument(
+        "--splitted", action="store_true", help="Emit one TableGen file per instruction instead of per set"
+    )
     parser.add_argument("--formats", action="store_true", help="Also generate instruction formats")
     parser.add_argument("--metrics", default=None, help="Output metrics to file")
     parser.add_argument("--index", default=None, help="Output index to file")
@@ -305,6 +308,7 @@ def main():
     top_level = pathlib.Path(args.top_level)
     out_path = pathlib.Path(args.output)
 
+    out_path.mkdir(parents=True, exist_ok=True)
     model_obj = load_model(top_level, compat=args.compat)
 
     metrics = {
@@ -335,87 +339,84 @@ def main():
     resolve_assembly_aliases(model_obj)
     artifacts = {}
     artifacts[None] = []  # used for global artifacts
-    if args.splitted:
-        content = ""
-        # errs = []
-        for set_name, set_def in model_obj.sets.items():
-            if len(set_def.instructions) == 0:
-                continue
-            metrics["n_sets"] += 1
-            set_name_lower = set_name.lower()
-            artifacts[set_name] = []
-            xlen = set_def.xlen
-            assert xlen is not None
-            assert is_power_of_two(xlen)
-            assert xlen % 8 == 0
-            includes = []
-            set_dir = out_path / set_name
-            set_dir.mkdir(exist_ok=True)
-            ext_settings = set_def.settings
-            pred = None
-            if ext_settings is not None:
-                pred = "Has" + ext_settings.get_predicate(name=set_name)
-            # TODO: check for GPRC and require HasStdExtCOrZca?
-            # TODO: check for GPR32Pair and require HasGPR32Pair
-            # TODO: check for GPR32V2/GPR32V4 and require HasGPR32V
-            for _, instr_def in set_def.instructions.items():
-                metrics["n_instructions"] += 1
-                out_name = f"{instr_def.name}InstrInfo.{args.ext}"
-                output_file = set_dir / out_name
-                try:
-                    metrics["n_success"] += 1
-                    metrics["success_instructions"].append(instr_def.name)
-                    mapping = mapping_for_instruction(settings, model_name, set_name, instr_def)
-                    if mapping is not None and mapping.type != f"i{xlen}":
-                        raise ValueError("Semantic mapping type must match instruction XLEN")
-                    from seal5.post_increment import mapping_for_instruction as post_increment_mapping
+    content = ""
+    # errs = []
+    for set_name, set_def in model_obj.sets.items():
+        if len(set_def.instructions) == 0:
+            continue
+        metrics["n_sets"] += 1
+        set_name_lower = set_name.lower()
+        artifacts[set_name] = []
+        xlen = set_def.xlen
+        assert xlen is not None
+        assert is_power_of_two(xlen)
+        assert xlen % 8 == 0
+        includes = []
+        set_dir = out_path / set_name
+        set_dir.mkdir(exist_ok=True)
+        ext_settings = set_def.settings
+        pred = None
+        if ext_settings is not None:
+            pred = "Has" + ext_settings.get_predicate(name=set_name)
+        # TODO: check for GPRC and require HasStdExtCOrZca?
+        # TODO: check for GPR32Pair and require HasGPR32Pair
+        # TODO: check for GPR32V2/GPR32V4 and require HasGPR32V
+        for _, instr_def in set_def.instructions.items():
+            metrics["n_instructions"] += 1
+            out_name = f"{instr_def.name}InstrInfo.{args.ext}"
+            output_file = set_dir / out_name
+            try:
+                metrics["n_success"] += 1
+                metrics["success_instructions"].append(instr_def.name)
+                mapping = mapping_for_instruction(settings, model_name, set_name, instr_def)
+                if mapping is not None and mapping.type != f"i{xlen}":
+                    raise ValueError("Semantic mapping type must match instruction XLEN")
+                from seal5.post_increment import mapping_for_instruction as post_increment_mapping
 
-                    memory_mapping = post_increment_mapping(settings, model_name, set_name, instr_def)
-                    if memory_mapping is not None and xlen != 32:
-                        raise ValueError("Post-increment memory currently supports RV32 only")
-                    content = gen_riscv_instr_info_str(
-                        instr_def, set_def, semantic_mapping=mapping, post_increment_mapping=memory_mapping
-                    )
-                    if len(content) > 0:
-                        for alias in getattr(set_def, "aliases", {}).values():
-                            if alias.target == instr_def.name:
-                                content += gen_assembly_alias(alias, instr_def)
-                        if args.add_intrinsics and settings.intrinsics.intrinsics:
-                            # TODO: intrinsics should be dict keyed by instr name
-                            for intrinsic in settings.intrinsics.intrinsics:
-                                if intrinsic.instr_name.casefold() in [
-                                    instr_def.mnemonic.casefold(),
-                                    instr_def.name.casefold(),
-                                ]:
-                                    content += gen_intrinsic_pattern(
-                                        instr_def, set_name, intrinsic, ext_settings=ext_settings
-                                    )
-                        assert pred is not None
-                        predicate_str = f"Predicates = [{pred}, IsRV{xlen}]"
-                        content = f"let {predicate_str} in {{\n{content}\n}}"
-                        with open(output_file, "w", encoding="utf-8") as f:
-                            f.write(content)
-                        instr_info_patch = File(
-                            f"llvm/lib/Target/RISCV/seal5/{set_name}/{output_file.name}",
-                            src_path=output_file,
-                        )
-                        artifacts[set_name].append(instr_info_patch)
-                        inc = f"seal5/{set_name}/{output_file.name}"
-                        includes.append(inc)
-                except Exception as ex:
-                    logger.exception(ex)
-                    metrics["n_failed"] += 1
-                    metrics["failed_instructions"].append(instr_def.name)
-            if len(includes) > 0:
-                includes_str = "\n".join([f'include "{inc}"' for inc in includes])
-                set_td_includes_patch = NamedPatch(
-                    f"llvm/lib/Target/RISCV/seal5/{set_name}.td",
-                    key=f"{set_name_lower}_set_td_includes",
-                    content=includes_str,
+                memory_mapping = post_increment_mapping(settings, model_name, set_name, instr_def)
+                if memory_mapping is not None and xlen != 32:
+                    raise ValueError("Post-increment memory currently supports RV32 only")
+                content = gen_riscv_instr_info_str(
+                    instr_def, set_def, semantic_mapping=mapping, post_increment_mapping=memory_mapping
                 )
-                artifacts[set_name].append(set_td_includes_patch)
-    else:
-        raise NotImplementedError
+                if len(content) > 0:
+                    for alias in getattr(set_def, "aliases", {}).values():
+                        if alias.target == instr_def.name:
+                            content += gen_assembly_alias(alias, instr_def)
+                    if args.add_intrinsics and settings.intrinsics.intrinsics:
+                        # TODO: intrinsics should be dict keyed by instr name
+                        for intrinsic in settings.intrinsics.intrinsics:
+                            if intrinsic.instr_name.casefold() in [
+                                instr_def.mnemonic.casefold(),
+                                instr_def.name.casefold(),
+                            ]:
+                                content += gen_intrinsic_pattern(
+                                    instr_def, set_name, intrinsic, ext_settings=ext_settings
+                                )
+                    assert pred is not None
+                    predicate_str = f"Predicates = [{pred}, IsRV{xlen}]"
+                    content = f"let {predicate_str} in {{\n{content}\n}}"
+                    with open(output_file, "w", encoding="utf-8") as f:
+                        f.write(content)
+                    instr_info_patch = File(
+                        f"llvm/lib/Target/RISCV/seal5/{set_name}/{output_file.name}",
+                        src_path=output_file,
+                    )
+                    artifacts[set_name].append(instr_info_patch)
+                    inc = f"seal5/{set_name}/{output_file.name}"
+                    includes.append(inc)
+            except Exception as ex:
+                logger.exception(ex)
+                metrics["n_failed"] += 1
+                metrics["failed_instructions"].append(instr_def.name)
+        if len(includes) > 0:
+            includes_str = "\n".join([f'include "{inc}"' for inc in includes])
+            set_td_includes_patch = NamedPatch(
+                f"llvm/lib/Target/RISCV/seal5/{set_name}.td",
+                key=f"{set_name_lower}_set_td_includes",
+                content=includes_str,
+            )
+            artifacts[set_name].append(set_td_includes_patch)
     if not args.ignore_failing:
         n_failed = metrics["n_failed"]
         if n_failed > 0:
@@ -423,6 +424,8 @@ def main():
             failing_str = ", ".join(failed)
             logger.error("%s intructions failed: %s", n_failed, failing_str)
             raise RuntimeError("Abort due to errors")
+    if not args.splitted:
+        combine_tablegen_artifacts(artifacts, out_path, "InstrInfo", ext=args.ext)
     if args.metrics:
         metrics_file = args.metrics
         metrics_df = pd.DataFrame({key: [val] for key, val in metrics.items()})

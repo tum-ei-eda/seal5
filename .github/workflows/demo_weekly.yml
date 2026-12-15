@@ -209,6 +209,10 @@ jobs:
           cat reports/test_results_compact.md >> $GITHUB_STEP_SUMMARY
           echo >> $GITHUB_STEP_SUMMARY
 
+          # Reproducible source size and configuration exports
+          cat reports/loc.md >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
           # Diff
           echo "### Diff" >> $GITHUB_STEP_SUMMARY
           echo >> $GITHUB_STEP_SUMMARY

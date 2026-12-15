@@ -195,6 +195,20 @@ def test_corev_source_to_generated_aliases(tmp_path, set_name, targets, count):
         assert "InstAlias" in text or "MnemonicAlias" in text
         assert '"seal5.cv.' in text
 
+    # Both publication layouts preserve the real instruction/alias bodies.
+    import yaml
+
+    index = tmp_path / "combined-index.yml"
+    run("seal5.backends.riscv_instr_info.writer", path, "-o", output, "--no-add-intrinsics", "--index", index)
+    combined = (output / f"{set_name}InstrInfo.td").read_text()
+    for file in files:
+        assert file.read_text().strip() in combined
+    entries = yaml.safe_load(index.read_text())["extensions"][0]["artifacts"]
+    published = [entry for entry in entries if "key" not in entry]
+    assert len(published) == 1
+    assert published[0]["dest_path"].endswith(f"/seal5/{set_name}InstrInfo.td")
+    assert not any(f"seal5/{set_name}/" in str(entry) for entry in entries)
+
     # Optional validation with existing LLVM trees; never builds/downloads LLVM.
     # Both canonical instructions and aliases pass LLVM's actual operand checker.
     for tree in filter(None, os.environ.get("SEAL5_TEST_LLVM_TREES", "").split(os.pathsep)):

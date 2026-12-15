@@ -32,6 +32,8 @@ models:
         backend_features: [FeatureSeal5Rotate32]
 passes:
   overrides:
+    riscv_instr_info:
+      split: false
     handle_auto_unroll_operands:
       max_imm_width: 6  # Include six-bit SIMD immediates.
     explicit_memory_names:
@@ -48,6 +50,7 @@ passes:
     behav_to_llvmir:
       no_extend: false
     behav_to_pat:
+      split: false
       no_extend: false
       parallel: false
       added_complexity: 1000  # Exercise generated rules even when native rules also match.

@@ -61,6 +61,7 @@ class ReportStageTests(unittest.TestCase):
                 "test_coverage_compact.md",
                 "diff.csv",
                 "diff.md",
+                "loc.md",
                 "stage_times.csv",
                 "stage_times.md",
                 "stage_times.mermaid",
@@ -75,7 +76,7 @@ class ReportStageTests(unittest.TestCase):
                 if "--coverage" in call.args
             }
             self.assertEqual(coverage_paths, {name for name in expected if name.startswith("test_coverage")})
-            self.assertEqual(python.call_count, 19)
+            self.assertEqual(python.call_count, 20)
             self.assertTrue((flow.meta_dir / "reports").is_dir())
             self.assertIn("seal5.backends.report.pattern_gen.writer", python.call_args_list[6].args)
 

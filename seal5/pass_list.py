@@ -1127,16 +1127,13 @@ def convert_behav_to_tablegen(
     generation_profiles: Optional[list] = None,
     **_kwargs,
 ):
-    assert split, "TODO"
     gen_metrics_file = True
     gen_index_file = True
     input_file = settings.models_dir / f"{input_model}.seal5model"
     assert input_file.is_file(), f"File not found: {input_file}"
     name = input_file.name
-    if split:
-        new_name = name.replace(".seal5model", "")
-    else:
-        new_name = name.replace(".seal5model", ".td")
+    new_name = input_file.stem
+    (settings.temp_dir / new_name).mkdir(exist_ok=True)
     logger.info("Writing TableGen patterns for %s", name)
     # TODO: move to patches dir!
     args = [
@@ -1525,8 +1522,6 @@ def gen_riscv_instr_info_patch(
     log_level: str = "warning",
     **_kwargs,
 ):
-    # assert not split, "TODO"
-    assert split, "TODO"
     # formats = True
     gen_metrics_file = True
     gen_index_file = True
@@ -1537,11 +1532,8 @@ def gen_riscv_instr_info_patch(
     logger.info("Writing RISCVInstrInfo.td patch for %s", name)
     out_dir = settings.patches_dir / new_name
     out_dir.mkdir(exist_ok=True)
-    if split:
-        out_path = out_dir / "riscv_instr_info"
-        out_path.mkdir(exist_ok=True)
-    else:
-        out_path = out_dir / "riscv_instr_info.patch"
+    out_path = out_dir / "riscv_instr_info"
+    out_path.mkdir(exist_ok=True)
 
     args = [
         settings.models_dir / name,
@@ -2102,10 +2094,11 @@ def pattern_gen_pass(
     assert llvm_version is not None
     if llvm_version.major < 18:
         raise RuntimeError("PatternGen needs LLVM version 18 or higher")
+    # Extraction remains per instruction; split controls the published TableGen layout.
     pattern_gen_passes = [
-        ("write_cdsl_compat", write_cdsl, {"split": split, "compat": True}),
-        ("behav_to_llvmir", convert_behav_to_llvmir, {"split": split}),
-        ("llvmir_to_gmir", convert_llvmir_to_gmir, {"split": split}),
+        ("write_cdsl_compat", write_cdsl, {"split": True, "compat": True}),
+        ("behav_to_llvmir", convert_behav_to_llvmir, {"split": True}),
+        ("llvmir_to_gmir", convert_llvmir_to_gmir, {"split": True}),
         # ("write_fmt", convert_behav_to_tablegen, {"split": split, "formats": True, "patterns": False}),
         ("behav_to_pat", convert_behav_to_tablegen, {"split": split, "formats": False, "patterns": True}),
     ]

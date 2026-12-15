@@ -43,6 +43,7 @@ from seal5.types import Seal5State, PatchStage
 from seal5.settings import Seal5Settings, PatchSettings, DEFAULT_SETTINGS, LLVMConfig, LLVMVersion, FileLoggingSettings
 
 from seal5.dependencies import CDSL2LLVMDependency
+from seal5.source_metrics import snapshot_input
 from seal5 import utils
 from seal5.tools import llvm, cdsl2llvm, inject_patches
 from seal5.resources.resources import get_patches, get_test_cfg
@@ -559,6 +560,7 @@ class Seal5Flow:
                 if candidate.is_file():
                     patch.file = str(candidate.resolve())
         self.settings.merge(new_settings, overwrite=overwrite, inplace=True)
+        snapshot_input(self.settings.inputs_dir, file, "yaml")
         self.settings.save()
 
     def load_test(self, file: Path, overwrite: bool = True):
@@ -637,6 +639,7 @@ class Seal5Flow:
         if not extra_includes:
             extra_includes = self.settings.get_extra_includes()
         self.parse_coredsl(file, dest, verbose=verbose, extra_includes=extra_includes)
+        snapshot_input(self.settings.inputs_dir, file, "coredsl", lookup_paths=extra_includes or [])
         self.settings.save()
 
     def load(
@@ -1298,6 +1301,7 @@ class Seal5Flow:
         run_writer("times", *yaml_args, "--pass-times", *output_args("stage_times.csv"), "--sum-level", "2")
         run_writer("times", *yaml_args, "--pass-times", *output_args("stage_times.md"), "--sum-level", "2")
         run_writer("times", *yaml_args, "--pass-times", *output_args("stage_times.mermaid"), "--sum-level", "2")
+        run_writer("loc", *yaml_args, *output_args("loc.md"))
         self.logger.info("Completed generation of Seal5 reports")
 
     def deploy(self, dest: Path, verbose: bool = False, stage: PatchStage = PatchStage.PHASE_5):
