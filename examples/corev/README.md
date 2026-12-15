@@ -456,9 +456,10 @@ that coverage separately. Absence of post-increment memory forms is a separate
 instruction-selection question, not evidence that these compilation fixes failed.
 
 The LLVM 22/23 demo enables Seal5's native `riscv.post_increment_memory` contracts in
-`cfg/post_increment.yml`. These generate instruction metadata and SelectionDAG
-lowering/selection hooks; no CORE-V-specific post-increment compiler patch is
+`cfg/post_increment.yml`. These generate instruction metadata, SelectionDAG lowering/selection hooks,
+and GlobalISel combining, legality, register-bank and selection hooks; no CORE-V-specific post-increment compiler patch is
 required. The compatibility regression checks all eight immediate and eight
 register forms, native XCVmem, and disabled/RV64 configurations on LLVM 22/23.
-This does not establish strict GlobalISel post-increment coverage or benchmark
-runtime correctness. See `docs/post_increment_memory.rst` for the contract.
+The GlobalISel regression exercises all sixteen forms with fallback disabled,
+along with unsafe-combination and immediate-boundary checks. These are compiler
+regressions; benchmark runtime correctness still requires execution tests. See `docs/post_increment_memory.rst` for the contract.

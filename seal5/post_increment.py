@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Configured RV32 scalar post-increment memory support for SelectionDAG.
+"""Configured RV32 scalar post-increment memory support for SelectionDAG and GlobalISel.
 
 Contracts explicitly assert memory access followed by base writeback. They are
 not inferred from opcode names or from arbitrary CoreDSL behavior.
@@ -149,14 +149,18 @@ def generate(settings, instructions=None):
         if m.offset_kind == "simm12":
             condition += " && Imm && isInt<12>(Imm->getSExtValue())"
         cases.append(f"  if ({condition}) return RISCV::{m.instruction};")
-    helper = """// Generated from explicit post-increment memory contracts.
+    helper = (
+        """// Generated from explicit post-increment memory contracts.
 static unsigned getSeal5PostIncOpcode(const RISCVSubtarget &ST,
                                      const LSBaseSDNode *Mem, SDValue Offset) {
   if (ST.is64Bit()) return 0;
   auto *Load = dyn_cast<LoadSDNode>(Mem);
   auto *Store = dyn_cast<StoreSDNode>(Mem);
   auto *Imm = dyn_cast<ConstantSDNode>(Offset);
-""" + "\n".join(cases) + "\n  return 0;\n}\n"
+"""
+        + "\n".join(cases)
+        + "\n  return 0;\n}\n"
+    )
     legal = (
         "\n".join(
             f"  if (!Subtarget.is64Bit() && {guard.replace('ST.', 'Subtarget.')})\n"
@@ -223,7 +227,11 @@ IMMEDIATE_CASES
         + " || ".join(g.replace("ST.", "ST->") for g in sorted(guards))
         + "))\n    return TTI::AMK_PostIndexed;\n"
     )
-    return dict(helper=helper, legal=legal, address=address, select=select, preference=preference)
+    from seal5.post_increment_gisel import generate as generate_gisel
+
+    return dict(
+        helper=helper, legal=legal, address=address, select=select, preference=preference, **generate_gisel(entries)
+    )
 
 
 def insert(source, function, content, tag, at_end=False):
@@ -259,6 +267,10 @@ def patched_files(root, payload):
                     raise ValueError("Unrecognized LLVM namespace layout")
                 src = src.replace(anchor, anchor + "\n\n" + inc, 1)
         files[path] = insert(src, function, payload[key], key, at_end)
+    if "gisel_helper" in payload:
+        from seal5.post_increment_gisel import integrate
+
+        integrate(root, files, payload, insert)
     return files
 
 

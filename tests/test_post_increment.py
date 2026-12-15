@@ -150,6 +150,15 @@ def test_source_integration_is_idempotent_and_preserves_native_code(contract, tm
     (target / "RISCVTargetTransformInfo.cpp").write_text(
         "int RISCVTTIImpl::getPreferredAddressingMode() const { native(); }\n"
     )
+    (target / "RISCVISelLowering.h").write_text("class Lowering {\n  bool getPostIndexedAddressParts();\n};\n")
+    (target / "RISCVCombine.td").write_text("[sub_to_add, other_combine]")
+    (target / "GISel").mkdir()
+    for basename, function in (
+        ("RISCVLegalizerInfo", "RISCVLegalizerInfo::RISCVLegalizerInfo()"),
+        ("RISCVRegisterBankInfo", "RISCVRegisterBankInfo::getInstrMapping()"),
+        ("RISCVInstructionSelector", "RISCVInstructionSelector::select(MachineInstr &MI)"),
+    ):
+        (target / "GISel" / (basename + ".cpp")).write_text("using namespace llvm;\n" + function + " { native(); }\n")
     files = patched_files(tmp_path, payload)
     for path, content in files.items():
         file = tmp_path / path
@@ -184,3 +193,20 @@ def test_corev_configuration_deserializes_contracts():
         for op in ("LB", "LBU", "LH", "LHU", "LW", "SB", "SH", "SW")
         for mode in ("ri", "rr")
     }
+
+
+def test_gisel_partial_contracts_are_feature_guarded(contract):
+    m, instr = contract
+    payload = generate(settings_for(m), {m.instruction: instr})
+    assert "RISCV::DEMO_LOAD" in payload["gisel_helper"]
+    assert "hasVendorXDemo()" in payload["gisel_helper"]
+    assert "hasOrderedMemoryRef" in payload["gisel_helper"]
+    assert "MRI.getVRegDef(Offset) == &MI" in payload["gisel_helper"]
+    assert "isInt<12>" in payload["gisel_helper"]
+    assert "cloneMemRefs" in payload["gisel_select"]
+    assert "constrainSelectedInstRegOperands" in payload["gisel_select"]
+    assert "Q.Types[0] == LLT::scalar(32)" in payload["gisel_legal"]
+    # With no store contract, the indexed-store rule must never be legal.
+    store = payload["gisel_legal"].split("TargetOpcode::G_INDEXED_STORE")[1]
+    assert "&& (false)" in store
+    assert "XCoreV" not in str(payload)
