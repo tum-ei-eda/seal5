@@ -9,7 +9,7 @@ import pytest
 import yaml
 
 from seal5.index import File, NamedPatch, TestFile as GeneratedTest
-from seal5.tablegen_artifacts import combine_tablegen_artifacts
+from seal5.tablegen_artifacts import combine_tablegen_artifacts, normalize_tablegen_artifacts
 
 
 def test_multiple_sets_formats_and_unreferenced_outputs(tmp_path):
@@ -121,3 +121,21 @@ def test_pass_output_directory_and_split_option(tmp_path, monkeypatch, split, ha
     args = commands[0]
     assert ("--splitted" in args) == split
     assert Path(args[args.index("--output") + 1]).is_dir()
+
+
+@pytest.mark.parametrize("inline", [False, True])
+def test_normalize_tablegen_blank_lines(tmp_path, inline):
+    original = "def A;\n\n \n\t\n\n  def B;  \n\n\n"
+    source = tmp_path / "A.td"
+    source.write_text(original)
+    artifact = File("A.td", **({"content": original} if inline else {"src_path": source}))
+    include = NamedPatch("Set.td", key="includes", content=original)
+    test = GeneratedTest("test.td", content=original)
+    other = File("other.cpp", content=original)
+    artifacts = {"Set": [artifact, include, test, other]}
+    normalize_tablegen_artifacts(artifacts)
+    expected = "def A;\n\n\n  def B;  \n"
+    assert (artifact.content if inline else source.read_text()) == expected
+    assert include.content == test.content == other.content == original
+    normalize_tablegen_artifacts(artifacts)
+    assert (artifact.content if inline else source.read_text()) == expected

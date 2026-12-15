@@ -51,3 +51,25 @@ def combine_tablegen_artifacts(artifacts, output_dir, kind, ext="td"):
             new_includes.append(f'include "seal5/{name}"')
         includes.content = "\n".join(new_includes) + "\n"
         artifacts[set_name] = [item for item in items if str(item.dest_path) not in consumed] + combined
+
+
+def normalize_tablegen_artifacts(artifacts, ext="td"):
+    """Limit blank runs in published TableGen files before patch generation."""
+    for items in artifacts.values():
+        for item in items:
+            if not isinstance(item, File) or item.is_test or Path(item.dest_path).suffix != f".{ext}":
+                continue
+            content = item.content if item.content is not None else Path(item.src_path).read_text(encoding="utf-8")
+            lines = []
+            blanks = 0
+            for line in content.splitlines():
+                blanks = blanks + 1 if not line.strip() else 0
+                if blanks <= 2:
+                    lines.append("" if blanks else line)
+            while lines and not lines[-1]:
+                lines.pop()
+            normalized = "\n".join(lines) + "\n"
+            if item.content is not None:
+                item.content = normalized
+            else:
+                Path(item.src_path).write_text(normalized, encoding="utf-8")

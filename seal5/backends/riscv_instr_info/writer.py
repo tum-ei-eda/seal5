@@ -24,7 +24,7 @@ from seal5.utils import is_power_of_two
 from seal5.settings import IntrinsicDefn, ExtensionsSettings
 from seal5.operations import mapping_for_instruction, model_operations, pattern as operation_pattern
 from seal5.model_utils import load_model
-from seal5.tablegen_artifacts import combine_tablegen_artifacts
+from seal5.tablegen_artifacts import combine_tablegen_artifacts, normalize_tablegen_artifacts
 from seal5.assembly_aliases import resolve_assembly_aliases, gen_assembly_alias
 
 # from seal5.settings import ExtensionsSettings
@@ -426,6 +426,7 @@ def main():
             raise RuntimeError("Abort due to errors")
     if not args.splitted:
         combine_tablegen_artifacts(artifacts, out_path, "InstrInfo", ext=args.ext)
+    normalize_tablegen_artifacts(artifacts, ext=args.ext)
     if args.metrics:
         metrics_file = args.metrics
         metrics_df = pd.DataFrame({key: [val] for key, val in metrics.items()})

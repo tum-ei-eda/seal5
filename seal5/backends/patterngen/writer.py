@@ -30,7 +30,7 @@ from seal5.index import write_index_yaml, File, NamedPatch, TestFile
 from seal5.model import Seal5InstrAttribute, Seal5ImmOperand, Seal5OperandAttribute
 from seal5.riscv_utils import build_riscv_mattr, get_riscv_defaults
 from seal5.model_utils import load_model
-from seal5.tablegen_artifacts import combine_tablegen_artifacts
+from seal5.tablegen_artifacts import combine_tablegen_artifacts, normalize_tablegen_artifacts
 from seal5.settings import RISCVSettings
 
 from seal5.logging import Logger
@@ -464,6 +464,7 @@ def main():
     #         out_path_.parent.mkdir(exist_ok=True)
     if not args.splitted:
         combine_tablegen_artifacts(artifacts, out_path, "Patterns", ext=args.ext)
+    normalize_tablegen_artifacts(artifacts, ext=args.ext)
     if table_includes:
         artifacts[None].append(
             NamedPatch(
