@@ -55,7 +55,10 @@
 <li class="toctree-l1"><a class="reference internal" href="post_increment_memory.html">Post-increment memory contracts</a></li>
 <li class="toctree-l1"><a class="reference internal" href="tablegen_output.html">Per-set TableGen output</a></li>
 <li class="toctree-l1"><a class="reference internal" href="source_size_reporting.html">Source size reporting</a></li>
-<li class="toctree-l1 current"><a class="current reference internal" href="#">Demo CI resource settings</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Demo CI resource settings</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#failure-diagnostics">Failure diagnostics</a></li>
+</ul>
+</li>
 <li class="toctree-l1"><a class="reference internal" href="gnu-toolchain.html">GNU binutils and GDB backend</a></li>
 <li class="toctree-l1"><a class="reference internal" href="assembly-aliases.html">Assembly aliases</a></li>
 </ul>
@@ -122,6 +125,27 @@ the rebuild is not included in the generation duration.</p>
 <p>Reduced installation and stripping are independent. Reduced mode selects fewer
 components; stripping removes symbols from installed binaries. The wrapper exposes the merged <code class="docutils literal notranslate"><span class="pre">install(strip=True)</span></code> API through
 <code class="docutils literal notranslate"><span class="pre">INSTALL_STRIP</span></code> or <code class="docutils literal notranslate"><span class="pre">install_strip=True</span></code>; it leaves build-tree binaries intact.</p>
+<p>LLVM-IR generation and GMIR conversion also use <code class="docutils literal notranslate"><span class="pre">SEAL5_PATTERN_THREADS</span></code>
+(default: 1 when unset). Split CoreDSL export uses <code class="docutils literal notranslate"><span class="pre">SEAL5_CDSL_THREADS</span></code>
+(default: 1); the single worker avoids Python thread overhead after eliminating
+whole-set copies per instruction. These stages run sequentially,
+with a bounded worker pool inside each stage. The CoreDSL and LLVM-IR writer
+CLIs accept <code class="docutils literal notranslate"><span class="pre">--parallel</span> <span class="pre">N</span></code> or <code class="docutils literal notranslate"><span class="pre">--parallel</span> <span class="pre">auto</span></code>. CoreDSL workers copy only
+one instruction and its set state, with private visitors and writers; metrics
+are collected in input order by the parent thread. Python rendering may remain
+limited by the GIL; LLVM-IR and GMIR workers run external compiler processes.</p>
+<section id="failure-diagnostics">
+<h2>Failure diagnostics<a class="headerlink" href="#failure-diagnostics" title="Link to this heading"></a></h2>
+<p>Manual and weekly demos collect metadata and upload available reports even when
+an earlier step fails. Recovery uses <code class="docutils literal notranslate"><span class="pre">seal5</span> <span class="pre">report</span> <span class="pre">--keep-going</span></code> so one report
+writer failure does not suppress the remaining reports. The original job failure
+is preserved, and the summary labels recovered results as partial diagnostics.
+Metadata archives omit build, install, dependency, cache and temporary extraction
+directories. On success, the existing export is reused rather than duplicated.</p>
+<p>FileCheck, count and not are built for lit but are not installed in reduced mode.
+LLVM configurations without <code class="docutils literal notranslate"><span class="pre">LLVM_INSTALL_UTILS</span></code> do not provide FileCheck
+installation targets, including the stripped variant.</p>
+</section>
 </section>
 
 

@@ -9,4 +9,5 @@ seal5.backends.coredsl2.writer
    .. autosummary::
    
       main
+      write_cdsl_splitted
    

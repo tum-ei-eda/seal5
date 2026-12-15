@@ -37,3 +37,27 @@ the rebuild is not included in the generation duration.
 Reduced installation and stripping are independent. Reduced mode selects fewer
 components; stripping removes symbols from installed binaries. The wrapper exposes the merged ``install(strip=True)`` API through
 ``INSTALL_STRIP`` or ``install_strip=True``; it leaves build-tree binaries intact.
+
+LLVM-IR generation and GMIR conversion also use ``SEAL5_PATTERN_THREADS``
+(default: 1 when unset). Split CoreDSL export uses ``SEAL5_CDSL_THREADS``
+(default: 1); the single worker avoids Python thread overhead after eliminating
+whole-set copies per instruction. These stages run sequentially,
+with a bounded worker pool inside each stage. The CoreDSL and LLVM-IR writer
+CLIs accept ``--parallel N`` or ``--parallel auto``. CoreDSL workers copy only
+one instruction and its set state, with private visitors and writers; metrics
+are collected in input order by the parent thread. Python rendering may remain
+limited by the GIL; LLVM-IR and GMIR workers run external compiler processes.
+
+Failure diagnostics
+-------------------
+
+Manual and weekly demos collect metadata and upload available reports even when
+an earlier step fails. Recovery uses ``seal5 report --keep-going`` so one report
+writer failure does not suppress the remaining reports. The original job failure
+is preserved, and the summary labels recovered results as partial diagnostics.
+Metadata archives omit build, install, dependency, cache and temporary extraction
+directories. On success, the existing export is reused rather than duplicated.
+
+FileCheck, count and not are built for lit but are not installed in reduced mode.
+LLVM configurations without ``LLVM_INSTALL_UTILS`` do not provide FileCheck
+installation targets, including the stripped variant.
