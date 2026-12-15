@@ -1,4 +1,5 @@
 import json
+from importlib import import_module
 from pathlib import Path
 from typing import Optional
 
@@ -18,6 +19,14 @@ logger = Logger("pass_list")
 
 def sanitize_args(args):
     return [str(arg) if isinstance(arg, Path) else arg for arg in args]
+
+
+def _run_transform(module, args, *, use_subprocess, env, verbose):
+    if use_subprocess:
+        return utils.python(
+            "-m", module, *args, env=env, print_func=logger.info if verbose else logger.debug, live=verbose
+        )
+    return import_module(module).main(sanitize_args(args))
 
 
 def convert_models(
@@ -49,20 +58,7 @@ def convert_models(
     if prefix:
         assert isinstance(prefix, str)
         args.extend(["--prefix", prefix])
-    if not use_subprocess:
-        from seal5.transform.converter import main as Converter
-
-        args = sanitize_args(args)
-        Converter(args)
-    else:
-        utils.python(
-            "-m",
-            "seal5.transform.converter",
-            *args,
-            env=env,
-            print_func=logger.info if verbose else logger.debug,
-            live=verbose,
-        )
+    _run_transform("seal5.transform.converter", args, use_subprocess=use_subprocess, env=env, verbose=verbose)
     return PassResult(metrics=metrics)
 
 
@@ -86,20 +82,9 @@ def optimize_model(
         "--log",
         log_level if not verbose else "debug",
     ]
-    if not use_subprocess:
-        from seal5.transform.optimize_instructions import OptimizeInstructions
-
-        args = sanitize_args(args)
-        OptimizeInstructions(args)
-    else:
-        utils.python(
-            "-m",
-            "seal5.transform.optimize_instructions.optimizer",
-            *args,
-            env=env,
-            print_func=logger.info if verbose else logger.debug,
-            live=verbose,
-        )
+    _run_transform(
+        "seal5.transform.optimize_instructions.optimizer", args, use_subprocess=use_subprocess, env=env, verbose=verbose
+    )
 
 
 def inline_functions(
@@ -123,20 +108,9 @@ def inline_functions(
         log_level if not verbose else "debug",
     ]
     # Warning: only functions marked with [[inline]] will be processed
-    if not use_subprocess:
-        from seal5.transform.inline_functions import InlineFunctions
-
-        args = sanitize_args(args)
-        InlineFunctions(args)
-    else:
-        utils.python(
-            "-m",
-            "seal5.transform.inline_functions.optimizer",
-            *args,
-            env=env,
-            print_func=logger.info if verbose else logger.debug,
-            live=verbose,
-        )
+    _run_transform(
+        "seal5.transform.inline_functions.optimizer", args, use_subprocess=use_subprocess, env=env, verbose=verbose
+    )
     return PassResult(metrics={})
 
 
@@ -160,20 +134,7 @@ def infer_types(
         "--log",
         log_level if not verbose else "debug",
     ]
-    if not use_subprocess:
-        from seal5.transform.infer_types import InferTypes
-
-        args = sanitize_args(args)
-        InferTypes(args)
-    else:
-        utils.python(
-            "-m",
-            "seal5.transform.infer_types.transform",
-            *args,
-            env=env,
-            print_func=logger.info if verbose else logger.debug,
-            live=verbose,
-        )
+    _run_transform("seal5.transform.infer_types.transform", args, use_subprocess=use_subprocess, env=env, verbose=verbose)
     return PassResult(metrics={})
 
 
@@ -202,20 +163,13 @@ def simplify_trivial_slices(
         # TODO: move to .seal5/metrics
         metrics_file = settings.temp_dir / (name + "_simplify_trivial_slices_metrics.csv")
         args.extend(["--metrics", metrics_file])
-    if not use_subprocess:
-        from seal5.transform.simplify_trivial_slices import SimplifyTrivialSlices
-
-        args = sanitize_args(args)
-        SimplifyTrivialSlices(args)
-    else:
-        utils.python(
-            "-m",
-            "seal5.transform.simplify_trivial_slices.transform",
-            *args,
-            env=env,
-            print_func=logger.info if verbose else logger.debug,
-            live=verbose,
-        )
+    _run_transform(
+        "seal5.transform.simplify_trivial_slices.transform",
+        args,
+        use_subprocess=use_subprocess,
+        env=env,
+        verbose=verbose,
+    )
     metrics = {}
     if gen_metrics_file:
         metrics = read_metrics(metrics_file)

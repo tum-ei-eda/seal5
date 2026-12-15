@@ -199,6 +199,12 @@ class Seal5Pass:
                     # TODO: check results (metrics?)
             elif self.pass_scope == PassScope.GLOBAL:
                 input_model = None
+                if check_filter(self.name, passes_settings.skip, passes_settings.only):
+                    self.skip()
+                    return PassResult(metrics=self.metrics)
+                overrides = (passes_settings.overrides or {}).get(self.name)
+                if overrides:
+                    kwargs_.update(overrides)
                 result = self.handler(input_model, settings=settings, **kwargs_)
                 if result:
                     metrics = result.metrics
