@@ -16,6 +16,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-from .transform import main as EliminateModRFS
+from .transform import EliminateModRFS
 
 __all__ = ["EliminateModRFS"]

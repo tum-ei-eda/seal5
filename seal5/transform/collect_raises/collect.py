@@ -8,7 +8,6 @@
 
 """Collect raise constraints from M2-ISA-R/Seal5 metamodel."""
 
-import sys
 import argparse
 import logging
 import pathlib
@@ -20,6 +19,7 @@ from seal5.model_utils import load_model, dump_model
 
 from .visitor import CollectRaisesVisitor
 
+from seal5.api import Seal5Transform, add_log_argument
 from seal5.logging import Logger
 
 logger = Logger("transform.collect_raises")
@@ -36,7 +36,7 @@ def get_parser():
     # read command line args
     parser = argparse.ArgumentParser()
     parser.add_argument("top_level", help="A .m2isarmodel or .seal5model file.")
-    parser.add_argument("--log", default="info", choices=["critical", "error", "warning", "info", "debug"])
+    add_log_argument(parser)
     parser.add_argument("--output", "-o", type=str, default=None)
     parser.add_argument("--metrics", default=None, help="Output metrics to file")
     parser.add_argument("--compat", action="store_true")
@@ -127,11 +127,18 @@ def run(args):
         metrics_df.to_csv(metrics_file, index=False)
 
 
-def main(argv):
-    parser = get_parser()
-    args = parser.parse_args(argv)
-    run(args)
+class CollectRaises(Seal5Transform):
+    get_parser = staticmethod(get_parser)
+    run = staticmethod(run)
+
+    def __init__(self, argv=None):
+        if argv is not None:
+            self.main(argv)
+
+
+def main(argv=None):
+    return CollectRaises.main(argv)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    main()

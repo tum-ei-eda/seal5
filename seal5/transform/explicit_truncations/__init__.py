@@ -16,6 +16,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-from .transform import main as ExplicitTruncations
+from .transform import ExplicitTruncations
 
 __all__ = ["ExplicitTruncations"]

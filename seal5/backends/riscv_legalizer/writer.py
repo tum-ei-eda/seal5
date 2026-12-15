@@ -8,6 +8,7 @@ import argparse
 import re
 from seal5.index import NamedPatch, write_index_yaml
 from seal5.settings import Seal5Settings
+from seal5.api import Seal5Backend
 
 # Semantic names whose type-index-zero meaning agrees between the selectors.
 SHARED = {
@@ -139,7 +140,7 @@ def generate(settings, selector, defaults=None):
     return "\n".join(lines) + ("\n" if lines else "")
 
 
-def main():
+def get_parser():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("top_level")
     p.add_argument("--yaml", required=True)
@@ -147,7 +148,10 @@ def main():
     p.add_argument("--index")
     p.add_argument("--log", default="warning")
     p.add_argument("--selector", choices=list(ACTIONS), required=True)
-    a = p.parse_args()
+    return p
+
+
+def run(a):
     settings = Seal5Settings.from_yaml_file(a.yaml)
     for name, model in (settings.models or {}).items():
         if model.riscv and model.riscv.legalization:
@@ -175,6 +179,15 @@ def main():
             write_index_yaml(index, [NamedPatch(dest, key=key, content=content)], {}, content=True)
         elif index.exists():
             index.unlink()  # Do not reuse stale generation output after disabling all rules.
+
+
+class RiscvLegalizerBackend(Seal5Backend):
+    get_parser = staticmethod(get_parser)
+    run = staticmethod(run)
+
+
+def main(argv=None):
+    return RiscvLegalizerBackend.main(argv)
 
 
 if __name__ == "__main__":

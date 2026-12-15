@@ -8,7 +8,6 @@
 
 """Clean M2-ISA-R/Seal5 metamodel by removing unused constants."""
 
-import sys
 import argparse
 import logging
 import pathlib
@@ -22,6 +21,7 @@ from .visitor import DetectInoutsVisitor
 from seal5.register_pairs import pair_operand_names
 from .utils import IOMode
 
+from seal5.api import Seal5Transform, add_log_argument
 from seal5.logging import Logger
 
 logger = Logger("transform.detect_inouts")
@@ -56,7 +56,7 @@ def get_parser():
     # read command line args
     parser = argparse.ArgumentParser()
     parser.add_argument("top_level", help="A .m2isarmodel or .seal5model file.")
-    parser.add_argument("--log", default="info", choices=["critical", "error", "warning", "info", "debug"])
+    add_log_argument(parser)
     parser.add_argument("--output", "-o", type=str, default=None)
     parser.add_argument("--metrics", default=None, help="Output metrics to file")
     parser.add_argument("--compat", action="store_true")
@@ -150,11 +150,18 @@ def run(args):
         metrics_df.to_csv(metrics_file, index=False)
 
 
-def main(argv):
-    parser = get_parser()
-    args = parser.parse_args(argv)
-    run(args)
+class DetectInouts(Seal5Transform):
+    get_parser = staticmethod(get_parser)
+    run = staticmethod(run)
+
+    def __init__(self, argv=None):
+        if argv is not None:
+            self.main(argv)
+
+
+def main(argv=None):
+    return DetectInouts.main(argv)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    main()

@@ -16,6 +16,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-from .transform import main as SimplifyTrivialSlices
+from .transform import SimplifyTrivialSlices
 
 __all__ = ["SimplifyTrivialSlices"]

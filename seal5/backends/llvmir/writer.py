@@ -23,24 +23,28 @@ from seal5.model_utils import load_model
 from seal5.settings import RISCVSettings
 
 from seal5.logging import Logger
+from seal5.api import Seal5Backend, add_log_argument
 
 logger = Logger("backends.llvmir_behavior_writer")
 
 
-def main():
+def get_parser():
     """Main app entrypoint."""
 
     # read command line args
     parser = argparse.ArgumentParser()
     parser.add_argument("top_level", help="A .m2isarmodel or .seal5model file.")
-    parser.add_argument("--log", default="info", choices=["critical", "error", "warning", "info", "debug"])
+    add_log_argument(parser)
     parser.add_argument("--output", "-o", type=str, default=None)
     parser.add_argument("--splitted", action="store_true", help="Split per set and instruction")
     parser.add_argument("--metrics", default=None, help="Output metrics to file")
     parser.add_argument("--ext", type=str, default="ll", help="Default file extension (if using --splitted)")
     parser.add_argument("--compat", action="store_true")
     parser.add_argument("--coredsl-typing", action="store_true", help="Preserve CoreDSL widening arithmetic rules")
-    args = parser.parse_args()
+    return parser
+
+
+def run(args):
 
     # initialize logging
     logger.setLevel(getattr(logging, args.log.upper()))
@@ -161,6 +165,15 @@ def main():
         metrics_file = args.metrics
         metrics_df = pd.DataFrame({key: [val] for key, val in metrics.items()})
         metrics_df.to_csv(metrics_file, index=False)
+
+
+class LLVMIRBackend(Seal5Backend):
+    get_parser = staticmethod(get_parser)
+    run = staticmethod(run)
+
+
+def main(argv=None):
+    return LLVMIRBackend.main(argv)
 
 
 if __name__ == "__main__":

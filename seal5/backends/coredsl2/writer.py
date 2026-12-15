@@ -22,6 +22,7 @@ from seal5.transform.normalize_register_pairs import NormalizeRegisterPairs
 from seal5.transform.lower_register_pair_views import LowerRegisterPairViews
 from seal5.register_pairs import is_pair_bank, legal_pair_operation
 from seal5.logging import Logger
+from seal5.api import Seal5Backend
 
 from .utils import Seal5CoreDSL2Writer
 
@@ -45,7 +46,7 @@ ALLOWED_SEAL5_ATTRS = {
 }
 
 
-def main():
+def get_parser():
     """Main app entrypoint."""
 
     # read command line args
@@ -61,9 +62,12 @@ def main():
     parser.add_argument(
         "--architectural", action="store_true", help="Export standard CoreDSL with shared X storage and traps"
     )
-    args = parser.parse_args()
+    return parser
+
+
+def run(args):
     if args.architectural and args.reduced:
-        parser.error("--architectural cannot be combined with --reduced")
+        get_parser().error("--architectural cannot be combined with --reduced")
 
     handle_logging_args(args)  # TODO: pass logger
 
@@ -131,6 +135,15 @@ def main():
             model_obj, out_path=out_path, metrics=metrics, writer_cls=writer_cls, writer_kwargs=writer_kwargs
         )
     handle_metrics(metrics, dest=args.metrics, ignore_failing=args.ignore_failing)
+
+
+class CoreDSL2Backend(Seal5Backend):
+    get_parser = staticmethod(get_parser)
+    run = staticmethod(run)
+
+
+def main(argv=None):
+    return CoreDSL2Backend.main(argv)
 
 
 if __name__ == "__main__":

@@ -94,3 +94,50 @@ disables automatic specialization. Larger immediates remain unspecialized. The
 upper bound reflects the current PatternGen parser limit. Explicit
 ``is_unroll_imm`` operand annotations are unaffected. The standalone transform
 accepts the same setting as ``--max-imm-width``.
+
+Python component API
+====================
+
+The component interface consists of ``Seal5Frontend``,
+``Seal5Transform`` and ``Seal5Backend`` in ``seal5.api``. Components expose
+``get_parser()``, ``run(args)`` with an argparse namespace, and ``main(argv)``
+to parse an explicit argument list. For example::
+
+    from seal5.transform.infer_types import InferTypes
+    InferTypes.main(["input.seal5model", "-o", "output.seal5model", "--log", "warning"])
+
+``InferTypes.run(InferTypes.get_parser().parse_args([...]))`` is equivalent.
+The YAML backend exposes the same interface as
+``seal5.backends.yaml.writer.YamlBackend`` and the CoreDSL frontend as
+``seal5.frontends.coredsl.CoreDSLFrontend``. Standalone transform and backend
+modules likewise expose ``get_parser()``, ``run(args)`` and ``main(argv)``
+and a component class; the CLI and Python interfaces share the same parser
+and runner. A few internal visitors are building blocks rather than standalone
+commands; their existing in-memory APIs remain available.
+
+Flow passes are configured by name using ``passes.overrides`` in
+``Seal5Settings``, optionally overridden per model and extension. The key is
+the pass name in the flow, including any numeric suffix, and the values are
+the handler's options. For example::
+
+    passes:
+      overrides:
+        infer_types:
+          log_level: debug
+          use_subprocess: false
+
+Direct calls run in the current process. The converter continues to default
+to a subprocess because its in-process path is not safe for parallel
+execution. The CoreDSL frontend serializes its own invocations and restores
+upstream parser patches and source-information caches after each call, but
+other code invoking the upstream parser concurrently does not share its lock.
+Use subprocesses for isolation from such calls, per-call environment
+variables, or components that require a particular environment. The flow's
+existing subprocess choices are unchanged.
+
+CLI parsing errors and some upstream failures can raise ``SystemExit`` in
+Python as well. Logging configuration, external tools, files, and other
+process-wide state are not isolated by a direct call; callers should avoid
+concurrent writes to the same output paths. Options, defaults and metrics
+remain those of each component's CLI. A typed, Python-first configuration
+and further sharing of logging, parallelism and metrics remain future work.

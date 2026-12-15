@@ -7,12 +7,19 @@ The upstream parser and its type inference still process the complete input.
 
 from copy import copy
 import ast
+import logging
+import pathlib
+import pickle
+from threading import RLock
 
 from antlr4 import Token
 from m2isar import M2SyntaxError
 from m2isar.frontends.coredsl2.behavior_model_builder import BehaviorModelBuilder
 from m2isar.frontends.coredsl2.architecture_model_builder import ArchitectureModelBuilder
 from m2isar.metamodel import arch, behav, type_info
+from seal5.api import Seal5Frontend
+
+_frontend_lock = RLock()
 
 
 def make_set_attribute_parser(filename, make_parser, set_attributes):
@@ -134,7 +141,34 @@ class Seal5BehaviorModelBuilder(BehaviorModelBuilder):
         return super().visitProcedure_call(ctx)
 
 
-def main():
+def get_parser():
+    """Return the upstream CoreDSL parser."""
+    from m2isar.frontends.coredsl2_set import parser
+
+    return parser._argument_parser()
+
+
+def run(args):
+    """Run the frontend, serializing access to patched upstream modules."""
+    from m2isar.metamodel.code_info import CodeInfoBase, LineInfoFactory, FunctionInfoFactory, BranchEntryInfoFactory
+
+    with _frontend_lock:
+        factories = (LineInfoFactory, FunctionInfoFactory, BranchEntryInfoFactory)
+        database, counter = CodeInfoBase.database, CodeInfoBase._CodeInfoBase__id_counter
+        trackers = [factory.tracker for factory in factories]
+        try:
+            CodeInfoBase.database = {}
+            CodeInfoBase._CodeInfoBase__id_counter = 0
+            for factory in factories:
+                factory.tracker = {}
+            return _run(args)
+        finally:
+            CodeInfoBase.database, CodeInfoBase._CodeInfoBase__id_counter = database, counter
+            for factory, tracker in zip(factories, trackers):
+                factory.tracker = tracker
+
+
+def _run(args):
     """Use the standard set parser with the Seal5 behavior builder."""
     from m2isar.frontends.coredsl2_set import parser
     from m2isar.frontends.coredsl2 import importer
@@ -169,13 +203,30 @@ def main():
         parser.ArchitectureModelBuilder = Seal5ArchitectureModelBuilder
         parser.BehaviorModelBuilder = Seal5BehaviorModelBuilder
         inference.InferTypesMutator = InferTypesMutator
-        parser.main()
+        model_obj = parser._parse_model(args)
+        top_level = pathlib.Path(args.top_level).resolve()
+        model_path = pathlib.Path(args.output) if args.output is not None else top_level.parent / "gen_model"
+        model_path.mkdir(exist_ok=True)
+        logging.getLogger("parser").info("dumping model")
+        with open(model_path / (top_level.stem + ".m2isarmodel"), "wb") as file:
+            pickle.dump(model_obj, file)
     finally:
         parser.make_parser = original_make_parser
         importer.make_parser = original_import_parser
         parser.ArchitectureModelBuilder = original_architecture
         parser.BehaviorModelBuilder = original
         inference.InferTypesMutator = original_inference
+
+
+class CoreDSLFrontend(Seal5Frontend):
+    """CoreDSL set frontend with shared CLI and Python options."""
+
+    get_parser = staticmethod(get_parser)
+    run = staticmethod(run)
+
+
+def main(argv=None):
+    return CoreDSLFrontend.main(argv)
 
 
 if __name__ == "__main__":

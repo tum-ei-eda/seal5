@@ -10,6 +10,7 @@ Example::
 
 import argparse
 
+from seal5.api import Seal5Transform
 from seal5.model import Seal5InstrAttribute, Seal5OperandAttribute
 from seal5.model_utils import dump_model, load_model
 from seal5.transform.detect_branches import detect_branch
@@ -44,7 +45,7 @@ def transform_model(model, *, memory=False, registers=False, subscripts=False, b
     return counts
 
 
-def main(argv=None):
+def get_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model")
     parser.add_argument("--output", "-o", required=True)
@@ -52,7 +53,10 @@ def main(argv=None):
     parser.add_argument("--explicit-register-names", action="store_true")
     parser.add_argument("--normalize-subscripts", action="store_true")
     parser.add_argument("--detect-branches", action="store_true")
-    args = parser.parse_args(argv)
+    return parser
+
+
+def run(args):
     model = load_model(args.model)
     counts = transform_model(
         model,
@@ -63,6 +67,19 @@ def main(argv=None):
     )
     dump_model(model, args.output)
     print(counts)
+
+
+class PatternNormalization(Seal5Transform):
+    get_parser = staticmethod(get_parser)
+    run = staticmethod(run)
+
+    def __init__(self, argv=None):
+        if argv is not None:
+            self.main(argv)
+
+
+def main(argv=None):
+    return PatternNormalization.main(argv)
 
 
 if __name__ == "__main__":

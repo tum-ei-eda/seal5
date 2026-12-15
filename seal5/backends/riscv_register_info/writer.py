@@ -19,6 +19,7 @@ from seal5.model import Seal5InstrAttribute, Seal5RegisterClass
 from seal5.model_utils import load_model
 
 from seal5.logging import Logger
+from seal5.api import Seal5Backend, add_log_argument
 
 logger = Logger("backends.riscv_register_info")
 
@@ -134,13 +135,13 @@ def gen_riscv_register_info_str(set_def):
     return "\n".join(ret + ret_groups)
 
 
-def main():
+def get_parser():
     """Main app entrypoint."""
 
     # read command line args
     parser = argparse.ArgumentParser()
     parser.add_argument("top_level", help="A .m2isarmodel or .seal5model file.")
-    parser.add_argument("--log", default="info", choices=["critical", "error", "warning", "info", "debug"])
+    add_log_argument(parser)
     parser.add_argument("--output", "-o", type=str, default=None)
     parser.add_argument("--splitted", action="store_true", help="Split per set")
     parser.add_argument("--formats", action="store_true", help="Also generate instruction formats")
@@ -148,7 +149,10 @@ def main():
     parser.add_argument("--index", default=None, help="Output index to file")
     parser.add_argument("--ext", type=str, default="td", help="Default file extension (if using --splitted)")
     parser.add_argument("--compat", action="store_true")
-    args = parser.parse_args()
+    return parser
+
+
+def run(args):
 
     # initialize logging
     logger.setLevel(getattr(logging, args.log.upper()))
@@ -203,6 +207,15 @@ def main():
             write_index_yaml(index_file, global_artifacts, set_artifacts, content=True)
         else:
             logger.warning("No patches generated. No index file will be written.")
+
+
+class RiscvRegisterInfoBackend(Seal5Backend):
+    get_parser = staticmethod(get_parser)
+    run = staticmethod(run)
+
+
+def main(argv=None):
+    return RiscvRegisterInfoBackend.main(argv)
 
 
 if __name__ == "__main__":
