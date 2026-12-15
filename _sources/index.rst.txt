@@ -21,6 +21,7 @@ Welcome to Seal5's documentation!
    packed-simd
    packed-dot
    legalization
+   post_increment_memory
    gnu-toolchain
    assembly-aliases
 

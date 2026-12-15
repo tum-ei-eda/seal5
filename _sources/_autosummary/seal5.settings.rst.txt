@@ -38,6 +38,7 @@ seal5.settings
       PassesSettings
       PatchSettings
       PatternGenSettings
+      PostIncrementMemorySetting
       RISCVLegalizerSetting
       RISCVLegalizerSettings
       RISCVSettings

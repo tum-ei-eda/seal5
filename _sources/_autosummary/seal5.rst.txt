@@ -27,6 +27,7 @@
    operations
    pass_list
    passes
+   post_increment
    register_pairs
    resources
    riscv_utils

@@ -1,0 +1,20 @@
+seal5.post\_increment
+=====================
+
+.. automodule:: seal5.post_increment
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      generate
+      insert
+      instruction_metadata
+      main
+      mapping_for_instruction
+      mappings
+      materialize
+      patched_files
+      validate
+   
