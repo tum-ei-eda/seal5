@@ -22,4 +22,5 @@ seal5.utils
       parse_cond
       python
       str2bool
+      worker_count
    

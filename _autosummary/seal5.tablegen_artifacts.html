@@ -89,6 +89,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../post_increment_memory.html">Post-increment memory contracts</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../tablegen_output.html">Per-set TableGen output</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../source_size_reporting.html">Source size reporting</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../ci_performance.html">Demo CI resource settings</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../gnu-toolchain.html">GNU binutils and GDB backend</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../assembly-aliases.html">Assembly aliases</a></li>
 </ul>
@@ -129,6 +130,9 @@
 <tbody>
 <tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">combine_tablegen_artifacts</span></code>(artifacts, ...[, ext])</p></td>
 <td><p>Combine only TableGen files referenced by this writer's set include patch.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">normalize_tablegen_artifacts</span></code>(artifacts[, ext])</p></td>
+<td><p>Limit blank runs in published TableGen files before patch generation.</p></td>
 </tr>
 </tbody>
 </table>

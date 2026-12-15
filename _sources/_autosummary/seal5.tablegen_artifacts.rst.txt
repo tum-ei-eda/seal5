@@ -9,4 +9,5 @@ seal5.tablegen\_artifacts
    .. autosummary::
    
       combine_tablegen_artifacts
+      normalize_tablegen_artifacts
    
