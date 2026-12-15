@@ -735,9 +735,10 @@ class Seal5Flow:
         verbose: bool = False,
         cmake_extra_args=None,
         reduced: bool = False,
+        strip: bool = False,
         **kwargs,
     ):
-        """Install Seal5 LLVM."""
+        """Install Seal5 LLVM, optionally stripping installed binaries."""
         start = time.time()
         metrics = {}
         build_dir = self.settings.get_llvm_build_dir(config=config, check=True)
@@ -767,6 +768,7 @@ class Seal5Flow:
             install_dir=dest,
             cmake_extra_args=cmake_extra_args,
             reduced=reduced,
+            strip=strip,
             verbose=verbose,
         )
         end = time.time()
