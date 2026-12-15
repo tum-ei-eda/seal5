@@ -454,3 +454,11 @@ For benchmark sweeps, keep `global_isel.abort=1` when measuring GlobalISel suppo
 use `global_isel.abort=2` only when SelectionDAG fallback is allowed and report
 that coverage separately. Absence of post-increment memory forms is a separate
 instruction-selection question, not evidence that these compilation fixes failed.
+
+The LLVM 22/23 demo enables Seal5's native `riscv.post_increment_memory` contracts in
+`cfg/post_increment.yml`. These generate instruction metadata and SelectionDAG
+lowering/selection hooks; no CORE-V-specific post-increment compiler patch is
+required. The compatibility regression checks all eight immediate and eight
+register forms, native XCVmem, and disabled/RV64 configurations on LLVM 22/23.
+This does not establish strict GlobalISel post-increment coverage or benchmark
+runtime correctness. See `docs/post_increment_memory.rst` for the contract.

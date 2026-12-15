@@ -567,6 +567,22 @@ class LLVMOperationSetting(YAMLSettings):
 
 
 @dataclass
+class PostIncrementMemorySetting(YAMLSettings):
+    """Explicit RV32 scalar memory/writeback contract for SelectionDAG."""
+
+    instruction: str
+    set_name: str
+    kind: str  # load or store
+    memory_bits: int
+    value: str
+    base: str
+    writeback: str
+    offset: str
+    offset_kind: str  # simm12 or register
+    extension: str = "none"  # none, sign, zero (loads only)
+
+
+@dataclass
 class RISCVSettings(YAMLSettings):
     """Seal5 riscv settings."""
 
@@ -581,6 +597,7 @@ class RISCVSettings(YAMLSettings):
     # TODO: processor/pipeline/mcpu/tune -> ProcessorSettings
     legalization: Optional[Dict[str, RISCVLegalizerSettings]] = None
     operations: Optional[List[LLVMOperationSetting]] = None
+    post_increment_memory: Optional[List[PostIncrementMemorySetting]] = None
 
 
 @dataclass

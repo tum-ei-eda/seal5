@@ -1691,6 +1691,41 @@ def gen_riscv_dot_patch(input_model, settings=None, env=None, verbose=False, **_
     return PassResult(metrics={})
 
 
+def gen_riscv_post_increment_patch(input_model, settings=None, env=None, verbose=False, **_kwargs):
+    """Generate configured post-increment memory lowering."""
+    assert input_model is None
+    out_dir = settings.patches_dir / "seal5"
+    out_dir.mkdir(exist_ok=True)
+    index = out_dir / "riscv_post_increment_index.yml"
+    utils.python(
+        "-m",
+        "seal5.post_increment",
+        "--yaml",
+        settings.settings_file,
+        "--index",
+        index,
+        env=env,
+        print_func=logger.info if verbose else logger.debug,
+        live=verbose,
+    )
+    name = "riscv_post_increment"
+    settings.patches = [p for p in (settings.patches or []) if not (p.generated and p.name == name)]
+    if index.exists():
+        settings.add_patch(
+            PatchSettings(
+                name=name,
+                stage=int(PatchStage.PHASE_5),
+                priority=20,
+                comment="Generated post-increment memory lowering",
+                index=str(index),
+                generated=True,
+                target="llvm",
+            )
+        )
+    settings.to_yaml_file(settings.settings_file)
+    return PassResult(metrics={})
+
+
 def _gen_riscv_legalizer_patch(selector, input_model, settings, env, verbose, log_level):
     assert input_model is None
     name = f"riscv_{selector}_legalizer"

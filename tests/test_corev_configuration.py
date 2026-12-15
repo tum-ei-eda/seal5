@@ -119,6 +119,7 @@ class CoreVConfigurationTests(unittest.TestCase):
                     runpy.run_path(str(ROOT.parent / "corev_demo.py"))
                 files = run.call_args.args[0]
                 self.assertIn(ROOT / "cfg/corev.yml", files)
+                self.assertIn(ROOT / "cfg/post_increment.yml", files)
                 overlay = ROOT / "cfg" / f"llvm{major}.yml"
                 self.assertIn(overlay, files)
                 data = yaml.safe_load(overlay.read_text())
@@ -135,6 +136,13 @@ class CoreVConfigurationTests(unittest.TestCase):
         if len(inventories) == 2:
             self.assertEqual(inventories[0], inventories[1])
 
+    def test_post_increment_memory_uses_native_configuration(self):
+        data = yaml.safe_load((ROOT / "cfg/post_increment.yml").read_text())
+        rules = data["models"]["XCoreVMem"]["riscv"]["post_increment_memory"]
+        self.assertEqual(len(rules), 16)
+        self.assertEqual({r["offset_kind"] for r in rules}, {"simm12", "register"})
+        self.assertTrue((ROOT / "tests/compat/post-increment-memory.ll").is_file())
+
     def test_older_versions_do_not_load_llvm22_23_compatibility_tests(self):
         from seal5 import wrapper
 
@@ -144,6 +152,7 @@ class CoreVConfigurationTests(unittest.TestCase):
         ):
             runpy.run_path(str(ROOT.parent / "corev_demo.py"))
         self.assertNotIn(ROOT / "tests/compat/*.ll", run.call_args.args[0])
+        self.assertNotIn(ROOT / "cfg/post_increment.yml", run.call_args.args[0])
 
 
 if __name__ == "__main__":

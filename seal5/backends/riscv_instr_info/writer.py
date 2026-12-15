@@ -186,7 +186,7 @@ def write_riscv_instruction_info(
     return out_str
 
 
-def gen_riscv_instr_info_str(instr, set_def, semantic_mapping=None):
+def gen_riscv_instr_info_str(instr, set_def, semantic_mapping=None, post_increment_mapping=None):
     # print("instr", instr)
     name = instr.name
     # operands = instr.operands
@@ -223,6 +223,11 @@ def gen_riscv_instr_info_str(instr, set_def, semantic_mapping=None):
     # constraints = instr.constraints
     # if len(constraints) > 0:
     #     raise NotImplementedError
+    format_str = "InstFormatB" if any(instr.is_bformat_branch_offset(name) for name in instr.operands) else None
+    if post_increment_mapping is not None:
+        from seal5.post_increment import instruction_metadata
+
+        ins_str, attrs, format_str = instruction_metadata(post_increment_mapping, instr)
     formats = True
     compressed_pat = instr.llvm_get_compressed_pat(set_def)
     tablegen_str = write_riscv_instruction_info(
@@ -242,7 +247,7 @@ def gen_riscv_instr_info_str(instr, set_def, semantic_mapping=None):
         compressed_pat=compressed_pat,
         decoder_namespace=decoder_namespace,
         full_width_operands=[name for name in instr.operands if instr.is_bformat_branch_offset(name)],
-        format_str="InstFormatB" if any(instr.is_bformat_branch_offset(name) for name in instr.operands) else None,
+        format_str=format_str,
     )
     if semantic_mapping is not None:
         tablegen_str += "\n" + operation_pattern(semantic_mapping, instr) + "\n"
@@ -363,7 +368,14 @@ def main():
                     mapping = mapping_for_instruction(settings, model_name, set_name, instr_def)
                     if mapping is not None and mapping.type != f"i{xlen}":
                         raise ValueError("Semantic mapping type must match instruction XLEN")
-                    content = gen_riscv_instr_info_str(instr_def, set_def, semantic_mapping=mapping)
+                    from seal5.post_increment import mapping_for_instruction as post_increment_mapping
+
+                    memory_mapping = post_increment_mapping(settings, model_name, set_name, instr_def)
+                    if memory_mapping is not None and xlen != 32:
+                        raise ValueError("Post-increment memory currently supports RV32 only")
+                    content = gen_riscv_instr_info_str(
+                        instr_def, set_def, semantic_mapping=mapping, post_increment_mapping=memory_mapping
+                    )
                     if len(content) > 0:
                         for alias in getattr(set_def, "aliases", {}).values():
                             if alias.target == instr_def.name:

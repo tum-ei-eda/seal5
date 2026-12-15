@@ -1,0 +1,166 @@
+# Explicit memory/writeback contracts, enabled by the LLVM 22/23 demo.
+models:
+  XCoreVMem:
+    riscv:
+      xlen: 32
+      post_increment_memory:
+      - instruction: SEAL5_CV_LB_ri_inc
+        set_name: XCoreVMem
+        kind: load
+        memory_bits: 8
+        value: rd
+        base: rs1
+        writeback: rs1_wb
+        offset: imm12
+        offset_kind: simm12
+        extension: sign
+      - instruction: SEAL5_CV_LBU_ri_inc
+        set_name: XCoreVMem
+        kind: load
+        memory_bits: 8
+        value: rd
+        base: rs1
+        writeback: rs1_wb
+        offset: imm12
+        offset_kind: simm12
+        extension: zero
+      - instruction: SEAL5_CV_LH_ri_inc
+        set_name: XCoreVMem
+        kind: load
+        memory_bits: 16
+        value: rd
+        base: rs1
+        writeback: rs1_wb
+        offset: imm12
+        offset_kind: simm12
+        extension: sign
+      - instruction: SEAL5_CV_LHU_ri_inc
+        set_name: XCoreVMem
+        kind: load
+        memory_bits: 16
+        value: rd
+        base: rs1
+        writeback: rs1_wb
+        offset: imm12
+        offset_kind: simm12
+        extension: zero
+      - instruction: SEAL5_CV_LW_ri_inc
+        set_name: XCoreVMem
+        kind: load
+        memory_bits: 32
+        value: rd
+        base: rs1
+        writeback: rs1_wb
+        offset: imm12
+        offset_kind: simm12
+        extension: none
+      - instruction: SEAL5_CV_SB_ri_inc
+        set_name: XCoreVMem
+        kind: store
+        memory_bits: 8
+        value: rs2
+        base: rs1
+        writeback: rs1_wb
+        offset: imm12
+        offset_kind: simm12
+        extension: none
+      - instruction: SEAL5_CV_SH_ri_inc
+        set_name: XCoreVMem
+        kind: store
+        memory_bits: 16
+        value: rs2
+        base: rs1
+        writeback: rs1_wb
+        offset: imm12
+        offset_kind: simm12
+        extension: none
+      - instruction: SEAL5_CV_SW_ri_inc
+        set_name: XCoreVMem
+        kind: store
+        memory_bits: 32
+        value: rs2
+        base: rs1
+        writeback: rs1_wb
+        offset: imm12
+        offset_kind: simm12
+        extension: none
+      - instruction: SEAL5_CV_LB_rr_inc
+        set_name: XCoreVMem
+        kind: load
+        memory_bits: 8
+        value: rd
+        base: rs1
+        writeback: rs1_wb
+        offset: rs2
+        offset_kind: register
+        extension: sign
+      - instruction: SEAL5_CV_LBU_rr_inc
+        set_name: XCoreVMem
+        kind: load
+        memory_bits: 8
+        value: rd
+        base: rs1
+        writeback: rs1_wb
+        offset: rs2
+        offset_kind: register
+        extension: zero
+      - instruction: SEAL5_CV_LH_rr_inc
+        set_name: XCoreVMem
+        kind: load
+        memory_bits: 16
+        value: rd
+        base: rs1
+        writeback: rs1_wb
+        offset: rs2
+        offset_kind: register
+        extension: sign
+      - instruction: SEAL5_CV_LHU_rr_inc
+        set_name: XCoreVMem
+        kind: load
+        memory_bits: 16
+        value: rd
+        base: rs1
+        writeback: rs1_wb
+        offset: rs2
+        offset_kind: register
+        extension: zero
+      - instruction: SEAL5_CV_LW_rr_inc
+        set_name: XCoreVMem
+        kind: load
+        memory_bits: 32
+        value: rd
+        base: rs1
+        writeback: rs1_wb
+        offset: rs2
+        offset_kind: register
+        extension: none
+      - instruction: SEAL5_CV_SB_rr_inc
+        set_name: XCoreVMem
+        kind: store
+        memory_bits: 8
+        value: rs2
+        base: rs1
+        writeback: rs1_wb
+        offset: rs3
+        offset_kind: register
+        extension: none
+      - instruction: SEAL5_CV_SH_rr_inc
+        set_name: XCoreVMem
+        kind: store
+        memory_bits: 16
+        value: rs2
+        base: rs1
+        writeback: rs1_wb
+        offset: rs3
+        offset_kind: register
+        extension: none
+      - instruction: SEAL5_CV_SW_rr_inc
+        set_name: XCoreVMem
+        kind: store
+        memory_bits: 32
+        value: rs2
+        base: rs1
+        writeback: rs1_wb
+        offset: rs3
+        offset_kind: register
+        extension: none
