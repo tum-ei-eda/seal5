@@ -260,7 +260,6 @@ def build_llvm(
         "llc",
         "lld",
         "pattern-gen",
-        "FileCheck",
         "llvm-objdump",
         "llvm-as",
         "llvm-ar",
@@ -286,7 +285,7 @@ def build_llvm(
     elif reduced and target in (None, "all"):
         # LLVM's lit configuration requires these even for a single test.
         # They are build-tree utilities, not part of the installed tool subset.
-        target = reduced_tools + ["clang-resource-headers", "count", "not"]
+        target = reduced_tools + ["clang-resource-headers", "FileCheck", "count", "not"]
     utils.make(
         target=target, cwd=dest, print_func=logger.info if verbose else logger.debug, live=True, use_ninja=use_ninja
     )

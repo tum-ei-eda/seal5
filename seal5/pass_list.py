@@ -1,4 +1,5 @@
 import os
+from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 from typing import Optional
@@ -941,6 +942,7 @@ def write_cdsl(
     if split:
         (settings.temp_dir / new_name).mkdir(exist_ok=True)
         args.append("--splitted")
+        args.extend(["--parallel", str(utils.worker_count(os.environ.get("SEAL5_CDSL_THREADS", "1")))])
     if compat:
         args.append("--reduced")
     if gen_metrics_file:
@@ -1091,6 +1093,7 @@ def convert_behav_to_llvmir(
     if split:
         (settings.temp_dir / new_name).mkdir(exist_ok=True)
         args.append("--splitted")
+        args.extend(["--parallel", str(utils.worker_count(os.environ.get("SEAL5_PATTERN_THREADS", "1")))])
     if gen_metrics_file:
         # TODO: move to .seal5/metrics
         metrics_file = settings.temp_dir / (new_name + "_llvmir_metrics.csv")
@@ -1852,6 +1855,7 @@ def convert_llvmir_to_gmir(
     # input_files = list(settings.models_dir.glob("*.seal5model"))
     # assert len(input_files) > 0, "No Seal5 models found!"
     errs = []
+    jobs = []
     # for input_file in input_files:
     #     name = input_file.name
     #     sub = name.replace(".seal5model", "")
@@ -1906,29 +1910,34 @@ def convert_llvmir_to_gmir(
                     output_file = ll_file.parent / (ll_file.stem + ".gmir")
                     name = ll_file.name
                     logger.info("Writing gmir for %s", name)
-                    try:
-                        # TODO: move to backends
-                        cdsl2llvm_build_dir = None
-                        integrated_pattern_gen = settings.tools.pattern_gen.integrated
-                        if integrated_pattern_gen:
-                            cdsl2llvm_build_dir = str(settings.get_llvm_build_dir(fallback=True, check=True))
-                        else:
-                            cdsl2llvm_build_dir = str(settings.deps_dir / "cdsl2llvm" / "llvm" / "build")
-                        # TODO: migrate with pass to cmdline backend
-                        cdsl2llvm.convert_ll_to_gmir(
-                            # settings.deps_dir / "cdsl2llvm" / "llvm" / "build", ll_file, output_file
-                            cdsl2llvm_build_dir,
-                            ll_file,
-                            output_file,
-                            mattr=mattr,
-                            xlen=xlen,
-                            verbose=verbose,
-                        )
-                    except AssertionError as ex:
-                        if allow_errors:
-                            errs.append((insn_name, str(ex)))
-                        else:
-                            raise ex
+                    if settings.tools.pattern_gen.integrated:
+                        build_dir = settings.get_llvm_build_dir(fallback=True, check=True)
+                    else:
+                        build_dir = settings.deps_dir / "cdsl2llvm" / "llvm" / "build"
+                    jobs.append((insn_name, build_dir, ll_file, output_file, mattr, xlen))
+
+    def convert(job):
+        insn_name, build_dir, ll_file, output_file, mattr, xlen = job
+        try:
+            cdsl2llvm.convert_ll_to_gmir(
+                build_dir,
+                ll_file,
+                output_file,
+                mattr=mattr,
+                xlen=xlen,
+                verbose=verbose,
+            )
+        except AssertionError as ex:
+            if not allow_errors:
+                raise
+            return insn_name, str(ex)
+        return None
+
+    workers = utils.worker_count(os.environ.get("SEAL5_PATTERN_THREADS", "1"))
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        for error in executor.map(convert, jobs):
+            if error is not None:
+                errs.append(error)
     if len(errs) > 0:
         # print("errs", errs)
         logger.warning("Ignored Errors:")

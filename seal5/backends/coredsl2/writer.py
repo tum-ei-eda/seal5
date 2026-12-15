@@ -9,14 +9,16 @@
 """Clean M2-ISA-R/Seal5 metamodel to .core_desc file."""
 
 import argparse
-from copy import deepcopy
+from copy import copy, deepcopy
+from concurrent.futures import ThreadPoolExecutor
 import pathlib
 
 from m2isar.logging import add_logging_args, handle_logging_args
 from m2isar.metrics import add_metrics_args, init_metrics, handle_metrics
-from m2isar.backends.coredsl2.writer import write_cdsl_splitted, write_cdsl_default
+from m2isar.backends.coredsl2.writer import write_cdsl_default, CDSLWriterVisitor
 
 from seal5.model_utils import load_model
+from seal5.utils import worker_count
 from seal5.model import Seal5OperandAttribute
 from seal5.transform.normalize_register_pairs import NormalizeRegisterPairs
 from seal5.transform.lower_register_pair_views import LowerRegisterPairViews
@@ -45,6 +47,44 @@ ALLOWED_SEAL5_ATTRS = {
 }
 
 
+def write_cdsl_splitted(model_obj, out_path, ext, metrics, writer_cls, writer_kwargs, parallel=1):
+    """Export isolated instruction slices without copying every sibling instruction."""
+    jobs = []
+    for kind, definitions in (("sets", model_obj.sets), ("cores", model_obj.cores)):
+        metrics[f"n_{kind}"] += len(definitions)
+        for definition in definitions.values():
+            directory = pathlib.Path(out_path) / definition.name
+            directory.mkdir(parents=True, exist_ok=True)
+            for key, instruction in definition.instructions.items():
+                jobs.append((kind, definition, key, directory / f"{instruction.name}.{ext}"))
+
+    def write(job):
+        kind, definition, key, path = job
+        name = definition.instructions[key].name
+        try:
+            # Slice before deep-copying, including the selected instruction and
+            # its referenced state in a single copy memo. Never mutate the model.
+            subset = copy(definition)
+            subset.instructions = {key: definition.instructions[key]}
+            subset = deepcopy(subset)
+            writer = writer_cls(CDSLWriterVisitor(), drop_first_op=kind == "cores", **deepcopy(writer_kwargs))
+            if kind == "cores":
+                writer.write_core(subset)
+            else:
+                writer.write_set(subset)
+            path.write_text(writer.text, encoding="utf-8")
+            return name, True
+        except Exception:
+            logger.exception("Failed to write CoreDSL for %s/%s", definition.name, name)
+            return name, False
+
+    with ThreadPoolExecutor(max_workers=parallel) as executor:
+        for name, success in executor.map(write, jobs):
+            metrics["n_instructions"] += 1
+            metrics["success_instructions" if success else "failed_instructions"].append(name)
+    return metrics
+
+
 def main():
     """Main app entrypoint."""
 
@@ -55,6 +95,7 @@ def main():
     parser.add_argument("--reduced", action="store_true", help="Generate pattern-gen compatible syntax")
     parser.add_argument("--splitted", action="store_true", help="Split per set and instruction")
     parser.add_argument("--ext", type=str, default="core_desc", help="Default file extension (if using --splitted)")
+    parser.add_argument("--parallel", type=worker_count, default=1)
     add_logging_args(parser)
     add_metrics_args(parser)
     parser.add_argument("--compat", action="store_true")
@@ -125,6 +166,7 @@ def main():
             metrics=metrics,
             writer_cls=writer_cls,
             writer_kwargs=writer_kwargs,
+            parallel=args.parallel,
         )
     else:
         metrics = write_cdsl_default(

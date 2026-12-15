@@ -30,6 +30,7 @@ def get_parser(subparsers):
         default=None,
         help="Directory for generated reports (default: <meta_dir>/reports)",
     )
+    parser.add_argument("--keep-going", action="store_true", help="Attempt all reports even if a writer fails")
     parser.set_defaults(func=handle)
     return parser
 
@@ -37,4 +38,4 @@ def get_parser(subparsers):
 def handle(args):
     """Generate reports for the Seal5 environment."""
     seal5_flow = Seal5Flow(args.dir, name=args.name)
-    seal5_flow.report(dest=args.dest, verbose=args.verbose)
+    seal5_flow.report(dest=args.dest, verbose=args.verbose, keep_going=args.keep_going)

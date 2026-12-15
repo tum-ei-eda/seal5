@@ -93,11 +93,29 @@ class ReportStageTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "No Seal5 models found"):
                 flow.report()
 
+    def test_report_keep_going_attempts_remaining_writers(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            flow = self.make_flow(temporary)
+
+            def fail_properties(*args, **kwargs):
+                if "seal5.backends.report.properties.writer" in args:
+                    raise RuntimeError("incomplete model")
+
+            with patch("seal5.flow.utils.python", side_effect=fail_properties) as python:
+                with self.assertRaisesRegex(RuntimeError, "Some reports could not be generated"):
+                    flow.report(keep_going=True)
+                self.assertEqual(python.call_count, 20)
+                self.assertIn("seal5.backends.report.loc.writer", python.call_args.args)
+            with patch("seal5.flow.utils.python", side_effect=fail_properties) as python:
+                with self.assertRaisesRegex(RuntimeError, "incomplete model"):
+                    flow.report()
+                self.assertEqual(python.call_count, 1)
+
     def test_report_cli_forwards_destination(self):
         with patch("seal5.cli.report.Seal5Flow") as flow:
             main(["--dir", "/llvm", "--name", "demo", "--verbose", "report", "--dest", "/reports"])
         flow.assert_called_once_with("/llvm", name="demo")
-        flow.return_value.report.assert_called_once_with(dest="/reports", verbose=True)
+        flow.return_value.report.assert_called_once_with(dest="/reports", verbose=True, keep_going=False)
 
     def test_wrapper_cli_forwards_report_options(self):
         with patch("seal5.cli.wrapper.run_seal5_flow") as run:
@@ -136,11 +154,17 @@ class ReportStageTests(unittest.TestCase):
                 job = workflow["jobs"]["demo"]
                 self.assertNotIn("REPORT", job["env"])
                 self.assertEqual(job["env"]["REPORT_DIR"], "reports")
-                summary = next(step for step in job["steps"] if step.get("name") == "Summarize Reports")
-                self.assertIn("cat reports/properties.md >> $GITHUB_STEP_SUMMARY", summary["run"])
+                summary = next(
+                    step
+                    for step in job["steps"]
+                    if step.get("name") == "Collect metadata and summarize available reports"
+                )
+                self.assertIn("scripts/collect_ci_artifacts.py", summary["run"])
+                self.assertEqual(summary["if"], "${{ always() }}")
                 self.assertNotIn("seal5 report", summary["run"])
                 upload = next(step for step in job["steps"] if step.get("name") == "Upload Seal5 Reports")
                 self.assertEqual(upload["with"]["path"], "reports/")
+                self.assertEqual(upload["if"], "${{ always() }}")
 
     def test_wrapper_runs_report_only_when_enabled(self):
         with patch("seal5.wrapper.Seal5Flow") as flow:

@@ -680,7 +680,8 @@ class Seal5Flow:
         **kwargs,
     ):
         """Build Seal5 LLVM."""
-        self.logger.info("Building Seal5 LLVM (%s)", target)
+        target_label = "reduced tools" if reduced and target in (None, "all") else (target or "all")
+        self.logger.info("Building Seal5 LLVM (%s)", target_label)
         start = time.time()
         metrics = {}
         build_dir = self.settings.get_llvm_build_dir(config=config, fallback=True, check=False)
@@ -726,7 +727,7 @@ class Seal5Flow:
         metrics["time_s"] = diff
         self.settings.metrics.append({"build": metrics})
         self.settings.save()
-        self.logger.info("Completed build of Seal5 LLVM (%s)", target)
+        self.logger.info("Completed build of Seal5 LLVM (%s)", target_label)
 
     def install(
         self,
@@ -1218,7 +1219,7 @@ class Seal5Flow:
         self.settings.save()
         self.logger.info("Completed test of Seal5 LLVM")
 
-    def report(self, dest: Optional[Union[str, Path]] = None, verbose: bool = False):
+    def report(self, dest: Optional[Union[str, Path]] = None, verbose: bool = False, keep_going: bool = False):
         """Generate Seal5 reports."""
         self.logger.info("Generating Seal5 reports")
         if dest is None:
@@ -1233,14 +1234,22 @@ class Seal5Flow:
         model_args = [str(path) for path in model_files]
         yaml_args = ["--yaml", str(self.settings.settings_file)]
 
+        failures = []
+
         def run_writer(module, *args):
-            utils.python(
-                "-m",
-                f"seal5.backends.report.{module}.writer",
-                *args,
-                print_func=self.logger.info if verbose else self.logger.debug,
-                live=verbose,
-            )
+            try:
+                utils.python(
+                    "-m",
+                    f"seal5.backends.report.{module}.writer",
+                    *args,
+                    print_func=self.logger.info if verbose else self.logger.debug,
+                    live=verbose,
+                )
+            except Exception:
+                if not keep_going:
+                    raise
+                failures.append(module)
+                self.logger.exception("Report writer %s failed; continuing with remaining reports", module)
 
         def output_args(name):
             return ["--output", str(dest / name)]
@@ -1304,6 +1313,8 @@ class Seal5Flow:
         run_writer("times", *yaml_args, "--pass-times", *output_args("stage_times.md"), "--sum-level", "2")
         run_writer("times", *yaml_args, "--pass-times", *output_args("stage_times.mermaid"), "--sum-level", "2")
         run_writer("loc", *yaml_args, *output_args("loc.md"))
+        if failures:
+            raise RuntimeError(f"Some reports could not be generated: {sorted(set(failures))}")
         self.logger.info("Completed generation of Seal5 reports")
 
     def deploy(self, dest: Path, verbose: bool = False, stage: PatchStage = PatchStage.PHASE_5):

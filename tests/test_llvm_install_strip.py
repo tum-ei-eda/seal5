@@ -47,6 +47,7 @@ def test_install_strip_targets(tmp_path, monkeypatch, strip, reduced, configured
     target = make.call_args.kwargs["target"]
     if reduced:
         assert expected in target
+        assert not any("FileCheck" in item for item in target)
         assert "install-clang-resource-headers" in target
         assert all(
             item.endswith("-stripped") == (strip or configured_strip)
