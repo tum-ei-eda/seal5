@@ -1,0 +1,12 @@
+seal5.tablegen\_artifacts
+=========================
+
+.. automodule:: seal5.tablegen_artifacts
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      combine_tablegen_artifacts
+   

@@ -1,0 +1,16 @@
+seal5.source\_metrics
+=====================
+
+.. automodule:: seal5.source_metrics
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      code_lines
+      snapshot_input
+      source_size
+      strip_c_comments
+      yaml_values
+   

@@ -11,6 +11,7 @@ seal5.backends.report
    :recursive:
 
    diff
+   loc
    pattern_gen
    properties
    status

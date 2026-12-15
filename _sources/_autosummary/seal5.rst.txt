@@ -33,6 +33,8 @@
    resources
    riscv_utils
    settings
+   source_metrics
+   tablegen_artifacts
    testgen_utils
    tools
    transform

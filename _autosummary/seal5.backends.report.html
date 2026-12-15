@@ -52,6 +52,7 @@
 <li class="toctree-l3"><a class="reference internal" href="seal5.backends.patterngen.html">seal5.backends.patterngen</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">seal5.backends.report</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="seal5.backends.report.diff.html">seal5.backends.report.diff</a></li>
+<li class="toctree-l4"><a class="reference internal" href="seal5.backends.report.loc.html">seal5.backends.report.loc</a></li>
 <li class="toctree-l4"><a class="reference internal" href="seal5.backends.report.pattern_gen.html">seal5.backends.report.pattern_gen</a></li>
 <li class="toctree-l4"><a class="reference internal" href="seal5.backends.report.properties.html">seal5.backends.report.properties</a></li>
 <li class="toctree-l4"><a class="reference internal" href="seal5.backends.report.status.html">seal5.backends.report.status</a></li>
@@ -94,6 +95,8 @@
 <li class="toctree-l2"><a class="reference internal" href="seal5.resources.html">seal5.resources</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.riscv_utils.html">seal5.riscv_utils</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.settings.html">seal5.settings</a></li>
+<li class="toctree-l2"><a class="reference internal" href="seal5.source_metrics.html">seal5.source_metrics</a></li>
+<li class="toctree-l2"><a class="reference internal" href="seal5.tablegen_artifacts.html">seal5.tablegen_artifacts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.testgen_utils.html">seal5.testgen_utils</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.tools.html">seal5.tools</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.transform.html">seal5.transform</a></li>
@@ -112,6 +115,8 @@
 <li class="toctree-l1"><a class="reference internal" href="../packed-dot.html">Generated packed-dot selection</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../legalization.html">Shared instruction legalization</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../post_increment_memory.html">Post-increment memory contracts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../tablegen_output.html">Per-set TableGen output</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../source_size_reporting.html">Source size reporting</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../gnu-toolchain.html">GNU binutils and GDB backend</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../assembly-aliases.html">Assembly aliases</a></li>
 </ul>
@@ -154,19 +159,22 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="seal5.backends.report.diff.html#module-seal5.backends.report.diff" title="seal5.backends.report.diff"><code class="xref py py-obj docutils literal notranslate"><span class="pre">diff</span></code></a></p></td>
 <td><p>Seal5 diff backend</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="seal5.backends.report.pattern_gen.html#module-seal5.backends.report.pattern_gen" title="seal5.backends.report.pattern_gen"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pattern_gen</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="seal5.backends.report.loc.html#module-seal5.backends.report.loc" title="seal5.backends.report.loc"><code class="xref py py-obj docutils literal notranslate"><span class="pre">loc</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="seal5.backends.report.pattern_gen.html#module-seal5.backends.report.pattern_gen" title="seal5.backends.report.pattern_gen"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pattern_gen</span></code></a></p></td>
 <td><p>Seal5 status backend</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="seal5.backends.report.properties.html#module-seal5.backends.report.properties" title="seal5.backends.report.properties"><code class="xref py py-obj docutils literal notranslate"><span class="pre">properties</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="seal5.backends.report.properties.html#module-seal5.backends.report.properties" title="seal5.backends.report.properties"><code class="xref py py-obj docutils literal notranslate"><span class="pre">properties</span></code></a></p></td>
 <td><p>Seal5 properties backend</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="seal5.backends.report.status.html#module-seal5.backends.report.status" title="seal5.backends.report.status"><code class="xref py py-obj docutils literal notranslate"><span class="pre">status</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="seal5.backends.report.status.html#module-seal5.backends.report.status" title="seal5.backends.report.status"><code class="xref py py-obj docutils literal notranslate"><span class="pre">status</span></code></a></p></td>
 <td><p>Seal5 status backend</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="seal5.backends.report.test_results.html#module-seal5.backends.report.test_results" title="seal5.backends.report.test_results"><code class="xref py py-obj docutils literal notranslate"><span class="pre">test_results</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="seal5.backends.report.test_results.html#module-seal5.backends.report.test_results" title="seal5.backends.report.test_results"><code class="xref py py-obj docutils literal notranslate"><span class="pre">test_results</span></code></a></p></td>
 <td><p>Seal5 test results backend</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="seal5.backends.report.times.html#module-seal5.backends.report.times" title="seal5.backends.report.times"><code class="xref py py-obj docutils literal notranslate"><span class="pre">times</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="seal5.backends.report.times.html#module-seal5.backends.report.times" title="seal5.backends.report.times"><code class="xref py py-obj docutils literal notranslate"><span class="pre">times</span></code></a></p></td>
 <td><p>Seal5 times backend</p></td>
 </tr>
 </tbody>

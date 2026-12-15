@@ -1,0 +1,15 @@
+seal5.backends.report.loc.writer
+================================
+
+.. automodule:: seal5.backends.report.loc.writer
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      compiler_changes
+      generate
+      main
+      write_csv
+   
