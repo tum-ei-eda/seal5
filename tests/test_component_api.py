@@ -33,6 +33,15 @@ def test_inference_parser_and_legacy_entry_point():
     assert first.compat and first.log == "debug" and first.output == "output.m2isarmodel"
 
 
+def test_inference_uses_component_factory_without_changing_public_api():
+    from seal5.transform.infer_types.transform import get_parser, run
+
+    assert InferTypes.__bases__ == (Seal5Transform,)
+    assert InferTypes.get_parser is get_parser
+    assert InferTypes.run is run
+    assert InferTypes.__module__ == run.__module__
+
+
 def test_dispatch_preserves_args_and_subprocess_options(tmp_path):
     path = tmp_path / "input.seal5model"
     env = {"CUSTOM": "value"}

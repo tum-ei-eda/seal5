@@ -65,15 +65,9 @@ def run(args):
     dump_model(model_obj, out_path, compat=args.compat)
 
 
-class InferTypes(Seal5Transform):
-    """Type inference with the same options in Python and on the CLI."""
-
-    get_parser = staticmethod(get_parser)
-    run = staticmethod(run)
-
-    def __init__(self, argv=None):
-        if argv is not None:
-            self.main(argv)
+InferTypes = Seal5Transform.create(
+    "InferTypes", get_parser, run, doc="Type inference with the same options in Python and on the CLI."
+)
 
 
 def main(argv=None):

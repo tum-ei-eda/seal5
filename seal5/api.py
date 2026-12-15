@@ -22,6 +22,26 @@ class Seal5Component(ABC):
         """Parse an argument list and run the component."""
         return cls.run(cls.get_parser().parse_args(argv))
 
+    @classmethod
+    def create(cls, name, get_parser, run, *, doc=None):
+        """Create a named component class from its parser and runner."""
+
+        def init(self, argv=None):
+            if argv is not None:
+                self.main(argv)
+
+        return type(
+            name,
+            (cls,),
+            {
+                "__doc__": doc,
+                "__init__": init,
+                "__module__": run.__module__,
+                "get_parser": staticmethod(get_parser),
+                "run": staticmethod(run),
+            },
+        )
+
 
 class Seal5Frontend(Seal5Component):
     """Interface for frontends."""
