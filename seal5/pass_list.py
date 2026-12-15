@@ -1,3 +1,4 @@
+import os
 import json
 from pathlib import Path
 from typing import Optional
@@ -1171,9 +1172,9 @@ def convert_behav_to_tablegen(
     if gen_tests:
         args.append("--generate-tests")
     if parallel:
-        import multiprocessing
-
-        num_threads = multiprocessing.cpu_count()
+        # Outer model passes remain serialized in CI: this is the instruction pool.
+        requested = os.environ.get("SEAL5_PATTERN_THREADS", "auto" if parallel is True else str(parallel))
+        num_threads = utils.worker_count(requested)
         args.extend(["--parallel", str(num_threads)])
     if verbose:
         args.append("--verbose")

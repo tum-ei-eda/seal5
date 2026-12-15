@@ -26,8 +26,7 @@ def generate(entries):
             f'  if ({cond}) {{ Immediate = {str(m.offset_kind == "simm12").lower()}; '
             f"return RISCV::{m.instruction}; }}"
         )
-    helper = (
-        """// Generated from explicit post-increment memory contracts.
+    helper = """// Generated from explicit post-increment memory contracts.
 static unsigned getSeal5GISelPostIncOpcode(const RISCVSubtarget &ST,
     const MachineInstr &MI, Register Offset, const MachineRegisterInfo &MRI,
     bool &Immediate) {
@@ -62,10 +61,7 @@ static unsigned getSeal5GISelPostIncOpcode(const RISCVSubtarget &ST,
   unsigned Bits = MemTy.getSizeInBits();
   if (Bits > ValueTy.getSizeInBits()) return 0;
   auto Imm = getIConstantVRegValWithLookThrough(Offset, MRI);
-"""
-        + "\n".join(cases)
-        + "\n  return 0;\n}\n"
-    )
+""" + "\n".join(cases) + "\n  return 0;\n}\n"
     legal = []
     for op, allowed in rules.items():
         conditions = (
@@ -81,15 +77,13 @@ static unsigned getSeal5GISelPostIncOpcode(const RISCVSubtarget &ST,
 
         # CombinerHelper's indexed-store query repeats the value type in its
         # offset slot. The matching hook checks the actual offset register type.
-        legal.append(
-            f"""  getActionDefinitionsBuilder(TargetOpcode::G_INDEXED_{op})
+        legal.append(f"""  getActionDefinitionsBuilder(TargetOpcode::G_INDEXED_{op})
       .legalIf([&ST](const LegalityQuery &Q) {{
         return !ST.is64Bit() && Q.Types.size() >= 2 && Q.MMODescrs.size() == 1 &&
             {value_condition} && Q.Types[{ptr_idx}] == LLT::pointer(0, 32) &&
             Q.MMODescrs[0].MemoryTy.getSizeInBits() <= Q.Types[{value_idx}].getSizeInBits() &&
             Q.MMODescrs[0].Ordering == AtomicOrdering::NotAtomic && ({conditions});
-      }}).unsupported();"""
-        )
+      }}).unsupported();""")
     select = """  switch (MI.getOpcode()) {
   case TargetOpcode::G_INDEXED_LOAD:
   case TargetOpcode::G_INDEXED_SEXTLOAD:

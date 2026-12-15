@@ -24,6 +24,7 @@ Welcome to Seal5's documentation!
    post_increment_memory
    tablegen_output
    source_size_reporting
+   ci_performance
    gnu-toolchain
    assembly-aliases
 

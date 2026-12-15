@@ -69,6 +69,10 @@ jobs:
         #     llvm-ref: llvmorg-21.1.7
     env:
       SEAL5_NUM_THREADS: 1
+      SEAL5_PATTERN_THREADS: auto
+      TEST_THREADS: auto
+      REDUCED: 1
+      INSTALL_STRIP: 1
       REPORT_DIR: reports
       DEPLOY: 0
       EXPORT: 0

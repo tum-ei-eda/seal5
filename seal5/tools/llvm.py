@@ -264,6 +264,7 @@ def build_llvm(
         "llvm-objdump",
         "llvm-as",
         "llvm-ar",
+        "llvm-ranlib",
         "llvm-mc",
         "llvm-mca",
         "opt",
@@ -279,13 +280,13 @@ def build_llvm(
         )
         if reduced:
             suffix = "-stripped" if do_strip else ""
-            target = [f"install-{tool}{suffix}" for tool in reduced_tools]
+            target = [f"install-{tool}{suffix}" for tool in reduced_tools] + ["install-clang-resource-headers"]
         else:
             target = "install/strip" if do_strip else "install"
     elif reduced and target in (None, "all"):
         # LLVM's lit configuration requires these even for a single test.
         # They are build-tree utilities, not part of the installed tool subset.
-        target = reduced_tools + ["count", "not"]
+        target = reduced_tools + ["clang-resource-headers", "count", "not"]
     utils.make(
         target=target, cwd=dest, print_func=logger.info if verbose else logger.debug, live=True, use_ninja=use_ninja
     )

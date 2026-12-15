@@ -62,6 +62,10 @@ PATCH = str2bool(os.environ.get("PATCH", 1))
 BUILD = str2bool(os.environ.get("BUILD", 1))
 RERUN = bool_auto_helper(os.environ.get("RERUN", "auto"))  # Possible values: [0,1,auto]
 TEST = str2bool(os.environ.get("TEST", 1))
+TEST_THREADS = os.environ.get("TEST_THREADS", "1")
+REDUCED = str2bool(os.environ.get("REDUCED", 0))
+INSTALL_STRIP = str2bool(os.environ.get("INSTALL_STRIP", 0))
+MINIMAL_INTERMEDIATE = str2bool(os.environ.get("MINIMAL_INTERMEDIATE", 0))
 TEST_ONLY = str2bool(os.environ.get("TEST_ONLY", 0))
 INSTALL = str2bool(os.environ.get("INSTALL", 1))
 DEPLOY = str2bool(os.environ.get("DEPLOY", 1))
@@ -119,8 +123,15 @@ def run_seal5_flow(
     lookup_paths: Optional[List[str]] = None,  # TODO: expose via env?
     report: bool = REPORT,
     report_dir: Optional[Union[str, Path]] = REPORT_DIR,
+    test_threads: Union[int, str] = TEST_THREADS,
+    reduced: bool = REDUCED,
+    install_strip: bool = INSTALL_STRIP,
+    minimal_intermediate: bool = MINIMAL_INTERMEDIATE,
 ):
     """Single entry point (wrapper) to excute the full seal5 flow for a given set of files."""
+    from seal5.utils import worker_count
+
+    test_threads = worker_count(test_threads)
     seal5_flow = Seal5Flow(dest, name=name)
 
     # Optional: clean existing settings/models for fresh run
@@ -201,6 +212,7 @@ def run_seal5_flow(
                 config=build_config,
                 enable_ccache=ccache,
                 enable_build_cache=enable_build_cache,
+                reduced=reduced,
                 skip_configure=False,
             )
 
@@ -224,12 +236,16 @@ def run_seal5_flow(
             )
 
         if build and not rerun:
+            # Experimental: defer unrelated tools until the final build.
+            intermediate_target = "pattern-gen,llc,opt" if minimal_intermediate and not skip_patterns else None
             # Build patched LLVM
             seal5_flow.build(
                 verbose=verbose,
                 config=build_config,
                 enable_ccache=ccache,
                 enable_build_cache=enable_build_cache,
+                reduced=reduced,
+                target=intermediate_target,
                 skip_configure=True,
             )
 
@@ -242,6 +258,7 @@ def run_seal5_flow(
                     target="pattern-gen",
                     enable_ccache=ccache,
                     enable_build_cache=enable_build_cache,
+                    reduced=reduced,
                     skip_configure=True,
                 )
                 seal5_flow.build(
@@ -250,6 +267,7 @@ def run_seal5_flow(
                     target="llc",
                     enable_ccache=ccache,
                     enable_build_cache=enable_build_cache,
+                    reduced=reduced,
                     skip_configure=True,
                 )
 
@@ -272,19 +290,27 @@ def run_seal5_flow(
                 config=build_config,
                 enable_ccache=ccache,
                 enable_build_cache=enable_build_cache,
+                reduced=reduced,
                 skip_configure=True,
             )
 
     if test or test_only:
         # Test patched LLVM
-        seal5_flow.test(verbose=verbose, ignore_error=ignore_error)
+        seal5_flow.test(verbose=verbose, ignore_error=ignore_error, parallel=test_threads)
 
     if not test_only:
         if install:
             # Install final LLVM
             if install_dir is None and out_dir is not None:
                 install_dir = Path(out_dir) / "seal5_llvm_install"
-            seal5_flow.install(dest=install_dir, verbose=verbose, config=build_config, enable_ccache=ccache)
+            seal5_flow.install(
+                dest=install_dir,
+                verbose=verbose,
+                config=build_config,
+                enable_ccache=ccache,
+                reduced=reduced,
+                strip=install_strip,
+            )
 
         if deploy:
             # Deploy patched LLVM (export sources)

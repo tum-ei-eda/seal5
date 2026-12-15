@@ -52,7 +52,7 @@ passes:
     behav_to_pat:
       split: false
       no_extend: false
-      parallel: false
+      parallel: true
       added_complexity: 1000  # Exercise generated rules even when native rules also match.
       # Large commutative/select trees cause excessive GlobalISel import expansion.
       # Keep their SelectionDAG patterns; smaller rules retain both selectors.

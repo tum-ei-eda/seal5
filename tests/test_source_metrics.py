@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Source accounting regression tests."""
+
 import json
 import subprocess
 import tempfile
