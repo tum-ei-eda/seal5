@@ -3,10 +3,11 @@
 import argparse
 import logging
 import pathlib
-import sys
+
 
 import pandas as pd
 
+from seal5.api import Seal5Transform, add_log_argument
 from seal5.logging import Logger
 from seal5.model import Seal5InstrAttribute
 from seal5.model_utils import dump_model, load_model
@@ -19,7 +20,7 @@ logger = Logger("transform.unroll_loops")
 def get_parser():
     parser = argparse.ArgumentParser()
     parser.add_argument("top_level", help="A .seal5model file.")
-    parser.add_argument("--log", default="info", choices=["critical", "error", "warning", "info", "debug"])
+    add_log_argument(parser)
     parser.add_argument("--output", "-o", default=None)
     parser.add_argument("--metrics", default=None)
     parser.add_argument("--max-trip-count", type=int, default=32)
@@ -49,9 +50,18 @@ def run(args):
         pd.DataFrame({key: [value] for key, value in metrics.items()}).to_csv(args.metrics, index=False)
 
 
-def main(argv):
-    run(get_parser().parse_args(argv))
+class UnrollLoops(Seal5Transform):
+    get_parser = staticmethod(get_parser)
+    run = staticmethod(run)
+
+    def __init__(self, argv=None):
+        if argv is not None:
+            self.main(argv)
+
+
+def main(argv=None):
+    return UnrollLoops.main(argv)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    main()

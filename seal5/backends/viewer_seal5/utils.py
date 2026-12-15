@@ -8,8 +8,6 @@
 
 """Utility stuff for M2-ISA-R viewer"""
 
-import tkinter as tk
-from tkinter import ttk
 from anytree import Node
 
 
@@ -47,11 +45,13 @@ class TreeGenContext:
 
 
 class TkTreeGenContext(TreeGenContext):
-    def __init__(self, tree: "ttk.Treeview", parent=None) -> None:
+    def __init__(self, tree, parent=None) -> None:
         super().__init__(parent=parent)
         self.tree = tree
 
     def insert2(self, text, values=None):
+        import tkinter as tk
+
         return self.tree.insert(self.parent, tk.END, text=text, values=values)
 
 

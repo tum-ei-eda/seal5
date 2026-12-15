@@ -16,6 +16,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-from .collect import main as CollectImmediateOperands
+from .collect import CollectImmediateOperands
 
 __all__ = ["CollectImmediateOperands"]

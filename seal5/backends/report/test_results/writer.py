@@ -20,6 +20,7 @@ from seal5.model import Seal5InstrAttribute
 from seal5.model_utils import load_model
 
 from seal5.logging import Logger
+from seal5.api import Seal5Backend, add_log_argument
 
 logger = Logger("backends.test_results_writer")
 
@@ -101,13 +102,13 @@ def latest_test_metrics(metrics):
     return None
 
 
-def main():
+def get_parser():
     """Main app entrypoint."""
 
     # read command line args
     parser = argparse.ArgumentParser()
     parser.add_argument("top_level", nargs="+", help="A .m2isarmodel or .seal5model file.")
-    parser.add_argument("--log", default="info", choices=["critical", "error", "warning", "info", "debug"])
+    add_log_argument(parser)
     parser.add_argument("--output", "-o", type=str, default=None)
     parser.add_argument("--fmt", type=str, choices=["auto", "csv", "pkl", "md"], default="auto")
     parser.add_argument("--yaml", type=str, default=None)
@@ -115,7 +116,10 @@ def main():
     parser.add_argument("--markdown-icons", action="store_true")
     parser.add_argument("--coverage", default=None)
     parser.add_argument("--compat", action="store_true")
-    args = parser.parse_args()
+    return parser
+
+
+def run(args):
 
     # initialize logging
     logger.setLevel(getattr(logging, args.log.upper()))
@@ -595,6 +599,15 @@ def main():
             coverage_df.to_markdown(cov_path, index=False)
         else:
             raise ValueError(f"Unsupported fmt: {fmt}")
+
+
+class TestResultsReportBackend(Seal5Backend):
+    get_parser = staticmethod(get_parser)
+    run = staticmethod(run)
+
+
+def main(argv=None):
+    return TestResultsReportBackend.main(argv)
 
 
 if __name__ == "__main__":

@@ -8,7 +8,6 @@
 
 """Tranform M2-ISA-R metamodel to Seal5 metamodel."""
 
-import sys
 from copy import deepcopy
 import argparse
 import logging
@@ -21,6 +20,7 @@ from m2isar.metamodel.utils.expr_preprocessor import process_attributes, process
 import seal5.model as seal5_model
 from seal5.model_utils import load_model, dump_model
 
+from seal5.api import Seal5Transform, add_log_argument
 from seal5.logging import Logger
 
 logger = Logger("transform.converter")
@@ -55,7 +55,7 @@ def get_parser():
     # read command line args
     parser = argparse.ArgumentParser()
     parser.add_argument("top_level", help="A .m2isarmodel or .seal5model file.")
-    parser.add_argument("--log", default="info", choices=["critical", "error", "warning", "info", "debug"])
+    add_log_argument(parser)
     parser.add_argument("--prefix", default="", type=str)
     parser.add_argument("--output", "-o", type=str, default=None)
     return parser
@@ -150,11 +150,18 @@ def run(args):
     dump_model(new_model_obj, out_path)
 
 
-def main(argv):
-    parser = get_parser()
-    args = parser.parse_args(argv)
-    run(args)
+class Converter(Seal5Transform):
+    get_parser = staticmethod(get_parser)
+    run = staticmethod(run)
+
+    def __init__(self, argv=None):
+        if argv is not None:
+            self.main(argv)
+
+
+def main(argv=None):
+    return Converter.main(argv)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    main()

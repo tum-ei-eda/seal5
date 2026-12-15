@@ -16,6 +16,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-from .transform import main as ProcessSettings
+from .transform import ProcessSettings
 
 __all__ = ["ProcessSettings"]

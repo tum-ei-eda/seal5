@@ -16,6 +16,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-from .annotate import main as AnnotateOpcodes
+from .annotate import AnnotateOpcodes
 
 __all__ = ["AnnotateOpcodes"]

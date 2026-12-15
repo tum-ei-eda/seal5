@@ -19,6 +19,7 @@ from m2isar.metamodel import arch
 
 from seal5.model_utils import load_model
 
+from seal5.api import Seal5Backend, add_log_argument
 from .treegen import TreeGenVisitor
 from .utils import TextTreeGenContext
 
@@ -156,16 +157,19 @@ def export_tree(root, output_path):
     return output_path
 
 
-def main():
+def get_parser():
     """Load a model and export its visualization."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("top_level", type=Path, help="A .seal5model or .m2isarmodel file.")
     parser.add_argument("--text", "-t", action="store_true", help="Also print the model tree.")
     parser.add_argument("--operation", "-o", action="store_true", help="Include instruction and function behavior.")
     parser.add_argument("--output", type=Path, help="Output file (.dot or a Graphviz-supported image format).")
-    parser.add_argument("--log", default="info", choices=["critical", "error", "warning", "info", "debug"])
+    add_log_argument(parser)
     parser.add_argument("--compat", action="store_true", help="Load an M2-ISA-R compatibility model.")
-    args = parser.parse_args()
+    return parser
+
+
+def run(args):
 
     logging.basicConfig(level=getattr(logging, args.log.upper()))
     model_path = args.top_level.resolve()
@@ -187,6 +191,15 @@ def main():
 
     output_path = export_tree(root, args.output)
     logger.info("wrote model diagram to %s", output_path)
+
+
+class DotViewerBackend(Seal5Backend):
+    get_parser = staticmethod(get_parser)
+    run = staticmethod(run)
+
+
+def main(argv=None):
+    return DotViewerBackend.main(argv)
 
 
 if __name__ == "__main__":

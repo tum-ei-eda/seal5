@@ -10,6 +10,7 @@ import pandas as pd
 import yaml
 
 from seal5.settings import Seal5Settings
+from seal5.api import Seal5Backend, add_log_argument
 from seal5.tools.pattern_metrics import instruction_metrics, report_rows
 
 
@@ -78,9 +79,9 @@ def apply_validation(rows, validation):
     return rows
 
 
-def main():
+def get_parser():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--log", default="info", choices=["critical", "error", "warning", "info", "debug"])
+    add_log_argument(parser)
     parser.add_argument("--output", "-o", required=True)
     parser.add_argument("--fmt", choices=["auto", "csv", "pkl", "md", "json"], default="auto")
     parser.add_argument("--yaml", required=True)
@@ -88,7 +89,10 @@ def main():
     parser.add_argument("--agg", action="store_true", help="Alias for --scope global")
     parser.add_argument("--validation", help="JSON list of per-pattern import/match evidence")
     parser.add_argument("--print-df", action="store_true")
-    args = parser.parse_args()
+    return parser
+
+
+def run(args):
     logging.basicConfig(level=getattr(logging, args.log.upper()))
     settings = Seal5Settings.from_yaml_file(args.yaml)
     rows = collect_measurements(Path(settings.meta_dir) / "temp")
@@ -110,6 +114,15 @@ def main():
         out.write_text(json.dumps(result, indent=2) + "\n")
     else:
         raise ValueError(f"Unsupported fmt: {fmt}")
+
+
+class PatternGenReportBackend(Seal5Backend):
+    get_parser = staticmethod(get_parser)
+    run = staticmethod(run)
+
+
+def main(argv=None):
+    return PatternGenReportBackend.main(argv)
 
 
 if __name__ == "__main__":

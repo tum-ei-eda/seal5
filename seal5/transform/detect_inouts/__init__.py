@@ -16,6 +16,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-from .collect import main as DetectInouts
+from .collect import DetectInouts
 
 __all__ = ["DetectInouts"]

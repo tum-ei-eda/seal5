@@ -16,6 +16,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-from .detect import main as DetectRegisters
+from .detect import DetectRegisters
 
 __all__ = ["DetectRegisters"]

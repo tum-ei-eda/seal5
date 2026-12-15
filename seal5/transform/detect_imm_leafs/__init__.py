@@ -16,6 +16,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-from .collect import main as DetectImmLeafs
+from .collect import DetectImmLeafs
 
 __all__ = ["DetectImmLeafs"]

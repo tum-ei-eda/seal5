@@ -1383,21 +1383,10 @@ def gen_auto_intrinsics(
         # settings.settings_file,
     ]
     if ignore_failing:
-        args.append("--ignore-failing")
-    if not use_subprocess:
-        from seal5.transform.gen_auto_intrisics import GenAutoIntrinsics
-
-        args = sanitize_args(args)
-        GenAutoIntrinsics(args)
-    else:
-        utils.python(
-            "-m",
-            "seal5.transform.gen_auto_intrinsics.transform",
-            *args,
-            env=env,
-            print_func=logger.info if verbose else logger.debug,
-            live=verbose,
-        )
+        args.append("--skip-failing")
+    _run_transform(
+        "seal5.transform.gen_auto_intrisics.transform", args, use_subprocess=use_subprocess, env=env, verbose=verbose
+    )
     return PassResult(metrics={})
 
 

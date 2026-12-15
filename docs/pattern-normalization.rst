@@ -98,7 +98,7 @@ accepts the same setting as ``--max-imm-width``.
 Python component API
 ====================
 
-The incremental component interface consists of ``Seal5Frontend``,
+The component interface consists of ``Seal5Frontend``,
 ``Seal5Transform`` and ``Seal5Backend`` in ``seal5.api``. Components expose
 ``get_parser()``, ``run(args)`` with an argparse namespace, and ``main(argv)``
 to parse an explicit argument list. For example::
@@ -108,9 +108,12 @@ to parse an explicit argument list. For example::
 
 ``InferTypes.run(InferTypes.get_parser().parse_args([...]))`` is equivalent.
 The YAML backend exposes the same interface as
-``seal5.backends.yaml.writer.YamlBackend``. Their CLI entry points use the
-same parsers and runners. Existing transform modules with ``get_parser`` and
-``run`` can already be invoked via their ``main(argv)`` functions.
+``seal5.backends.yaml.writer.YamlBackend`` and the CoreDSL frontend as
+``seal5.frontends.coredsl.CoreDSLFrontend``. Standalone transform and backend
+modules likewise expose ``get_parser()``, ``run(args)`` and ``main(argv)``
+and a component class; the CLI and Python interfaces share the same parser
+and runner. A few internal visitors are building blocks rather than standalone
+commands; their existing in-memory APIs remain available.
 
 Flow passes are configured by name using ``passes.overrides`` in
 ``Seal5Settings``, optionally overridden per model and extension. The key is
@@ -123,13 +126,18 @@ the handler's options. For example::
           log_level: debug
           use_subprocess: false
 
-The converter continues to default to a subprocess because its in-process
-path is not safe for parallel execution. Some frontends and backends also
-require process isolation; the API does not change their execution mode or
-apply per-call environment variables to the hosting Python process.
+Direct calls run in the current process. The converter continues to default
+to a subprocess because its in-process path is not safe for parallel
+execution. The CoreDSL frontend serializes its own invocations and restores
+upstream parser patches and source-information caches after each call, but
+other code invoking the upstream parser concurrently does not share its lock.
+Use subprocesses for isolation from such calls, per-call environment
+variables, or components that require a particular environment. The flow's
+existing subprocess choices are unchanged.
 
-This is the first migration step, not a fully Python-first configuration API:
-other components still need class wrappers, and parser generation from typed
-configuration, shared logging/parallelism/metrics, and migration of remaining
-backends are future work. The existing CLI remains the source of options for
-components not yet migrated.
+CLI parsing errors and some upstream failures can raise ``SystemExit`` in
+Python as well. Logging configuration, external tools, files, and other
+process-wide state are not isolated by a direct call; callers should avoid
+concurrent writes to the same output paths. Options, defaults and metrics
+remain those of each component's CLI. A typed, Python-first configuration
+and further sharing of logging, parallelism and metrics remain future work.

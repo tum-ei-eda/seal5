@@ -11,9 +11,7 @@
 import argparse
 import logging
 import pathlib
-import tkinter as tk
 from collections import defaultdict
-from tkinter import ttk
 from anytree import Node, RenderTree
 
 from m2isar.metamodel import arch
@@ -23,6 +21,7 @@ from .treegen import TreeGenVisitor
 from .utils import TkTreeGenContext, TextTreeGenContext
 
 from seal5.logging import Logger
+from seal5.api import Seal5Backend, add_log_argument
 
 logger = Logger("backends.viewer")
 
@@ -39,7 +38,7 @@ def describe_type(value):
     return str(value.ty)
 
 
-def main():
+def get_parser():
     """Main app entrypoint."""
 
     # read command line args
@@ -47,9 +46,12 @@ def main():
     parser.add_argument("top_level", help="A .m2isarmodel file containing the models to generate.")
     parser.add_argument("--text", "-t", action="store_true", help="TODO")
     parser.add_argument("--operation", "-o", action="store_true", help="TODO")
-    parser.add_argument("--log", default="info", choices=["critical", "error", "warning", "info", "debug"])
+    add_log_argument(parser)
     parser.add_argument("--compat", action="store_true")
-    args = parser.parse_args()
+    return parser
+
+
+def run(args):
 
     # initialize logging
     logger.setLevel(getattr(logging, args.log.upper()))
@@ -88,6 +90,9 @@ def main():
         root = Node("Tree")
         sets_node = Node("Sets", parent=root)
     else:
+        import tkinter as tk
+        from tkinter import ttk
+
         root = tk.Tk()
         root.title("Seal5 Viewer")
 
@@ -320,6 +325,15 @@ def main():
         # tree.tag_configure("mono", font=font.nametofont("TkFixedFont"))
 
         root.mainloop()
+
+
+class Seal5ViewerBackend(Seal5Backend):
+    get_parser = staticmethod(get_parser)
+    run = staticmethod(run)
+
+
+def main(argv=None):
+    return Seal5ViewerBackend.main(argv)
 
 
 if __name__ == "__main__":

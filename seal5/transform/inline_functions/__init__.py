@@ -16,6 +16,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-from .optimizer import main as InlineFunctions
+from .optimizer import InlineFunctions
 
 __all__ = ["InlineFunctions"]

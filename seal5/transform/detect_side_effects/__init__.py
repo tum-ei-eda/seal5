@@ -16,6 +16,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-from .collect import main as DetectSideEffects
+from .collect import DetectSideEffects
 
 __all__ = ["DetectSideEffects"]

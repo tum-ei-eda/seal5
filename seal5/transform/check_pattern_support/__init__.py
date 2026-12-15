@@ -16,6 +16,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-from .check import main as CheckPatternSupport
+from .check import CheckPatternSupport
 
 __all__ = ["CheckPatternSupport"]

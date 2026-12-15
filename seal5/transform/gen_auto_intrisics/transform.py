@@ -8,7 +8,6 @@
 
 """Generate missing intrinsics definitions automatically."""
 
-import sys
 import argparse
 import logging
 import pathlib
@@ -18,6 +17,7 @@ from seal5.model import Seal5InstrAttribute, Seal5OperandAttribute
 from seal5.settings import IntrinsicArg, IntrinsicDefn
 from m2isar.metamodel import attribute_info
 
+from seal5.api import Seal5Transform, add_log_argument
 from seal5.logging import Logger
 
 logger = Logger("transform.process_settings")
@@ -36,7 +36,7 @@ def get_parser():
     # read command line args
     parser = argparse.ArgumentParser()
     parser.add_argument("top_level", help="A .m2isarmodel or .seal5model file.")
-    parser.add_argument("--log", default="info", choices=["critical", "error", "warning", "info", "debug"])
+    add_log_argument(parser)
     parser.add_argument("--output", "-o", type=str, default=None)
     parser.add_argument("--skip-failing", action="store_true")
     # parser.add_argument("--yaml", type=str, default=None)
@@ -193,11 +193,18 @@ def run(args):
     dump_model(model_obj, out_path)
 
 
-def main(argv):
-    parser = get_parser()
-    args = parser.parse_args(argv)
-    run(args)
+class GenAutoIntrinsics(Seal5Transform):
+    get_parser = staticmethod(get_parser)
+    run = staticmethod(run)
+
+    def __init__(self, argv=None):
+        if argv is not None:
+            self.main(argv)
+
+
+def main(argv=None):
+    return GenAutoIntrinsics.main(argv)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    main()
