@@ -1,0 +1,15 @@
+seal5.post\_increment\_gisel
+============================
+
+.. automodule:: seal5.post_increment_gisel
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      add_include
+      block
+      generate
+      integrate
+   

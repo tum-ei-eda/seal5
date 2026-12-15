@@ -28,6 +28,7 @@
    pass_list
    passes
    post_increment
+   post_increment_gisel
    register_pairs
    resources
    riscv_utils

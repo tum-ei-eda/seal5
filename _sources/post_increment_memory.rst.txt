@@ -2,8 +2,8 @@ Post-increment memory contracts
 ===============================
 
 ``models.<model>.riscv.post_increment_memory`` enables native Seal5 generation
-of scalar RV32 SelectionDAG indexed loads and stores. It is an explicit semantic
-contract: the instruction accesses memory at the original base and then writes
+of scalar RV32 SelectionDAG and GlobalISel indexed loads and stores. It is an
+explicit semantic contract: the instruction accesses memory at the original base and then writes
 ``base + offset`` to its tied writeback result. Seal5 does not infer that contract
 from instruction names or from arbitrary CoreDSL behavior.
 
@@ -43,7 +43,9 @@ emit the correct relocation operand and instruction format metadata. Other
 immediate layouts are rejected. Register-only mappings need no immediate format.
 
 Seal5 generates feature-guarded legalization, indexed-address matching, direct
-SelectionDAG opcode selection, and a post-indexed addressing preference. It
+SelectionDAG opcode selection, and a post-indexed addressing preference.
+GlobalISel reuses LLVM's generic indexed-memory combines, with generated
+legality rules, GPR bank mappings, and instruction selection. It
 preserves machine memory operands and keeps unconfigured instructions and native
 LLVM extension paths intact. Partial contracts are supported: an immediate-only
 mapping will not create indexed nodes for unsupported increments. Generated
@@ -54,5 +56,16 @@ LLVM 22 and 23 and fails if required function anchors are unrecognized.
 XCoreVMem enables all sixteen load/store post-increment contracts through
 ``examples/corev/cfg/post_increment.yml``. Its regression tests cover immediate and
 register increments, native XCVmem, and extension-disabled/RV64 configurations.
-SelectionDAG support does not imply strict GlobalISel indexed-memory support.
+GlobalISel uses the same contracts, including register updates. The combine
+rejects pre-indexing, volatile and atomic accesses, unsupported types and offsets.
+LLVM's generic combine checks pointer uses and instruction ordering. Register
+offset computations must dominate the memory operation; this implementation does
+not hoist arithmetic across memory accesses. An increment produced by the load
+itself is explicitly rejected. Immediate forms are preferred when the increment fits; register forms handle other offsets
+when configured. The generated selection preserves memory operands and enforces
+the configured tied base/writeback constraint.
+
+Use ``-global-isel -global-isel-abort=1`` to test strict GlobalISel selection.
+``-global-isel-abort=2`` permits function-level SelectionDAG fallback on a
+GlobalISel failure; an optimization missed by GlobalISel does not trigger fallback.
 Compile and selection tests do not establish benchmark runtime correctness.
