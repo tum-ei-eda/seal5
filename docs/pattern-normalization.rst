@@ -94,3 +94,42 @@ disables automatic specialization. Larger immediates remain unspecialized. The
 upper bound reflects the current PatternGen parser limit. Explicit
 ``is_unroll_imm`` operand annotations are unaffected. The standalone transform
 accepts the same setting as ``--max-imm-width``.
+
+Python component API
+====================
+
+The incremental component interface consists of ``Seal5Frontend``,
+``Seal5Transform`` and ``Seal5Backend`` in ``seal5.api``. Components expose
+``get_parser()``, ``run(args)`` with an argparse namespace, and ``main(argv)``
+to parse an explicit argument list. For example::
+
+    from seal5.transform.infer_types import InferTypes
+    InferTypes.main(["input.seal5model", "-o", "output.seal5model", "--log", "warning"])
+
+``InferTypes.run(InferTypes.get_parser().parse_args([...]))`` is equivalent.
+The YAML backend exposes the same interface as
+``seal5.backends.yaml.writer.YamlBackend``. Their CLI entry points use the
+same parsers and runners. Existing transform modules with ``get_parser`` and
+``run`` can already be invoked via their ``main(argv)`` functions.
+
+Flow passes are configured by name using ``passes.overrides`` in
+``Seal5Settings``, optionally overridden per model and extension. The key is
+the pass name in the flow, including any numeric suffix, and the values are
+the handler's options. For example::
+
+    passes:
+      overrides:
+        infer_types:
+          log_level: debug
+          use_subprocess: false
+
+The converter continues to default to a subprocess because its in-process
+path is not safe for parallel execution. Some frontends and backends also
+require process isolation; the API does not change their execution mode or
+apply per-call environment variables to the hosting Python process.
+
+This is the first migration step, not a fully Python-first configuration API:
+other components still need class wrappers, and parser generation from typed
+configuration, shared logging/parallelism/metrics, and migration of remaining
+backends are future work. The existing CLI remains the source of options for
+components not yet migrated.

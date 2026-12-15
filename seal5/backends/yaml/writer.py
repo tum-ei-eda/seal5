@@ -18,6 +18,7 @@ from seal5.model_utils import load_model
 from seal5.model import Seal5InstSetAttribute
 
 from seal5.logging import Logger
+from seal5.api import Seal5Backend, add_log_argument
 
 logger = Logger("backends.yaml_writer")
 
@@ -36,17 +37,16 @@ logger = Logger("backends.yaml_writer")
 #     # patches
 
 
-def main():
-    """Main app entrypoint."""
-
-    # read command line args
+def get_parser():
     parser = argparse.ArgumentParser()
     parser.add_argument("top_level", help="A .m2isarmodel or .seal5model file.")
-    parser.add_argument("--log", default="info", choices=["critical", "error", "warning", "info", "debug"])
+    add_log_argument(parser)
     parser.add_argument("--output", "-o", type=str, default=None)
     parser.add_argument("--compat", action="store_true")
-    args = parser.parse_args()
+    return parser
 
+
+def run(args):
     # initialize logging
     logger.setLevel(getattr(logging, args.log.upper()))
 
@@ -117,6 +117,17 @@ def main():
     data = {"models": {model_name: data}}
     with open(out_path, "w", encoding="utf-8") as f:
         yaml.dump(data, f)
+
+
+class YamlBackend(Seal5Backend):
+    """Write extension metadata using the CLI parser or a parsed namespace."""
+
+    get_parser = staticmethod(get_parser)
+    run = staticmethod(run)
+
+
+def main(argv=None):
+    return YamlBackend.main(argv)
 
 
 if __name__ == "__main__":

@@ -134,7 +134,9 @@ def infer_types(
         "--log",
         log_level if not verbose else "debug",
     ]
-    _run_transform("seal5.transform.infer_types.transform", args, use_subprocess=use_subprocess, env=env, verbose=verbose)
+    _run_transform(
+        "seal5.transform.infer_types.transform", args, use_subprocess=use_subprocess, env=env, verbose=verbose
+    )
     return PassResult(metrics={})
 
 

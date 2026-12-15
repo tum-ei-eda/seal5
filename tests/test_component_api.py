@@ -9,9 +9,10 @@ from unittest.mock import patch
 import pytest
 
 from seal5.api import Seal5Backend, Seal5Frontend, Seal5Transform
+from seal5.backends.yaml.writer import YamlBackend
 from seal5.pass_list import _run_transform
-from seal5.passes import PassScope, PassStatus, PassType, Seal5Pass
-from seal5.settings import PassesSettings, Seal5Settings
+from seal5.passes import PassResult, PassScope, PassStatus, PassType, Seal5Pass
+from seal5.settings import ExtensionsSettings, ModelSettings, PassesSettings, Seal5Settings
 from seal5.transform.infer_types import InferTypes
 
 
@@ -36,12 +37,14 @@ def test_dispatch_preserves_args_and_subprocess_options(tmp_path):
     path = tmp_path / "input.seal5model"
     env = {"CUSTOM": "value"}
     with patch("seal5.transform.infer_types.transform.main") as main:
-        _run_transform("seal5.transform.infer_types.transform", [path, "--compat"], use_subprocess=False,
-                       env=env, verbose=False)
+        _run_transform(
+            "seal5.transform.infer_types.transform", [path, "--compat"], use_subprocess=False, env=env, verbose=False
+        )
     main.assert_called_once_with([str(path), "--compat"])
     with patch("seal5.pass_list.utils.python") as python:
-        _run_transform("seal5.transform.infer_types.transform", [path, "--compat"], use_subprocess=True,
-                       env=env, verbose=True)
+        _run_transform(
+            "seal5.transform.infer_types.transform", [path, "--compat"], use_subprocess=True, env=env, verbose=True
+        )
     assert python.call_args.args == ("-m", "seal5.transform.infer_types.transform", path, "--compat")
     assert python.call_args.kwargs["env"] is env
     assert python.call_args.kwargs["live"] is True
@@ -64,6 +67,45 @@ def test_global_pass_settings_override_and_skip():
     assert calls == [2]
 
 
+def test_set_pass_overrides_are_isolated_per_model_and_extension():
+    calls = []
+
+    def handler(model, extension, *, settings, value):
+        calls.append((model, extension, value))
+        return PassResult(metrics={"value": value})
+
+    settings = Seal5Settings(
+        passes=PassesSettings(overrides={"example": {"value": 1}}),
+        models={
+            "first": ModelSettings(
+                passes=PassesSettings(overrides={"example": {"value": 2}}),
+                extensions={
+                    "one": ExtensionsSettings(passes=PassesSettings(overrides={"example": {"value": 3}})),
+                    "two": ExtensionsSettings(),
+                },
+            ),
+            "second": ModelSettings(extensions={"three": ExtensionsSettings()}),
+        },
+    )
+    pass_ = Seal5Pass("example", PassType.TRANSFORM, PassScope.SET, handler)
+    result = pass_.run(["first", "second"], settings=settings)
+    assert calls == [("first", "one", 3), ("first", "two", 2), ("second", "three", 1)]
+    assert result.metrics["models"] == [{"first": {"value": 3}}, {"first": {"value": 2}}, {"second": {"value": 1}}]
+    assert settings.passes.overrides == {"example": {"value": 1}}
+
+
+def test_model_pass_accepts_unset_filters_and_settings():
+    calls = []
+
+    def handler(model, *, settings, value):
+        calls.append((model, value))
+
+    settings = Seal5Settings(passes=PassesSettings(overrides={"example": {"value": 4}}))
+    pass_ = Seal5Pass("example", PassType.TRANSFORM, PassScope.MODEL, handler)
+    pass_.run(["model"], settings=settings)
+    assert calls == [("model", 4)]
+
+
 def test_inference_cli_and_python_generate_same_model(tmp_path):
     fixture = Path(__file__).parent / "fixtures" / "pattern_normalization.core_desc"
     subprocess.run(
@@ -71,17 +113,38 @@ def test_inference_cli_and_python_generate_same_model(tmp_path):
         check=True,
     )
     subprocess.run(
-        [sys.executable, "-m", "seal5.transform.converter", str(tmp_path / "pattern_normalization.m2isarmodel"),
-         "--log", "warning"],
+        [
+            sys.executable,
+            "-m",
+            "seal5.transform.converter",
+            str(tmp_path / "pattern_normalization.m2isarmodel"),
+            "--log",
+            "warning",
+        ],
         check=True,
     )
     source = tmp_path / "pattern_normalization.seal5model"
     cli = tmp_path / "cli.seal5model"
     direct = tmp_path / "direct.seal5model"
     subprocess.run(
-        [sys.executable, "-m", "seal5.transform.infer_types.transform", str(source), "-o", str(cli),
-         "--log", "warning"],
+        [
+            sys.executable,
+            "-m",
+            "seal5.transform.infer_types.transform",
+            str(source),
+            "-o",
+            str(cli),
+            "--log",
+            "warning",
+        ],
         check=True,
     )
     InferTypes.main([str(source), "-o", str(direct), "--log", "warning"])
     assert cli.read_bytes() == direct.read_bytes()
+    cli_yaml, direct_yaml = tmp_path / "cli.yaml", tmp_path / "direct.yaml"
+    subprocess.run(
+        [sys.executable, "-m", "seal5.backends.yaml.writer", str(source), "-o", str(cli_yaml), "--log", "warning"],
+        check=True,
+    )
+    YamlBackend.main([str(source), "-o", str(direct_yaml), "--log", "warning"])
+    assert cli_yaml.read_text() == direct_yaml.read_text()

@@ -1,5 +1,6 @@
 import os
 import time
+from copy import deepcopy
 
 # import multiprocessing
 from pathlib import Path
@@ -108,35 +109,19 @@ class Seal5Pass:
             if self.pass_scope == PassScope.SET:
                 with ThreadPoolExecutor(max_workers=parallel) as executor:
                     futures = []
-                    # passes_settings_ = dataclasses.replace(passes_settings)
-                    passes_settings_ = PassesSettings(
-                        skip=[*passes_settings.skip],
-                        only=[*passes_settings.only],
-                        overrides=[*passes_settings.overrides],
-                    )
-                    for key, val in passes_settings_.overrides.items():
-                        passes_settings_.overrides[key] = {**val}
                     for input_model in inputs:
                         model_settings = settings.models[input_model]
                         model_passes_settings = model_settings.passes
+                        passes_settings_ = deepcopy(passes_settings)
                         if model_passes_settings is not None:
                             passes_settings_ = passes_settings_.merge(model_passes_settings)
                         if check_filter(self.name, passes_settings_.skip, passes_settings_.only):
                             logger.info("Skipped pass %s for model %s", self.name, input_model)
                             continue
-                        # passes_settings__ = dataclasses.replace(passes_settings_)
-                        # FIX
-                        passes_settings__ = PassesSettings(
-                            skip=[*passes_settings_.skip],
-                            only=[*passes_settings_.only],
-                            overrides={**passes_settings_.overrides},
-                        )
-                        for key, val in passes_settings__.overrides.items():
-                            passes_settings__.overrides[key] = {**val}
-                        for ext_name, ext_settings in model_settings.extensions.items():
-                            ext_passes_settings = model_settings.passes
+                        for ext_name, ext_settings in (model_settings.extensions or {}).items():
+                            passes_settings__ = deepcopy(passes_settings_)
+                            ext_passes_settings = ext_settings.passes
                             if ext_passes_settings is not None:
-                                passes_settings__.overrides = {**passes_settings__.overrides}
                                 passes_settings__ = passes_settings__.merge(ext_passes_settings)
                             if check_filter(self.name, passes_settings__.skip, passes_settings__.only):
                                 logger.info("Skipped pass %s for extension %s", self.name, ext_name)
@@ -147,11 +132,10 @@ class Seal5Pass:
                                 if overrides:
                                     kwargs__.update(overrides)
                             future = executor.submit(self.handler, input_model, ext_name, settings=settings, **kwargs__)
-                            futures.append(future)
+                            futures.append((input_model, future))
                     results = []
-                    for i, future in enumerate(futures):
+                    for input_model, future in futures:
                         result = future.result()
-                        input_model = inputs[i]
                         if result:
                             metrics = result.metrics
                             if metrics:
@@ -166,13 +150,13 @@ class Seal5Pass:
                         # passes_settings_ = dataclasses.replace(passes_settings)
                         # FIX
                         passes_settings_ = PassesSettings(
-                            skip=[*passes_settings.skip],
-                            only=[*passes_settings.only],
-                            overrides={**passes_settings.overrides},
+                            skip=[*(passes_settings.skip or [])],
+                            only=[*(passes_settings.only or [])],
+                            overrides={**(passes_settings.overrides or {})},
                         )
                         for key, val in passes_settings_.overrides.items():
                             passes_settings_.overrides[key] = {**val}
-                        model_settings = settings.models.get(input_model)
+                        model_settings = (settings.models or {}).get(input_model)
                         model_passes_settings = model_settings.passes if model_settings is not None else None
                         kwargs__ = kwargs_.copy()
                         if model_passes_settings is not None:
