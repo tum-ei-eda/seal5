@@ -171,9 +171,10 @@ def main():
     artifacts = {}
     artifacts[None] = []  # used for global artifacts
     if not args.splitted:
+        settings = model_obj.settings
         state_registers = sorted({
             intrinsic.state_register
-            for intrinsic in (model_obj.settings.intrinsics.intrinsics or [])
+            for intrinsic in ((settings.intrinsics.intrinsics if settings and settings.intrinsics else []) or [])
             if intrinsic.state_register
         })
         content = "\n".join(
