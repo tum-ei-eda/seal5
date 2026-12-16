@@ -497,6 +497,10 @@ class Seal5Instruction(Instruction):
         )
         self.constraints = constraints
         self.operands = {}
+        self._reset_llvm_operands()
+        self._process_fields()
+
+    def _reset_llvm_operands(self):
         self._llvm_asm_str = None
         self._llvm_asm_order = None
         self._llvm_constraints = None
@@ -508,14 +512,9 @@ class Seal5Instruction(Instruction):
         self._llvm_outs_str = None
         self._llvm_imm_types = None
         self._llvm_intrin_imm_types = None
-        self._process_fields()
 
-    def check_asm_str(self, to_check: Optional[str] = None):
-        if to_check is None:
-            assert self.assembly is not None
-            to_check = self.assembly
-        required_op_names = set(self.operands.keys())
-        # required_ops = list(self.operands.values())
+    @staticmethod
+    def _assembly_tokens(to_check: str):
         cur = to_check.replace(" ", "").replace("\n", "")
         cur = re.sub(r"name\(([a-zA-Z0-9_\+]+)\)", r"\g<1>", cur)
         # remove fmt
@@ -559,6 +558,14 @@ class Seal5Instruction(Instruction):
             if token:
                 tokens.append(token)
         assert expected is None, f"Missing '{expected}' in asm string"
+        return tokens
+
+    def check_asm_str(self, to_check: Optional[str] = None):
+        if to_check is None:
+            assert self.assembly is not None
+            to_check = self.assembly
+        required_op_names = set(self.operands)
+        tokens = self._assembly_tokens(to_check)
         unique_tokens = set(tokens)
         token_counts = {token: tokens.count(token) for token in unique_tokens}
         invalid_token_counts = {token: count for token, count in token_counts.items() if count > 1}
@@ -574,6 +581,34 @@ class Seal5Instruction(Instruction):
             names_str = ", ".join(unknown_op_names)
             assert False, f"Unknown op name(s) in asm string: {names_str}"
         # input("@@@")
+
+    def zero_unused_operands(self):
+        """Fix every encoded slice of unused operands to zero and remove their assembly arguments."""
+        unused = {name for name, op in self.operands.items() if Seal5OperandAttribute.UNUSED in op.attributes}
+        if not unused:
+            return
+        if self.assembly is not None:
+            kept = []
+            for argument in self.assembly.split(","):
+                names = set(self._assembly_tokens(argument))
+                if names & unused:
+                    if names - unused:
+                        raise ValueError(f"{self.name}: cannot partially remove compound assembly operand {argument!r}")
+                    continue
+                kept.append(argument.strip())
+            self.assembly = ", ".join(kept)
+
+        self.encoding = [
+            BitVal(part.range.length, 0) if isinstance(part, BitField) and part.name in unused else part
+            for part in self.encoding
+        ]
+        for name in unused:
+            del self.fields[name]
+            del self.operands[name]
+        self.process_encoding()
+        self._reset_llvm_operands()
+        if self.assembly is not None:
+            self.check_asm_str()
 
     def get_asm_str(self):
         if self.assembly is not None:
@@ -686,8 +721,10 @@ class Seal5Instruction(Instruction):
         if not allow_unused:
             for op_name, op in operands.items():
                 if Seal5OperandAttribute.UNUSED in op.attributes:
-                    # TODO: alternatively we could silently drop it or default to zeros?
-                    raise RuntimeError(f"Found unused operand: {op_name}")
+                    raise RuntimeError(
+                        f"Found unused operand: {op_name} in {self.name}. "
+                        "Set passes.overrides.detect_inouts.allow_unused_operands to true to encode it as zero."
+                    )
 
     def is_bformat_branch_offset(self, name):
         """Recognize the full, byte-based displacement in a conditional B encoding."""

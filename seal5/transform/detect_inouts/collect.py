@@ -6,7 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Classify instruction inputs and outputs from operand and register accesses."""
+"""Detect instruction inputs and outputs and optionally fix unused operands to zero."""
 
 import sys
 import argparse
@@ -60,7 +60,27 @@ def get_parser():
     parser.add_argument("--output", "-o", type=str, default=None)
     parser.add_argument("--metrics", default=None, help="Output metrics to file")
     parser.add_argument("--compat", action="store_true")
+    parser.add_argument(
+        "--allow-unused-operands",
+        action="store_true",
+        help="Encode unused operand fields as zero and remove them from assembly",
+    )
     return parser
+
+
+def _zero_unused_operands(set_def):
+    # Later passes use the (code, mask) dictionary key as well as the instruction itself.
+    instructions = {}
+    for instr in set_def.instructions.values():
+        instr.zero_unused_operands()
+        key = (instr.code, instr.mask)
+        if key in instructions:
+            raise ValueError(
+                f"{set_def.name}: zeroing unused operands gives {instructions[key].name} and {instr.name} "
+                "the same encoding"
+            )
+        instructions[key] = instr
+    set_def.instructions = instructions
 
 
 def run(args):
@@ -139,9 +159,14 @@ def run(args):
                 metrics["n_success"] += 1
                 metrics["success_instructions"].append(instr_def.name)
             except Exception as ex:
+                if args.allow_unused_operands:
+                    raise ValueError(f"Failed to analyze operands of {instr_def.name}: {ex}") from ex
                 logger.exception(ex)
                 metrics["n_failed"] += 1
                 metrics["failed_instructions"].append(instr_def.name)
+
+        if args.allow_unused_operands:
+            _zero_unused_operands(set_def)
 
     dump_model(model_obj, out_path, compat=args.compat)
     if args.metrics:

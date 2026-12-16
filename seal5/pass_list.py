@@ -624,9 +624,12 @@ def detect_inouts(
     inplace: bool = True,
     use_subprocess: bool = False,
     log_level: str = "warning",
+    allow_unused_operands: bool = False,
     **_kwargs,
 ):
     assert inplace
+    if not isinstance(allow_unused_operands, bool):
+        raise ValueError("allow_unused_operands must be a boolean")
     gen_metrics_file = True
     input_file = settings.models_dir / f"{input_model}.seal5model"
     assert input_file.is_file(), f"File not found: {input_file}"
@@ -637,6 +640,8 @@ def detect_inouts(
         "--log",
         log_level if not verbose else "debug",
     ]
+    if allow_unused_operands:
+        args.append("--allow-unused-operands")
     if gen_metrics_file:
         # TODO: move to .seal5/metrics
         metrics_file = settings.temp_dir / (name + "_detect_inouts_metrics.csv")
