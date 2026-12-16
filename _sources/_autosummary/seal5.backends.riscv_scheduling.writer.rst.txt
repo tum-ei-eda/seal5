@@ -17,6 +17,7 @@ seal5.backends.riscv\_scheduling.writer
       main
       memory_hook
       positive
+      reservation_files
       rocket_adapter
       tablegen
       validate

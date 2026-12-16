@@ -48,6 +48,7 @@
 <li class="toctree-l2"><a class="reference internal" href="seal5.backends.html">seal5.backends</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.build_cache.html">seal5.build_cache</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.cli.html">seal5.cli</a></li>
+<li class="toctree-l2"><a class="reference internal" href="seal5.custom_registers.html">seal5.custom_registers</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.dependencies.html">seal5.dependencies</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.dot.html">seal5.dot</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.dot_gisel.html">seal5.dot_gisel</a></li>
@@ -126,6 +127,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../packed-dot.html">Generated packed-dot selection</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../legalization.html">Shared instruction legalization</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../post_increment_memory.html">Post-increment memory contracts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../custom-registers.html">Custom registers and unused operands</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../tablegen_output.html">Per-set TableGen output</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../source_size_reporting.html">Source size reporting</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../ci_performance.html">Demo CI resource settings</a></li>
@@ -164,11 +166,12 @@
              
   <section id="module-seal5.transform.collect_register_operands">
 <span id="seal5-transform-collect-register-operands"></span><h1>seal5.transform.collect_register_operands<a class="headerlink" href="#module-seal5.transform.collect_register_operands" title="Link to this heading"></a></h1>
+<p>Expose the pass that identifies register operands and register pairs.</p>
 <p class="rubric">Modules</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="seal5.transform.collect_register_operands.collect.html#module-seal5.transform.collect_register_operands.collect" title="seal5.transform.collect_register_operands.collect"><code class="xref py py-obj docutils literal notranslate"><span class="pre">collect</span></code></a></p></td>
-<td><p>Infer types of instruction operands from behavior.</p></td>
+<td><p>Infer register classes and register pairs from instruction behavior.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="seal5.transform.collect_register_operands.visitor.html#module-seal5.transform.collect_register_operands.visitor" title="seal5.transform.collect_register_operands.visitor"><code class="xref py py-obj docutils literal notranslate"><span class="pre">visitor</span></code></a></p></td>
 <td><p>Collect register operands from behavior expressions.</p></td>

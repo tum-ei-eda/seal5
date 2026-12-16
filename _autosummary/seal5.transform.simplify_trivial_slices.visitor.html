@@ -48,6 +48,7 @@
 <li class="toctree-l2"><a class="reference internal" href="seal5.backends.html">seal5.backends</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.build_cache.html">seal5.build_cache</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.cli.html">seal5.cli</a></li>
+<li class="toctree-l2"><a class="reference internal" href="seal5.custom_registers.html">seal5.custom_registers</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.dependencies.html">seal5.dependencies</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.dot.html">seal5.dot</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.dot_gisel.html">seal5.dot_gisel</a></li>
@@ -126,6 +127,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../packed-dot.html">Generated packed-dot selection</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../legalization.html">Shared instruction legalization</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../post_increment_memory.html">Post-increment memory contracts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../custom-registers.html">Custom registers and unused operands</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../tablegen_output.html">Per-set TableGen output</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../source_size_reporting.html">Source size reporting</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../ci_performance.html">Demo CI resource settings</a></li>
@@ -165,19 +167,7 @@
              
   <section id="module-seal5.transform.simplify_trivial_slices.visitor">
 <span id="seal5-transform-simplify-trivial-slices-visitor"></span><h1>seal5.transform.simplify_trivial_slices.visitor<a class="headerlink" href="#module-seal5.transform.simplify_trivial_slices.visitor" title="Link to this heading"></a></h1>
-<p>A transformation module for simplifying M2-ISA-R behavior expressions. The following
-simplifications are done:</p>
-<ul class="simple">
-<li><p>Resolvable <code class="xref py py-class docutils literal notranslate"><span class="pre">m2isar.metamodel.arch.Constant</span></code> s are replaced by
-<cite>m2isar.metamodel.behav.Literal</cite> s representing their value</p></li>
-<li><p>Fully resolvable arithmetic operations are carried out and their results
-represented as a matching <code class="xref py py-class docutils literal notranslate"><span class="pre">m2isar.metamodel.behav.Literal</span></code></p></li>
-<li><p>Conditions and loops with fully resolvable conditions are either discarded entirely
-or transformed into code blocks without any conditions</p></li>
-<li><p>Ternaries with fully resolvable conditions are transformed into only the matching part</p></li>
-<li><p>Type conversions of <code class="xref py py-class docutils literal notranslate"><span class="pre">m2isar.metamodel.behav.Literal</span></code> s apply the desired
-type directly to the <code class="xref py py-class docutils literal notranslate"><span class="pre">Literal</span></code> and discard the type conversion</p></li>
-</ul>
+<p>Remove full-width bit slices from typed scalar expressions.</p>
 <p class="rubric">Functions</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>

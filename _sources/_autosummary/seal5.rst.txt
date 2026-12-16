@@ -14,6 +14,7 @@
    backends
    build_cache
    cli
+   custom_registers
    dependencies
    dot
    dot_gisel

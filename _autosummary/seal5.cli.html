@@ -67,6 +67,7 @@
 <li class="toctree-l3"><a class="reference internal" href="seal5.cli.wrapper.html">seal5.cli.wrapper</a></li>
 </ul>
 </li>
+<li class="toctree-l2"><a class="reference internal" href="seal5.custom_registers.html">seal5.custom_registers</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.dependencies.html">seal5.dependencies</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.dot.html">seal5.dot</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.dot_gisel.html">seal5.dot_gisel</a></li>
@@ -106,6 +107,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../packed-dot.html">Generated packed-dot selection</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../legalization.html">Shared instruction legalization</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../post_increment_memory.html">Post-increment memory contracts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../custom-registers.html">Custom registers and unused operands</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../tablegen_output.html">Per-set TableGen output</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../source_size_reporting.html">Source size reporting</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../ci_performance.html">Demo CI resource settings</a></li>
@@ -160,7 +162,7 @@
 <td><p>Command line subcommand for deploying seal5 LLVM.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="seal5.cli.export.html#module-seal5.cli.export" title="seal5.cli.export"><code class="xref py py-obj docutils literal notranslate"><span class="pre">export</span></code></a></p></td>
-<td><p>Command line subcommand for Exporting Seal5 artifacts</p></td>
+<td><p>Archive Seal5 inputs, generated artifacts, settings, and logs.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="seal5.cli.generate.html#module-seal5.cli.generate" title="seal5.cli.generate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">generate</span></code></a></p></td>
 <td><p>Generating Seal5 patches</p></td>
@@ -172,13 +174,13 @@
 <td><p>Command line subcommand for installing Seal5 LLVM.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="seal5.cli.load.html#module-seal5.cli.load" title="seal5.cli.load"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load</span></code></a></p></td>
-<td><p>Command line subcommand for loading Seal5 inputs (CoreDesc,yml, ll,.c ...) .</p></td>
+<td><p>Load CoreDSL, YAML, LLVM IR, and C inputs into a Seal5 environment.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="seal5.cli.main.html#module-seal5.cli.main" title="seal5.cli.main"><code class="xref py py-obj docutils literal notranslate"><span class="pre">main</span></code></a></p></td>
 <td><p>Console script for seal5.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="seal5.cli.patch.html#module-seal5.cli.patch" title="seal5.cli.patch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">patch</span></code></a></p></td>
-<td><p>Command line subcommand for Applying Seal5 patches.</p></td>
+<td><p>Apply generated Seal5 patches to the LLVM source tree.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="seal5.cli.report.html#module-seal5.cli.report" title="seal5.cli.report"><code class="xref py py-obj docutils literal notranslate"><span class="pre">report</span></code></a></p></td>
 <td><p>Command line subcommand for generating Seal5 reports.</p></td>
@@ -187,16 +189,16 @@
 <td><p>Command line subcommand for resetting the seal5 environment.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="seal5.cli.setup.html#module-seal5.cli.setup" title="seal5.cli.setup"><code class="xref py py-obj docutils literal notranslate"><span class="pre">setup</span></code></a></p></td>
-<td><p>Command line subcommand for Installing Seal5 dependencies</p></td>
+<td><p>Install dependencies for the Seal5 environment.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="seal5.cli.test.html#module-seal5.cli.test" title="seal5.cli.test"><code class="xref py py-obj docutils literal notranslate"><span class="pre">test</span></code></a></p></td>
-<td><p>Command line subcommand for Testing seal5 environment.</p></td>
+<td><p>Run tests in the configured Seal5 environment.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="seal5.cli.transform.html#module-seal5.cli.transform" title="seal5.cli.transform"><code class="xref py py-obj docutils literal notranslate"><span class="pre">transform</span></code></a></p></td>
-<td><p>Command line subcommand for transforming seal5 environment.</p></td>
+<td><p>Apply model transformations to the loaded Seal5 inputs.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="seal5.cli.wrapper.html#module-seal5.cli.wrapper" title="seal5.cli.wrapper"><code class="xref py py-obj docutils literal notranslate"><span class="pre">wrapper</span></code></a></p></td>
-<td><p>Command line subcommand for Exporting Seal5 artifacts</p></td>
+<td><p>Run the Seal5 flow from a single command.</p></td>
 </tr>
 </tbody>
 </table>

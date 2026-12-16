@@ -71,6 +71,7 @@
 </li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.build_cache.html">seal5.build_cache</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.cli.html">seal5.cli</a></li>
+<li class="toctree-l2"><a class="reference internal" href="seal5.custom_registers.html">seal5.custom_registers</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.dependencies.html">seal5.dependencies</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.dot.html">seal5.dot</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.dot_gisel.html">seal5.dot_gisel</a></li>
@@ -110,6 +111,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../packed-dot.html">Generated packed-dot selection</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../legalization.html">Shared instruction legalization</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../post_increment_memory.html">Post-increment memory contracts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../custom-registers.html">Custom registers and unused operands</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../tablegen_output.html">Per-set TableGen output</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../source_size_reporting.html">Source size reporting</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../ci_performance.html">Demo CI resource settings</a></li>
@@ -163,7 +165,7 @@ small, version-checked adapter, not general TableGen inheritance.</p>
 <tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">cpu_overlay</span></code>(text, cpu, prefix)</p></td>
 <td><p>Apply explicit measured ordinary-instruction overrides to a baseline copy.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">generate</span></code>(llvm, config, intrinsics)</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">generate</span></code>(llvm, config, intrinsics[, registers])</p></td>
 <td><p>Return changed files without writing to the LLVM checkout.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">identifier</span></code>(value)</p></td>
@@ -184,16 +186,19 @@ small, version-checked adapter, not general TableGen inheritance.</p>
 <tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">positive</span></code>(value, label)</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">rocket_adapter</span></code>(source, prefix)</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">reservation_files</span></code>(llvm, states)</p></td>
+<td><p>Reserve non-allocatable extension state independently of the CPU scheduling model.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">rocket_adapter</span></code>(source, prefix)</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">tablegen</span></code>(config, intrinsics, rocket)</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">tablegen</span></code>(config, intrinsics, rocket)</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate</span></code>(config, intrinsics)</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate</span></code>(config, intrinsics)</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_patch</span></code>(llvm, files, output)</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_patch</span></code>(llvm, files, output)</p></td>
 <td><p></p></td>
 </tr>
 </tbody>

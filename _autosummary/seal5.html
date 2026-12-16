@@ -48,6 +48,7 @@
 <li class="toctree-l2"><a class="reference internal" href="seal5.backends.html">seal5.backends</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.build_cache.html">seal5.build_cache</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.cli.html">seal5.cli</a></li>
+<li class="toctree-l2"><a class="reference internal" href="seal5.custom_registers.html">seal5.custom_registers</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.dependencies.html">seal5.dependencies</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.dot.html">seal5.dot</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.dot_gisel.html">seal5.dot_gisel</a></li>
@@ -87,6 +88,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../packed-dot.html">Generated packed-dot selection</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../legalization.html">Shared instruction legalization</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../post_increment_memory.html">Post-increment memory contracts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../custom-registers.html">Custom registers and unused operands</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../tablegen_output.html">Per-set TableGen output</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../source_size_reporting.html">Source size reporting</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../ci_performance.html">Demo CI resource settings</a></li>
@@ -134,94 +136,97 @@
 <td><p>Backends module for seal5.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="seal5.build_cache.html#module-seal5.build_cache" title="seal5.build_cache"><code class="xref py py-obj docutils literal notranslate"><span class="pre">build_cache</span></code></a></p></td>
-<td><p></p></td>
+<td><p>Cache LLVM builds by patch set and build arguments.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="seal5.cli.html#module-seal5.cli" title="seal5.cli"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cli</span></code></a></p></td>
 <td><p>Seal5 Command Line</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="seal5.dependencies.html#module-seal5.dependencies" title="seal5.dependencies"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dependencies</span></code></a></p></td>
-<td><p>Seal5 dependencies.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="seal5.custom_registers.html#module-seal5.custom_registers" title="seal5.custom_registers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">custom_registers</span></code></a></p></td>
+<td><p>Lower architectural register accesses to LLVM instruction dependencies.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="seal5.dot.html#module-seal5.dot" title="seal5.dot"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dot</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="seal5.dependencies.html#module-seal5.dependencies" title="seal5.dependencies"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dependencies</span></code></a></p></td>
+<td><p>Select and fetch compatible versions of M2-ISA-R and CoreDSL2LLVM.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="seal5.dot.html#module-seal5.dot" title="seal5.dot"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dot</span></code></a></p></td>
 <td><p>Explicit packed-dot contracts and generated SelectionDAG support.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="seal5.dot_gisel.html#module-seal5.dot_gisel" title="seal5.dot_gisel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dot_gisel</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="seal5.dot_gisel.html#module-seal5.dot_gisel" title="seal5.dot_gisel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dot_gisel</span></code></a></p></td>
 <td><p>Generate early GlobalISel selection from explicit packed-dot contracts.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="seal5.flow.html#module-seal5.flow" title="seal5.flow"><code class="xref py py-obj docutils literal notranslate"><span class="pre">flow</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="seal5.flow.html#module-seal5.flow" title="seal5.flow"><code class="xref py py-obj docutils literal notranslate"><span class="pre">flow</span></code></a></p></td>
 <td><p>Seal5 Flow API.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="seal5.frontends.html#module-seal5.frontends" title="seal5.frontends"><code class="xref py py-obj docutils literal notranslate"><span class="pre">frontends</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="seal5.frontends.html#module-seal5.frontends" title="seal5.frontends"><code class="xref py py-obj docutils literal notranslate"><span class="pre">frontends</span></code></a></p></td>
 <td><p>Seal5 frontend extensions.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="seal5.index.html#module-seal5.index" title="seal5.index"><code class="xref py py-obj docutils literal notranslate"><span class="pre">index</span></code></a></p></td>
-<td><p>Classes for managing index fiels used to summarize patches.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="seal5.index.html#module-seal5.index" title="seal5.index"><code class="xref py py-obj docutils literal notranslate"><span class="pre">index</span></code></a></p></td>
+<td><p>Describe patch artifacts and manage their YAML indexes.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="seal5.logging.html#module-seal5.logging" title="seal5.logging"><code class="xref py py-obj docutils literal notranslate"><span class="pre">logging</span></code></a></p></td>
-<td><p>Loging utilities for Seal5.</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="seal5.logging.html#module-seal5.logging" title="seal5.logging"><code class="xref py py-obj docutils literal notranslate"><span class="pre">logging</span></code></a></p></td>
+<td><p>Configure logging for Seal5 processes.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="seal5.metrics.html#module-seal5.metrics" title="seal5.metrics"><code class="xref py py-obj docutils literal notranslate"><span class="pre">metrics</span></code></a></p></td>
-<td><p></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="seal5.metrics.html#module-seal5.metrics" title="seal5.metrics"><code class="xref py py-obj docutils literal notranslate"><span class="pre">metrics</span></code></a></p></td>
+<td><p>Read typed pass metrics from CSV files.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="seal5.model.html#module-seal5.model" title="seal5.model"><code class="xref py py-obj docutils literal notranslate"><span class="pre">model</span></code></a></p></td>
-<td><p>TODO</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="seal5.model.html#module-seal5.model" title="seal5.model"><code class="xref py py-obj docutils literal notranslate"><span class="pre">model</span></code></a></p></td>
+<td><p>Define Seal5 instruction sets, instructions, registers, operands, and attributes.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="seal5.model_utils.html#module-seal5.model_utils" title="seal5.model_utils"><code class="xref py py-obj docutils literal notranslate"><span class="pre">model_utils</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="seal5.model_utils.html#module-seal5.model_utils" title="seal5.model_utils"><code class="xref py py-obj docutils literal notranslate"><span class="pre">model_utils</span></code></a></p></td>
 <td><p>Utilities for loading and dumping metamodels.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="seal5.operations.html#module-seal5.operations" title="seal5.operations"><code class="xref py py-obj docutils literal notranslate"><span class="pre">operations</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="seal5.operations.html#module-seal5.operations" title="seal5.operations"><code class="xref py py-obj docutils literal notranslate"><span class="pre">operations</span></code></a></p></td>
 <td><p>Explicit standard-operation mappings, independent of any vendor extension.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="seal5.pass_list.html#module-seal5.pass_list" title="seal5.pass_list"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pass_list</span></code></a></p></td>
-<td><p></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="seal5.pass_list.html#module-seal5.pass_list" title="seal5.pass_list"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pass_list</span></code></a></p></td>
+<td><p>Define Seal5 passes for model transformation and patch generation.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="seal5.passes.html#module-seal5.passes" title="seal5.passes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">passes</span></code></a></p></td>
-<td><p></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="seal5.passes.html#module-seal5.passes" title="seal5.passes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">passes</span></code></a></p></td>
+<td><p>Schedule, filter, and track the execution of Seal5 passes.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="seal5.post_increment.html#module-seal5.post_increment" title="seal5.post_increment"><code class="xref py py-obj docutils literal notranslate"><span class="pre">post_increment</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="seal5.post_increment.html#module-seal5.post_increment" title="seal5.post_increment"><code class="xref py py-obj docutils literal notranslate"><span class="pre">post_increment</span></code></a></p></td>
 <td><p>Configured RV32 scalar post-increment memory support for SelectionDAG and GlobalISel.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="seal5.post_increment_gisel.html#module-seal5.post_increment_gisel" title="seal5.post_increment_gisel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">post_increment_gisel</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="seal5.post_increment_gisel.html#module-seal5.post_increment_gisel" title="seal5.post_increment_gisel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">post_increment_gisel</span></code></a></p></td>
 <td><p>Generate GlobalISel hooks from validated scalar memory contracts.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="seal5.register_pairs.html#module-seal5.register_pairs" title="seal5.register_pairs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">register_pairs</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="seal5.register_pairs.html#module-seal5.register_pairs" title="seal5.register_pairs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">register_pairs</span></code></a></p></td>
 <td><p>The XP view contains sixteen RV32 pairs addressed by even register IDs.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="seal5.resources.html#module-seal5.resources" title="seal5.resources"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resources</span></code></a></p></td>
-<td><p>Tools module for seal5.</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="seal5.resources.html#module-seal5.resources" title="seal5.resources"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resources</span></code></a></p></td>
+<td><p>Bundled patches and lit test configuration for Seal5.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="seal5.riscv_utils.html#module-seal5.riscv_utils" title="seal5.riscv_utils"><code class="xref py py-obj docutils literal notranslate"><span class="pre">riscv_utils</span></code></a></p></td>
-<td><p></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="seal5.riscv_utils.html#module-seal5.riscv_utils" title="seal5.riscv_utils"><code class="xref py py-obj docutils literal notranslate"><span class="pre">riscv_utils</span></code></a></p></td>
+<td><p>Resolve RISC-V target defaults, format feature strings, and classify encodings.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="seal5.settings.html#module-seal5.settings" title="seal5.settings"><code class="xref py py-obj docutils literal notranslate"><span class="pre">settings</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="seal5.settings.html#module-seal5.settings" title="seal5.settings"><code class="xref py py-obj docutils literal notranslate"><span class="pre">settings</span></code></a></p></td>
 <td><p>Settings module for seal5.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="seal5.source_metrics.html#module-seal5.source_metrics" title="seal5.source_metrics"><code class="xref py py-obj docutils literal notranslate"><span class="pre">source_metrics</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="seal5.source_metrics.html#module-seal5.source_metrics" title="seal5.source_metrics"><code class="xref py py-obj docutils literal notranslate"><span class="pre">source_metrics</span></code></a></p></td>
 <td><p>Reproducible source snapshots and descriptive size metrics (not effort estimates).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="seal5.tablegen_artifacts.html#module-seal5.tablegen_artifacts" title="seal5.tablegen_artifacts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tablegen_artifacts</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="seal5.tablegen_artifacts.html#module-seal5.tablegen_artifacts" title="seal5.tablegen_artifacts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tablegen_artifacts</span></code></a></p></td>
 <td><p>Publish instruction-local TableGen artifacts as deterministic per-set files.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="seal5.testgen_utils.html#module-seal5.testgen_utils" title="seal5.testgen_utils"><code class="xref py py-obj docutils literal notranslate"><span class="pre">testgen_utils</span></code></a></p></td>
-<td><p>Seal5 TestGen Utils.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="seal5.testgen_utils.html#module-seal5.testgen_utils" title="seal5.testgen_utils"><code class="xref py py-obj docutils literal notranslate"><span class="pre">testgen_utils</span></code></a></p></td>
+<td><p>Collect generated tests and rewrite instruction selector checks.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="seal5.tools.html#module-seal5.tools" title="seal5.tools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tools</span></code></a></p></td>
-<td><p>Tools module for seal5.</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="seal5.tools.html#module-seal5.tools" title="seal5.tools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tools</span></code></a></p></td>
+<td><p>Build and run LLVM, PatternGen, and related tools for Seal5.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="seal5.transform.html#module-seal5.transform" title="seal5.transform"><code class="xref py py-obj docutils literal notranslate"><span class="pre">transform</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="seal5.transform.html#module-seal5.transform" title="seal5.transform"><code class="xref py py-obj docutils literal notranslate"><span class="pre">transform</span></code></a></p></td>
 <td><p>Transform module for seal5.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="seal5.types.html#module-seal5.types" title="seal5.types"><code class="xref py py-obj docutils literal notranslate"><span class="pre">types</span></code></a></p></td>
-<td><p>Type definitions for seal5.</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="seal5.types.html#module-seal5.types" title="seal5.types"><code class="xref py py-obj docutils literal notranslate"><span class="pre">types</span></code></a></p></td>
+<td><p>Define Seal5 flow states and patch stages.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="seal5.utils.html#module-seal5.utils" title="seal5.utils"><code class="xref py py-obj docutils literal notranslate"><span class="pre">utils</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="seal5.utils.html#module-seal5.utils" title="seal5.utils"><code class="xref py py-obj docutils literal notranslate"><span class="pre">utils</span></code></a></p></td>
 <td><p>Seal5 utility functions.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="seal5.version.html#module-seal5.version" title="seal5.version"><code class="xref py py-obj docutils literal notranslate"><span class="pre">version</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="seal5.version.html#module-seal5.version" title="seal5.version"><code class="xref py py-obj docutils literal notranslate"><span class="pre">version</span></code></a></p></td>
 <td><p>Version module for seal5.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="seal5.wrapper.html#module-seal5.wrapper" title="seal5.wrapper"><code class="xref py py-obj docutils literal notranslate"><span class="pre">wrapper</span></code></a></p></td>
-<td><p>Wrappers for running the seal5 flow with minimal efforts.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="seal5.wrapper.html#module-seal5.wrapper" title="seal5.wrapper"><code class="xref py py-obj docutils literal notranslate"><span class="pre">wrapper</span></code></a></p></td>
+<td><p>Provide convenience functions for running the Seal5 flow.</p></td>
 </tr>
 </tbody>
 </table>

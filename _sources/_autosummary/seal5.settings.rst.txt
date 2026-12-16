@@ -18,6 +18,7 @@ seal5.settings
       AssemblySettings
       CcacheSettings
       ConsoleLoggingSettings
+      CustomRegisterSettings
       ExtensionsSettings
       FileLoggingSettings
       FilterSetting

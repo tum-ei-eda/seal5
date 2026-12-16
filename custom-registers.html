@@ -1,0 +1,188 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Custom registers and unused operands &mdash; Seal5 v0.1.2 documentation</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=69c7a37b"></script>
+      <script src="_static/doctools.js?v=9bcbadda"></script>
+      <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Per-set TableGen output" href="tablegen_output.html" />
+    <link rel="prev" title="Post-increment memory contracts" href="post_increment_memory.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            Seal5
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="_autosummary/seal5.html">seal5</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="readme.html">Seal5</a></li>
+<li class="toctree-l1"><a class="reference internal" href="seal5-diagrams.html">Seal5 architecture diagrams</a></li>
+<li class="toctree-l1"><a class="reference internal" href="packed-simd.html">Packed SIMD: TableGen-first investigation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="packed-dot.html">Generated packed-dot selection</a></li>
+<li class="toctree-l1"><a class="reference internal" href="legalization.html">Shared instruction legalization</a></li>
+<li class="toctree-l1"><a class="reference internal" href="post_increment_memory.html">Post-increment memory contracts</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Custom registers and unused operands</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#register-dependencies">Register dependencies</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#unused-operands">Unused operands</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="tablegen_output.html">Per-set TableGen output</a></li>
+<li class="toctree-l1"><a class="reference internal" href="source_size_reporting.html">Source size reporting</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ci_performance.html">Demo CI resource settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="gnu-toolchain.html">GNU binutils and GDB backend</a></li>
+<li class="toctree-l1"><a class="reference internal" href="assembly-aliases.html">Assembly aliases</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="pattern-generation-profiles.html">Pattern generation profiles</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">Seal5</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Custom registers and unused operands</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/custom-registers.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="custom-registers-and-unused-operands">
+<h1>Custom registers and unused operands<a class="headerlink" href="#custom-registers-and-unused-operands" title="Link to this heading"></a></h1>
+<p>Register handling and unused operand handling are independent. This example
+uses one shared register for all commands in the <code class="docutils literal notranslate"><span class="pre">XDemo</span></code> extension.</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">models</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">demo</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">extensions</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">XDemo</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">custom_registers</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">state</span>
+<span class="w">          </span><span class="nt">state_register</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DemoState</span>
+<span class="nt">passes</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">overrides</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">detect_inouts</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">allow_unused_operands</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</pre></div>
+</div>
+<section id="register-dependencies">
+<h2>Register dependencies<a class="headerlink" href="#register-dependencies" title="Link to this heading"></a></h2>
+<p>Choose a mode for each extension that accesses custom architectural registers.
+Omitting <code class="docutils literal notranslate"><span class="pre">custom_registers</span></code> preserves the existing register handling.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">implicit</span></code> marks accesses as side effects without generating register
+dependencies for the custom registers.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">explicit</span></code> generates LLVM <code class="docutils literal notranslate"><span class="pre">Uses</span></code> for reads and <code class="docutils literal notranslate"><span class="pre">Defs</span></code> for writes.
+A scalar is named <code class="docutils literal notranslate"><span class="pre">&lt;extension&gt;_&lt;register&gt;</span></code> and each bank element is named
+<code class="docutils literal notranslate"><span class="pre">&lt;extension&gt;_&lt;bank&gt;_&lt;index&gt;</span></code>. A variable index can select any element.
+A variable-index write also reads the bank to preserve unselected elements.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">state</span></code> gives every instruction that touches a custom register both a use
+and a definition of one shared register, even for read-only accesses.
+This orders all such commands. The name defaults to
+<code class="docutils literal notranslate"><span class="pre">&lt;extension&gt;State</span></code>. Set <code class="docutils literal notranslate"><span class="pre">state_register</span></code> to override it. Use distinct
+names across input models.</p></li>
+</ul>
+<p>All three modes mark affected instructions and their intrinsics as having
+side effects. Seal5 skips automatic pattern generation for these instructions.
+Instructions that only access standard registers keep their usual behavior.
+Existing dependencies such as CSR accesses are preserved.</p>
+<p>Seal5 declares and reserves the generated registers automatically. No custom
+scheduling profile or manual LLVM patch is required. When using the RISC-V
+scheduling backend for stateful commands, choose <code class="docutils literal notranslate"><span class="pre">state</span></code> and configure one <code class="docutils literal notranslate"><span class="pre">i32</span></code> result
+per intrinsic. Seal5 infers the shared register and side effects from the
+instruction. An explicit intrinsic <code class="docutils literal notranslate"><span class="pre">state_register</span></code> must agree with the
+extension policy for that instruction.</p>
+</section>
+<section id="unused-operands">
+<h2>Unused operands<a class="headerlink" href="#unused-operands" title="Link to this heading"></a></h2>
+<p>By default Seal5 rejects unused operands. Enable
+<code class="docutils literal notranslate"><span class="pre">passes.overrides.detect_inouts.allow_unused_operands</span></code> to remove unused
+arguments in the transformed model. The standalone <code class="docutils literal notranslate"><span class="pre">detect_inouts</span></code> pass
+accepts <code class="docutils literal notranslate"><span class="pre">--allow-unused-operands</span></code>.</p>
+<p>For example, if an instruction declares <code class="docutils literal notranslate"><span class="pre">rd,</span> <span class="pre">rs1,</span> <span class="pre">rs2</span></code> and ignores <code class="docutils literal notranslate"><span class="pre">rs2</span></code>,
+the generated assembly takes only <code class="docutils literal notranslate"><span class="pre">rd,</span> <span class="pre">rs1</span></code>. The encoding fixes every bit of
+<code class="docutils literal notranslate"><span class="pre">rs2</span></code> to zero. Encodings with nonzero bits in that field no longer match the generated
+instruction. CoreDSL source files remain unchanged. Use the reduced operand
+list in manually configured intrinsics and assembly aliases.</p>
+<p>Seal5 rejects duplicate encodings created by the rewrite. It also reports an
+error if a single comma-separated assembly argument combines used and unused
+fields, since removing that argument would discard a required operand.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="post_increment_memory.html" class="btn btn-neutral float-left" title="Post-increment memory contracts" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="tablegen_output.html" class="btn btn-neutral float-right" title="Per-set TableGen output" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2024, TUM Department of Electrical and Computer Engineering - Chair of Electronic Design Automation.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

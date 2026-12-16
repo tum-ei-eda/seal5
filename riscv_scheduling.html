@@ -51,6 +51,7 @@
 <li class="toctree-l1"><a class="reference internal" href="packed-dot.html">Generated packed-dot selection</a></li>
 <li class="toctree-l1"><a class="reference internal" href="legalization.html">Shared instruction legalization</a></li>
 <li class="toctree-l1"><a class="reference internal" href="post_increment_memory.html">Post-increment memory contracts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="custom-registers.html">Custom registers and unused operands</a></li>
 <li class="toctree-l1"><a class="reference internal" href="tablegen_output.html">Per-set TableGen output</a></li>
 <li class="toctree-l1"><a class="reference internal" href="source_size_reporting.html">Source size reporting</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ci_performance.html">Demo CI resource settings</a></li>
@@ -138,8 +139,11 @@ Unknown timings, overlapping or uncovered instructions, undeclared resources,
 and unsupported baseline/version layouts are errors. Provenance is carried in
 Seal5 settings; it documents timing conventions and measured/analytical origins.
 It is not interpreted as an automatic measurement import.</p>
-<p>The existing intrinsic settings supply the correctness contract:
-<code class="docutils literal notranslate"><span class="pre">has_side_effects:</span> <span class="pre">true</span></code>, one <code class="docutils literal notranslate"><span class="pre">i32</span></code> result and a <code class="docutils literal notranslate"><span class="pre">state_register</span></code> name. Every
+<p>The scheduling backend requires <code class="docutils literal notranslate"><span class="pre">has_side_effects:</span> <span class="pre">true</span></code>, one <code class="docutils literal notranslate"><span class="pre">i32</span></code> result
+and a <code class="docutils literal notranslate"><span class="pre">state_register</span></code> name per intrinsic. With
+<a class="reference internal" href="custom-registers.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">custom_registers.mode:</span> <span class="pre">state</span></code></span></a>, Seal5 infers both
+the side effects and the register name for instructions that access custom
+registers. You can also specify them directly on each intrinsic. Every
 configured intrinsic must match one instruction across the input models.
 The native pass matches <code class="docutils literal notranslate"><span class="pre">set_name</span></code> exactly and <code class="docutils literal notranslate"><span class="pre">instr_name</span></code> case-insensitively,
 then uses the instruction’s original spelling in LLVM. It emits one scheduling

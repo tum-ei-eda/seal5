@@ -48,6 +48,7 @@
 <li class="toctree-l2"><a class="reference internal" href="seal5.backends.html">seal5.backends</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.build_cache.html">seal5.build_cache</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.cli.html">seal5.cli</a></li>
+<li class="toctree-l2"><a class="reference internal" href="seal5.custom_registers.html">seal5.custom_registers</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.dependencies.html">seal5.dependencies</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.dot.html">seal5.dot</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.dot_gisel.html">seal5.dot_gisel</a></li>
@@ -102,6 +103,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../packed-dot.html">Generated packed-dot selection</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../legalization.html">Shared instruction legalization</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../post_increment_memory.html">Post-increment memory contracts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../custom-registers.html">Custom registers and unused operands</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../tablegen_output.html">Per-set TableGen output</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../source_size_reporting.html">Source size reporting</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../ci_performance.html">Demo CI resource settings</a></li>
@@ -139,7 +141,7 @@
              
   <section id="module-seal5.tools">
 <span id="seal5-tools"></span><h1>seal5.tools<a class="headerlink" href="#module-seal5.tools" title="Link to this heading"></a></h1>
-<p>Tools module for seal5.</p>
+<p>Build and run LLVM, PatternGen, and related tools for Seal5.</p>
 <p class="rubric">Modules</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
@@ -147,28 +149,28 @@
 <td><p>Check emitted RV32 average and full-word bitwise lowering with a bounded interpreter.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="seal5.tools.cdsl2llvm.html#module-seal5.tools.cdsl2llvm" title="seal5.tools.cdsl2llvm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cdsl2llvm</span></code></a></p></td>
-<td><p>PatternGen utils for seal5.</p></td>
+<td><p>Build and run PatternGen and prepare LLVM patterns and tests.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="seal5.tools.cmake.html#module-seal5.tools.cmake" title="seal5.tools.cmake"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cmake</span></code></a></p></td>
-<td><p>Cmake utils for seal5.</p></td>
+<td><p>Construct CMake arguments from Seal5 build settings.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="seal5.tools.comparison_checks.html#module-seal5.tools.comparison_checks" title="seal5.tools.comparison_checks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">comparison_checks</span></code></a></p></td>
 <td><p>Validate CORE-V vector comparison selection, including operand provenance.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="seal5.tools.git.html#module-seal5.tools.git" title="seal5.tools.git"><code class="xref py py-obj docutils literal notranslate"><span class="pre">git</span></code></a></p></td>
-<td><p>Git utils for seal5.</p></td>
+<td><p>Resolve Git author information from Seal5 settings.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="seal5.tools.immediate_tests.html#module-seal5.tools.immediate_tests" title="seal5.tools.immediate_tests"><code class="xref py py-obj docutils literal notranslate"><span class="pre">immediate_tests</span></code></a></p></td>
 <td><p>Bounded constant-input tests; production patterns are never specialized.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="seal5.tools.inject_patches.html#module-seal5.tools.inject_patches" title="seal5.tools.inject_patches"><code class="xref py py-obj docutils literal notranslate"><span class="pre">inject_patches</span></code></a></p></td>
-<td><p>Patch utils for seal5.</p></td>
+<td><p>Convert indexed patch artifacts into diffs and analyze source changes.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="seal5.tools.llvm.html#module-seal5.tools.llvm" title="seal5.tools.llvm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">llvm</span></code></a></p></td>
-<td><p>LLVM utils for seal5.</p></td>
+<td><p>Manage LLVM checkouts, builds, and lit tests.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="seal5.tools.m2isar.html#module-seal5.tools.m2isar" title="seal5.tools.m2isar"><code class="xref py py-obj docutils literal notranslate"><span class="pre">m2isar</span></code></a></p></td>
-<td><p>Tools module for seal5.</p></td>
+<td><p>Placeholder for M2-ISA-R tool integration.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="seal5.tools.packed_checks.html#module-seal5.tools.packed_checks" title="seal5.tools.packed_checks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">packed_checks</span></code></a></p></td>
 <td><p>Validate emitted RV32 packed-instruction semantics with a bounded interpreter.</p></td>
