@@ -16,7 +16,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-"""Seal5 dependencies."""
+"""Select and fetch compatible versions of M2-ISA-R and CoreDSL2LLVM."""
 
 from typing import Optional, List, Union
 from pathlib import Path

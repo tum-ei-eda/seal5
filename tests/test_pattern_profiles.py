@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
+"""Test PatternGen profile validation, fallback, and pattern merging."""
+
 import json
 from pathlib import Path
 

@@ -1,6 +1,6 @@
 # -*- Python -*-
 
-# Configuration file for the 'lit' test runner.
+"""Configure test file types and LLVM tool substitutions for lit."""
 
 import lit.util
 import lit.formats

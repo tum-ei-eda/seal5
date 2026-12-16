@@ -6,7 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Clean M2-ISA-R/Seal5 metamodel to .core_desc file."""
+"""Generate LLVM intrinsic definitions, Clang builtins, and code generation tests."""
 
 import argparse
 from copy import deepcopy

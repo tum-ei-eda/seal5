@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
+"""Verify packed comparison predicates and operand order."""
+
 import unittest
 from seal5.tools.comparison_checks import comparison_spec, check_selection
 

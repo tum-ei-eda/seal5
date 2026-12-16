@@ -16,7 +16,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-"""Loging utilities for Seal5."""
+"""Configure logging for Seal5 processes."""
 
 import logging
 import logging.handlers

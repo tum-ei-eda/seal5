@@ -16,4 +16,4 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-"""This module contains the graphical M2-ISA-R module viewer."""
+"""Interactive Tk viewer for M2-ISA-R models."""

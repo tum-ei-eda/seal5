@@ -16,7 +16,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-"""Command line subcommand for Exporting Seal5 artifacts"""
+"""Run the Seal5 flow from a single command."""
 
 import argparse
 

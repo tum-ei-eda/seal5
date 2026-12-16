@@ -16,6 +16,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
+"""Expose the pass that marks immediate operands for unrolling."""
+
 from .transform import main as HandleAutoUnrollOperands
 
 __all__ = ["HandleAutoUnrollOperands"]

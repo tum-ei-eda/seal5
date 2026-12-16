@@ -6,10 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Type inference for M2-ISA-R/Seal5 metamodel.
-
-Extend upstream inference for fixed-width ranges and preserve explicit cast kinds.
-"""
+"""Extend M2-ISA-R type inference for fixed-width ranges and explicit casts."""
 
 from functools import singledispatchmethod
 

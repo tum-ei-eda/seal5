@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Run optional pattern-gen normalizations on a saved Seal5 model.
+r"""Run optional pattern-gen normalizations on a saved Seal5 model.
 
 Example::
 

@@ -16,7 +16,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-"""Command line subcommand for loading Seal5 inputs (CoreDesc,yml, ll,.c ...) ."""
+"""Load CoreDSL, YAML, LLVM IR, and C inputs into a Seal5 environment."""
 
 from seal5.flow import Seal5Flow
 from seal5.logging import Logger

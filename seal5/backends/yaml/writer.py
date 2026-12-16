@@ -6,7 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Clean M2-ISA-R/Seal5 metamodel to .core_desc file."""
+"""Export extension settings, instruction lists, and immediate types as YAML."""
 
 import argparse
 import logging

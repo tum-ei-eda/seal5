@@ -16,6 +16,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
+"""Expose the pass that detects procedure calls."""
+
 from .collect import main as DetectCalls
 
 __all__ = ["DetectCalls"]

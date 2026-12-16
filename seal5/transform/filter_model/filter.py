@@ -6,7 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Filter M2-ISA-R/Seal5 metamodel."""
+"""Filter instruction sets and instructions according to the Seal5 configuration."""
 
 import re
 import sys

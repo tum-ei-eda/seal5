@@ -6,7 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Optimize M2-ISA-R/Seal5 metamodel."""
+"""Run M2-ISA-R instruction preprocessing on cores and instruction sets."""
 
 import sys
 import argparse

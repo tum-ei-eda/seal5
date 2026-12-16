@@ -16,6 +16,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
+"""Expose the pass that filters instructions and instruction sets."""
+
 from .filter import main as FilterModel
 
 __all__ = ["FilterModel"]

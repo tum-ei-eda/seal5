@@ -16,6 +16,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
+"""Expose the pass that identifies instruction inputs and outputs."""
+
 from .collect import main as DetectInouts
 
 __all__ = ["DetectInouts"]

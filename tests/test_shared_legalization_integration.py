@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
+"""Verify legalization patch placement in SelectionDAG and GlobalISel."""
+
 import subprocess
 import os
 import sys

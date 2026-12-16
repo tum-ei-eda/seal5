@@ -6,7 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Identify instructions with loops."""
+"""Mark instructions whose behavior contains loops."""
 
 import sys
 import argparse

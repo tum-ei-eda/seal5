@@ -16,6 +16,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
+"""Cache LLVM builds by patch set and build arguments."""
+
 import os
 import inspect
 import hashlib

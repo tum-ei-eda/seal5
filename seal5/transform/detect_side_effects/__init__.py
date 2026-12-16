@@ -16,6 +16,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
+"""Expose the pass that detects instruction side effects."""
+
 from .collect import main as DetectSideEffects
 
 __all__ = ["DetectSideEffects"]

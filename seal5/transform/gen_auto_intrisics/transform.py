@@ -6,7 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Generate missing intrinsics definitions automatically."""
+"""Generate missing intrinsic definitions for eligible instructions."""
 
 import sys
 import argparse

@@ -6,7 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Annotate opcode and encoding fmt using CoreDSL2 attributes."""
+"""Derive RISC-V opcode fields, masks, match values, and formats from encodings."""
 
 import sys
 import argparse

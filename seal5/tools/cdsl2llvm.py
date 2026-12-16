@@ -16,7 +16,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-"""PatternGen utils for seal5."""
+"""Build and run PatternGen and prepare LLVM patterns and tests."""
 
 import difflib
 import json

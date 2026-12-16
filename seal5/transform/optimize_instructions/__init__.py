@@ -16,6 +16,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
+"""Expose the pass that optimizes instruction behavior."""
+
 from .optimizer import main as OptimizeInstructions
 
 __all__ = ["OptimizeInstructions"]

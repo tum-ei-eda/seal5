@@ -16,7 +16,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-"""Cmake utils for seal5."""
+"""Construct CMake arguments from Seal5 build settings."""
 
 
 def get_cmake_args(cfg: dict):

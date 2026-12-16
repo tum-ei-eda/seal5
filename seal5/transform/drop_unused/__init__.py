@@ -16,6 +16,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
+"""Expose the pass that removes unused architectural declarations."""
+
 from .optimizer import main as DropUnused
 
 __all__ = ["DropUnused"]

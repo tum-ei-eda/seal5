@@ -1,4 +1,4 @@
-"""Wrappers for running the seal5 flow with minimal efforts."""
+"""Provide convenience functions for running the Seal5 flow."""
 
 import os
 from typing import Optional, Union, List

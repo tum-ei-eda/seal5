@@ -1,3 +1,5 @@
+"""Check shared and selector-specific RISC-V legalization rules."""
+
 import unittest
 from seal5.settings import RISCVLegalizerSetting as Rule, RISCVLegalizerSettings as Rules
 from seal5.backends.riscv_legalizer.writer import generate

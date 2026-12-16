@@ -16,7 +16,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-"""LLVM utils for seal5."""
+"""Manage LLVM checkouts, builds, and lit tests."""
 
 import re
 import os

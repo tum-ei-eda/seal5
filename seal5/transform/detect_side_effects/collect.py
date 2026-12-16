@@ -6,7 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Clean M2-ISA-R/Seal5 metamodel by removing unused constants."""
+"""Annotate instructions with memory accesses and other side effects."""
 
 import sys
 import argparse

@@ -16,7 +16,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-"""Seal5 TestGen Utils."""
+"""Collect generated tests and rewrite instruction selector checks."""
 
 
 def collect_generated_test_files(index_file):

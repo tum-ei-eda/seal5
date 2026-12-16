@@ -1,3 +1,5 @@
+"""Read typed pass metrics from CSV files."""
+
 import ast
 from typing import Union
 from pathlib import Path

@@ -16,6 +16,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
+"""Expose the pass that discovers registers and register groups."""
+
 from .detect import main as DetectRegisters
 
 __all__ = ["DetectRegisters"]

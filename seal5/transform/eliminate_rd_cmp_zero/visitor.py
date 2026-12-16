@@ -6,7 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Eliminate (rd != 0) checks from behavioral expressions."""
+"""Recognize nonzero guards on configured destination registers."""
 
 from functools import singledispatchmethod
 

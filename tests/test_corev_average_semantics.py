@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
+"""Check CORE-V average lane widths, overflow, and shift signedness."""
+
 import importlib.util
 from pathlib import Path
 import re

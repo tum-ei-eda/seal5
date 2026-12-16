@@ -16,6 +16,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
+"""Expose the pass that checks whether PatternGen supports each instruction."""
+
 from .check import main as CheckPatternSupport
 
 __all__ = ["CheckPatternSupport"]

@@ -6,7 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Remove (rd != 0) checks from M2-ISA-R/Seal5 metamodel."""
+"""Remove checks that guard writes to the zero register."""
 
 import sys
 import argparse

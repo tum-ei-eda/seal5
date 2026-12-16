@@ -6,7 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Inline function calls in M2-ISA-R/Seal5 metamodel."""
+"""Inline CoreDSL helper calls in instruction behavior."""
 
 import sys
 import argparse

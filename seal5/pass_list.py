@@ -1,3 +1,5 @@
+"""Define Seal5 passes for model transformation and patch generation."""
+
 import os
 from concurrent.futures import ThreadPoolExecutor
 import json

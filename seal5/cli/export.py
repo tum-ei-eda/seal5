@@ -16,7 +16,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-"""Command line subcommand for Exporting Seal5 artifacts"""
+"""Archive Seal5 inputs, generated artifacts, settings, and logs."""
 
 from seal5.flow import Seal5Flow
 from seal5.logging import Logger

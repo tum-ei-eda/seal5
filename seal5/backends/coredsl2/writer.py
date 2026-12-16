@@ -6,7 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Clean M2-ISA-R/Seal5 metamodel to .core_desc file."""
+"""Export a Seal5 model as a single CoreDSL file or one file per instruction."""
 
 import argparse
 from copy import copy, deepcopy

@@ -6,7 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Clean M2-ISA-R/Seal5 metamodel to .core_desc file."""
+"""Run PatternGen on individual CoreDSL descriptions to emit LLVM IR."""
 
 import os
 from concurrent.futures import ThreadPoolExecutor

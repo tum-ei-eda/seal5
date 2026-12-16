@@ -6,7 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Annotate instruction which are unsupported with SKIP_PATTERN_GEN attribute."""
+"""Mark unsupported instructions to skip pattern generation."""
 
 import sys
 import argparse

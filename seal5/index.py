@@ -1,4 +1,4 @@
-"""Classes for managing index fiels used to summarize patches."""
+"""Describe patch artifacts and manage their YAML indexes."""
 
 from typing import List, Dict, Optional
 from pathlib import Path

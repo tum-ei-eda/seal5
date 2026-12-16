@@ -16,7 +16,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-"""Type definitions for seal5."""
+"""Define Seal5 flow states and patch stages."""
 
 from enum import Enum, IntEnum, auto
 

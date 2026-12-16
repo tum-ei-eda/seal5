@@ -16,6 +16,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
+"""Expose the pass that simplifies modulo operations on register indices."""
+
 from .transform import main as EliminateModRFS
 
 __all__ = ["EliminateModRFS"]

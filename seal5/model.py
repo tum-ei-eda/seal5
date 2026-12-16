@@ -5,7 +5,7 @@
 # Copyright (C) 2022
 # Chair of Electrical Design Automation
 # Technical University of Munich
-"""TODO"""
+"""Define Seal5 instruction sets, instructions, registers, operands, and attributes."""
 
 import re
 import inspect

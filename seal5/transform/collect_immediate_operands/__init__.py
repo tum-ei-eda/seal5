@@ -16,6 +16,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
+"""Expose the pass that identifies immediate operands."""
+
 from .collect import main as CollectImmediateOperands
 
 __all__ = ["CollectImmediateOperands"]

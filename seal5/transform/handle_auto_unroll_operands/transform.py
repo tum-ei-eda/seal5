@@ -6,7 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Convert auto_unroll_imm attributes."""
+"""Select immediate operands for automatic unrolling by bit width."""
 
 import sys
 import argparse

@@ -6,7 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Collect immediate operands from behavior expressions."""
+"""Mark instruction operands used as immediates in behavior expressions."""
 
 import sys
 import argparse

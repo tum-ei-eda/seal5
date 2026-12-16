@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
+"""Check signed and unsigned average instruction selection and writeback."""
+
 import unittest
 from seal5.tools.average_checks import average_spec, bitwise_spec, check_selection, execute
 

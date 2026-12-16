@@ -16,7 +16,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-"""Command line subcommand for Applying Seal5 patches."""
+"""Apply generated Seal5 patches to the LLVM source tree."""
 
 from seal5.flow import Seal5Flow
 from seal5.logging import Logger

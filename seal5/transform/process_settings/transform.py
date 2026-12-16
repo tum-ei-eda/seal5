@@ -6,7 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Remove (rd != 0) checks from M2-ISA-R/Seal5 metamodel."""
+"""Merge extension settings into the Seal5 model and resolve assembly aliases."""
 
 import sys
 import argparse

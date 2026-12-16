@@ -16,6 +16,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
+"""Expose the pass that infers operand types."""
+
 from .collect import main as CollectOperandTypes
 
 __all__ = ["CollectOperandTypes"]

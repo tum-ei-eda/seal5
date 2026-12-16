@@ -1,3 +1,5 @@
+"""Resolve RISC-V target defaults, format feature strings, and classify encodings."""
+
 from typing import Optional
 
 from seal5.settings import RISCVSettings

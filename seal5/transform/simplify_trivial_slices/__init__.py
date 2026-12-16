@@ -16,6 +16,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
+"""Expose the pass that simplifies full-width bit slices."""
+
 from .transform import main as SimplifyTrivialSlices
 
 __all__ = ["SimplifyTrivialSlices"]

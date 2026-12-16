@@ -6,7 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Tranform M2-ISA-R metamodel to Seal5 metamodel."""
+"""Convert an M2-ISA-R model into a Seal5 model."""
 
 import sys
 from copy import deepcopy

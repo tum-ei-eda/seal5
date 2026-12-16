@@ -16,6 +16,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
+"""Expose the pass that infers types in instruction behavior."""
+
 from .transform import main as InferTypes
 
 __all__ = ["InferTypes"]

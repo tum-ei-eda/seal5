@@ -6,7 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Clean M2-ISA-R/Seal5 metamodel to .core_desc file."""
+"""Emit configured GlobalISel rules for RISCVLegalizerInfo.cpp."""
 
 import argparse
 import logging

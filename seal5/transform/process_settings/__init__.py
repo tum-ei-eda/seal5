@@ -16,6 +16,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
+"""Expose the pass that applies model and extension settings."""
+
 from .transform import main as ProcessSettings
 
 __all__ = ["ProcessSettings"]

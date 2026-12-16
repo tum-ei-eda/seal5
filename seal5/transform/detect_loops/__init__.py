@@ -16,6 +16,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
+"""Expose the pass that detects loops in instruction behavior."""
+
 from .collect import main as DetectLoops
 
 __all__ = ["DetectLoops"]

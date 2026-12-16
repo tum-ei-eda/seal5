@@ -16,7 +16,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-"""Demo script for the Seal5 Flow."""
+"""Generate LLVM support for the CORE-V instruction set extensions."""
 
 import os
 

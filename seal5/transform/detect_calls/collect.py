@@ -6,7 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Identify instructions with procedure calls."""
+"""Mark instructions whose behavior contains procedure calls."""
 
 import sys
 import argparse

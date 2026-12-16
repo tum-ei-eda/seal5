@@ -6,7 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Utility stuff for M2-ISA-R viewer"""
+"""Populate Tk and text trees for the interactive model viewer."""
 
 import tkinter as tk
 from tkinter import ttk

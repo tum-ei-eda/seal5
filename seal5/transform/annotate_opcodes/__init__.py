@@ -16,6 +16,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
+"""Expose the pass that annotates RISC-V instruction encodings."""
+
 from .annotate import main as AnnotateOpcodes
 
 __all__ = ["AnnotateOpcodes"]

@@ -16,6 +16,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
+"""Expose the pass that inlines CoreDSL helper functions."""
+
 from .optimizer import main as InlineFunctions
 
 __all__ = ["InlineFunctions"]

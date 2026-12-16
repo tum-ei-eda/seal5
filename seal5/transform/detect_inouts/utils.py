@@ -6,7 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Clean M2-ISA-R/Seal5 metamodel by removing unused constants."""
+"""Define read and write modes for instruction operand analysis."""
 
 from enum import IntFlag, auto
 

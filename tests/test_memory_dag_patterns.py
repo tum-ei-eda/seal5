@@ -1,3 +1,5 @@
+"""Check SelectionDAG memory patterns and scalarized register inputs."""
+
 import unittest
 from seal5.tools.cdsl2llvm import ignore_gisel_patterns
 from seal5.tools.cdsl2llvm import scalarize_test_inputs

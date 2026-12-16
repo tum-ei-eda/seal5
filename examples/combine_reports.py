@@ -1,3 +1,5 @@
+"""Combine reports from multiple Seal5 runs into Markdown tables."""
+
 import logging
 import argparse
 import pandas as pd

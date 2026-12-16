@@ -6,7 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Infer types of instruction operands from behavior."""
+"""Infer register classes and register pairs from instruction behavior."""
 
 import sys
 import json

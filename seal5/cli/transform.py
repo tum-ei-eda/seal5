@@ -16,7 +16,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-"""Command line subcommand for transforming seal5 environment."""
+"""Apply model transformations to the loaded Seal5 inputs."""
 
 from seal5.flow import Seal5Flow
 from seal5.logging import Logger

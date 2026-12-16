@@ -6,7 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Collect operand types from behavior expressions."""
+"""Assign operand types inferred from instruction behavior."""
 
 import sys
 import argparse

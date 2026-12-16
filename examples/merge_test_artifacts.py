@@ -19,6 +19,8 @@
 #
 
 
+"""Merge test results, timings, and coverage data from Seal5 demos."""
+
 import argparse
 import pathlib
 

@@ -16,7 +16,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-"""Patch utils for seal5."""
+"""Convert indexed patch artifacts into diffs and analyze source changes."""
 
 import os
 import argparse

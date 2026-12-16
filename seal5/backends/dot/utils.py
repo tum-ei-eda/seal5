@@ -6,7 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Utility stuff for M2-ISA-R viewer"""
+"""Build text and node trees for Graphviz export."""
 
 from anytree import Node
 

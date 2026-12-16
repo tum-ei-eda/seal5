@@ -16,7 +16,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-"""MAKO templates for RISCVISAInfo.tf patches"""
+"""Mako templates for RISC-V TableGen instruction definitions."""
 
 import pathlib
 

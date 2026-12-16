@@ -6,11 +6,7 @@
 # Chair of Electrical Design Automation
 # Technical University of Munich
 
-"""Type inference for M2-ISA-R/Seal5 metamodel.
-
-This module uses the upstream M2-ISA-R infer_types implementation which
-provides the modern visitor pattern and type system.
-"""
+"""Run type inference on instruction behavior in a loaded model."""
 
 import sys
 import argparse

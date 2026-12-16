@@ -16,6 +16,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
+"""Expose the pass that collects constraints from raise statements."""
+
 from .collect import main as CollectRaises
 
 __all__ = ["CollectRaises"]

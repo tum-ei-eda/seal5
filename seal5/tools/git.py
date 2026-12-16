@@ -17,7 +17,7 @@
 # limitations under the License.
 #
 
-"""Git utils for seal5."""
+"""Resolve Git author information from Seal5 settings."""
 
 from git import Actor
 

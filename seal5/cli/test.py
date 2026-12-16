@@ -16,7 +16,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-"""Command line subcommand for Testing seal5 environment."""
+"""Run tests in the configured Seal5 environment."""
 
 import argparse
 

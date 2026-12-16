@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
+"""Test packed dot-product mappings and instruction selector generation."""
+
 import os
 from pathlib import Path
 import subprocess
