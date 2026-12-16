@@ -1,0 +1,264 @@
+diff --git a/llvm/lib/CodeGen/GlobalISel/PatternGen.cpp b/llvm/lib/CodeGen/GlobalISel/PatternGen.cpp
+index e2fb78a66d01..03abee6285db 100644
+--- a/llvm/lib/CodeGen/GlobalISel/PatternGen.cpp
++++ b/llvm/lib/CodeGen/GlobalISel/PatternGen.cpp
+@@ -2131,14 +2131,19 @@ bool PatternGen::runOnMachineFunction(MachineFunction &MF) {
+       Seen.insert(Promoted.str());
+       ++PatternGenNumPatternsGenerated;
+     }
+-    // Register-IR variants use scalar GPR inputs. A packed input class cannot
+-    // bind the same named operand in both the scalar source and vector result.
+-    bool HasPackedInputs = llvm::any_of(PatternArgs, [](const auto &Arg) {
+-      return Arg.In && StringRef(Arg.ArgTypeStr).starts_with("GPR32V");
+-    });
+-    auto DAG = HasPackedInputs
+-                   ? std::nullopt
+-                   : patterngen::combineScalarDAGPattern(Scalar, MF, true);
++    // Match each named operand in the same register view as the instruction.
++    // The temporary DAG may still bitcast that input while combining it.
++    std::map<std::string, std::pair<std::string, MVT>> InputViews;
++    for (unsigned I = 0; I < PatternArgs.size(); ++I) {
++      const auto &Arg = PatternArgs[I];
++      if (!Arg.In || CurInstr->fields[I].fixedImm)
++        continue;
++      auto Name = std::string(CurInstr->fields[I].ident);
++      MVT VT = Arg.ArgTypeStr == "GPR32V4" ? MVT::v4i8
++               : Arg.ArgTypeStr == "GPR32V2" ? MVT::v2i16 : MVT::i32;
++      InputViews["GPR:$" + Name] = {Arg.ArgTypeStr + ":$" + Name, VT};
++    }
++    auto DAG = patterngen::combineScalarDAGPattern(Scalar, MF, true, InputViews);
+     if (DAG) {
+       std::vector<patterngen::ScalarPattern> Variants = {*DAG};
+       Variants.push_back(patterngen::normalizeScalarAndMasks(
+diff --git a/llvm/lib/CodeGen/GlobalISel/ScalarDAGPattern.h b/llvm/lib/CodeGen/GlobalISel/ScalarDAGPattern.h
+index 56190be1d9da..c921fe2d613d 100644
+--- a/llvm/lib/CodeGen/GlobalISel/ScalarDAGPattern.h
++++ b/llvm/lib/CodeGen/GlobalISel/ScalarDAGPattern.h
+@@ -19,6 +19,7 @@
+ #include "llvm/IR/IntrinsicInst.h"
+ #include "llvm/IR/LegacyPassManager.h"
+ #include "llvm/IR/Module.h"
++#include "llvm/IR/PatternMatch.h"
+ #include "llvm/Transforms/InstCombine/InstCombine.h"
+ #include "llvm/Transforms/Scalar.h"
+ #include <map>
+@@ -27,7 +28,9 @@ namespace llvm {
+ namespace patterngen {
+ inline std::optional<ScalarPattern>
+ combineScalarDAGPattern(const ScalarPattern &Root, MachineFunction &MF,
+-                        bool UseRegisterIR = false) {
++                        bool UseRegisterIR = false,
++                        const std::map<std::string, std::pair<std::string, MVT>>
++                            &InputViews = {}) {
+   using P = ScalarPattern;
+   if (MF.getDataLayout().isBigEndian() || MF.empty())
+     return std::nullopt;
+@@ -63,10 +66,16 @@ combineScalarDAGPattern(const ScalarPattern &Root, MachineFunction &MF,
+       auto It = Inputs.find(N.Op);
+       if (It != Inputs.end())
+         return It->second;
+-      auto Reg = MF.getRegInfo().createVirtualRegister(RC);
+-      Names[Reg] = N.Op;
+-      return Inputs[N.Op] =
+-                 DAG.getCopyFromReg(DAG.getEntryNode(), DL, Reg, MVT::i32);
++      auto View = InputViews.find(N.Op);
++      MVT VT = View == InputViews.end() ? MVT::i32 : View->second.second;
++      const auto *InputRC =
++          MF.getSubtarget().getTargetLowering()->getRegClassFor(VT);
++      auto Reg = MF.getRegInfo().createVirtualRegister(InputRC);
++      Names[Reg] = View == InputViews.end() ? N.Op : View->second.first;
++      auto Input = DAG.getCopyFromReg(DAG.getEntryNode(), DL, Reg, VT);
++      if (VT != MVT::i32)
++        Input = DAG.getBitcast(MVT::i32, Input);
++      return Inputs[N.Op] = Input;
+     }
+     if (N.isOp("setcc", 3)) {
+       auto A = Build(N.Args[0]), B = Build(N.Args[1]);
+@@ -108,6 +117,7 @@ combineScalarDAGPattern(const ScalarPattern &Root, MachineFunction &MF,
+         if (!Intrinsic || (Call->getType()->isVoidTy() &&
+                            Intrinsic->getIntrinsicID() !=
+                                Intrinsic::experimental_noalias_scope_decl &&
++                           Intrinsic->getIntrinsicID() != Intrinsic::assume &&
+                            !isa<DbgInfoIntrinsic>(Intrinsic)))
+           return std::nullopt;
+       }
+@@ -140,6 +150,26 @@ combineScalarDAGPattern(const ScalarPattern &Root, MachineFunction &MF,
+       auto It = Values.find(V);
+       if (It != Values.end())
+         return It->second;
++      if (auto *Arg = dyn_cast<Argument>(V)) {
++        if (Arg->getParent() != &MF.getFunction() ||
++            !Arg->getType()->isIntegerTy() ||
++            Arg->getType()->getIntegerBitWidth() > 32)
++          return nullptr;
++        return Values[V] = B.CreateTruncOrBitCast(
++                   RegisterFunction->getArg(Arg->getArgNo()), Arg->getType());
++      }
++      if (auto *Shuffle = dyn_cast<ShuffleVectorInst>(V)) {
++        auto *Insert = dyn_cast<InsertElementInst>(Shuffle->getOperand(0));
++        if (!Shuffle->isZeroEltSplat() || !Insert ||
++            !PatternMatch::match(Insert->getOperand(2), PatternMatch::m_Zero()))
++          return nullptr;
++        auto *Element = Clone(Insert->getOperand(1));
++        if (!Element)
++          return nullptr;
++        return Values[V] = B.CreateVectorSplat(
++                   cast<FixedVectorType>(Shuffle->getType())->getNumElements(),
++                   Element);
++      }
+       if (auto *Load = dyn_cast<LoadInst>(V)) {
+         if (Load->isVolatile() || Load->isAtomic() ||
+             !SupportedType(Load->getType()))
+@@ -260,6 +290,16 @@ combineScalarDAGPattern(const ScalarPattern &Root, MachineFunction &MF,
+     }
+     if (auto *Arg = dyn_cast<Argument>(V))
+       return Build(P::input(ArgumentNames[Arg->getArgNo()]));
++    if (auto *Shuffle = dyn_cast<ShuffleVectorInst>(V)) {
++      auto *Insert = dyn_cast<InsertElementInst>(Shuffle->getOperand(0));
++      if (!Shuffle->isZeroEltSplat() || !Insert ||
++          !PatternMatch::match(Insert->getOperand(2), PatternMatch::m_Zero()))
++        return {};
++      auto Element = BuildIR(Insert->getOperand(1));
++      if (!Element)
++        return {};
++      return IRValues[V] = DAG.getSplatVector(VT, DL, Element);
++    }
+     auto *I = dyn_cast<Instruction>(V);
+     if (!I)
+       return {};
+@@ -389,14 +429,13 @@ combineScalarDAGPattern(const ScalarPattern &Root, MachineFunction &MF,
+       Name = "bitconvert";
+     if (Opcode == ISD::BUILD_VECTOR)
+       Name = "build_vector";
++    if (Opcode == ISD::SPLAT_VECTOR)
++      Name = "splat_vector";
+     if (Opcode == ISD::ABS)
+       Name = "abs";
+-    // ScalarPattern explicitly types SETCC operands as i32. Vector
+-    // comparisons need a separate typed representation; fail closed here.
+-    if (Opcode == ISD::SETCC && V.getValueType().isVector())
+-      return std::nullopt;
++    // Keep vector masks distinct from scalar zero-or-one predicates.
+     if (Opcode == ISD::SETCC)
+-      Name = "setcc";
++      Name = V.getValueType().isVector() ? "typed_setcc" : "setcc";
+     if (Opcode == ISD::SELECT)
+       Name = "select";
+     if (N->getOperationName(&DAG) == "RISCVISD::SELECT_CC")
+@@ -408,6 +447,8 @@ combineScalarDAGPattern(const ScalarPattern &Root, MachineFunction &MF,
+       auto Child = Read(Op);
+       if (!Child)
+         return std::nullopt;
++      if ((Name == "typed_setcc" && A.size() < 2) || Name == "bitconvert")
++        *Child = P::operation(Op.getValueType().getEVTString(), {*Child});
+       A.push_back(std::move(*Child));
+     }
+     auto Result = P::operation(Name, std::move(A));
+diff --git a/llvm/lib/CodeGen/GlobalISel/ScalarPatternCanonicalization.h b/llvm/lib/CodeGen/GlobalISel/ScalarPatternCanonicalization.h
+index 6dea1d0758dd..c705a17eb65c 100644
+--- a/llvm/lib/CodeGen/GlobalISel/ScalarPatternCanonicalization.h
++++ b/llvm/lib/CodeGen/GlobalISel/ScalarPatternCanonicalization.h
+@@ -43,7 +43,7 @@ struct ScalarPattern {
+       return "(i32 " + std::to_string(int32_t(Value)) + ")";
+     if (Args.empty())
+       return Op;
+-    std::string S = "(" + Op + " ";
++    std::string S = "(" + (Op == "typed_setcc" ? "setcc" : Op) + " ";
+     for (size_t I = 0; I < Args.size(); ++I) {
+       if (I)
+         S += ", ";
+--- /dev/null
++++ b/llvm/test/CodeGen/RISCV/packed-immediate-dag-patterns.test
+@@ -0,0 +1,63 @@
++// REQUIRES: riscv-registered-target
++// RUN: mkdir -p %t
++// RUN: pattern-gen %s -o %t/packed-immediate-dag-generated.td --mattr=+m,+gpr32v --riscv-xlen=32 --skip-formats -p "HasVendorXCoreVSimd, IsRV32"
++// RUN: FileCheck %s --input-file=%t/packed-immediate-dag-generated.td
++// RUN: llvm-tblgen -gen-dag-isel -I %p/../../../include -I %t %p/Inputs/packed-immediate-dag.td -o %t/dag.inc
++// Preserve the packed input and scalar broadcast while matching legalized
++// wrapping-average shifts. Vector compares produce all-ones masks, not scalar
++// zero/one predicates. Both rules must pass real TableGen type inference.
++// CHECK: def SEAL5_CV_AVG_SCI_B_
++// CHECK: let GISelShouldIgnore = 1 in def : Pat<
++// CHECK: (and (shl (sra (shl (bitconvert
++// CHECK-SAME: (i32 65535)
++// CHECK: def SEAL5_CV_MAXU_SCI_B_
++// CHECK: (v4i8 (sub
++// CHECK-SAME: (setcc
++// CHECK-SAME: (i32 GPR:$rs1)
++// CHECK-SAME: SETEQ
++// CHECK-NEXT: (SEAL5_CV_MAXU_SCI_B_ GPR:$rs1, 1)
++
++InstructionSet XCoreVSimd {
++ instructions {
++        SEAL5_CV_AVG_SCI_B [[has_side_effects]] [[llvm_instr="SEAL5_CV_AVG_SCI_B"]] {
++            operands: {
++                unsigned<5> rd [[is_reg]] [[out]];
++                unsigned<5> rs1 [[is_reg]] [[in]];
++                signed<6> Imm6 [[is_imm]] [[in]] [[llvm_type=seal5_simm6]];
++            }
++            encoding: 5'b00010 :: 1'b0 :: Imm6[0:0] :: Imm6[5:1] :: rs1[4:0] :: 3'b111 :: rd[4:0] :: 7'b1111011;
++            assembly: {"seal5.cv.avg.sci.b", "{name(rd)}, {name(rs1)}, {Imm6}"};
++            behavior: {
++                { 
++                    { 
++                        unsigned<8> lane0 = (((signed<8>)((X[rs1][(7):(0)]) + ((unsigned<8>)((signed)(Imm6))))) >> (1));
++                        unsigned<8> lane1 = (((signed<8>)((X[rs1][(15):(8)]) + ((unsigned<8>)((signed)(Imm6))))) >> (1));
++                        unsigned<8> lane2 = (((signed<8>)((X[rs1][(23):(16)]) + ((unsigned<8>)((signed)(Imm6))))) >> (1));
++                        unsigned<8> lane3 = (((signed<8>)((X[rs1][(31):(24)]) + ((unsigned<8>)((signed)(Imm6))))) >> (1));
++                        X[rd] = ((((unsigned<32>)(lane0)) | (((unsigned<32>)(lane1)) << (8))) | (((unsigned<32>)(lane2)) << (16))) | (((unsigned<32>)(lane3)) << (24));
++                    }
++                }
++            }
++        }
++        SEAL5_CV_MAXU_SCI_B [[has_side_effects]] [[llvm_instr="SEAL5_CV_MAXU_SCI_B"]] {
++            operands: {
++                unsigned<5> rd [[is_reg]] [[out]];
++                unsigned<5> rs1 [[is_reg]] [[in]];
++                unsigned<6> Imm6 [[is_imm]] [[in]] [[is_unroll_imm]] [[llvm_type=seal5_uimm6]];
++            }
++            encoding: 5'b00111 :: 1'b0 :: Imm6[0:0] :: Imm6[5:1] :: rs1[4:0] :: 3'b111 :: rd[4:0] :: 7'b1111011;
++            assembly: {"seal5.cv.maxu.sci.b", "{name(rd)}, {name(rs1)}, {Imm6}"};
++            behavior: {
++                { 
++                    { 
++                        unsigned<8> seal5_lane0 = (unsigned<8>)((unsigned<8>)((((unsigned)(X[rs1][(7):(0)])) > ((unsigned)((unsigned<8>)(Imm6)))) ? (X[rs1][(7):(0)]) : ((unsigned<8>)(Imm6))));
++                        unsigned<8> seal5_lane1 = (unsigned<8>)((unsigned<8>)((((unsigned)(X[rs1][(15):(8)])) > ((unsigned)((unsigned<8>)(Imm6)))) ? (X[rs1][(15):(8)]) : ((unsigned<8>)(Imm6))));
++                        unsigned<8> seal5_lane2 = (unsigned<8>)((unsigned<8>)((((unsigned)(X[rs1][(23):(16)])) > ((unsigned)((unsigned<8>)(Imm6)))) ? (X[rs1][(23):(16)]) : ((unsigned<8>)(Imm6))));
++                        unsigned<8> seal5_lane3 = (unsigned<8>)((unsigned<8>)((((unsigned)(X[rs1][(31):(24)])) > ((unsigned)((unsigned<8>)(Imm6)))) ? (X[rs1][(31):(24)]) : ((unsigned<8>)(Imm6))));
++                        X[rd] = (((((unsigned<32>)(seal5_lane0)) << (0)) | (((unsigned<32>)(seal5_lane1)) << (8))) | (((unsigned<32>)(seal5_lane2)) << (16))) | (((unsigned<32>)(seal5_lane3)) << (24));
++                    }
++                }
++            }
++        }
++ }
++}
+--- /dev/null
++++ b/llvm/test/CodeGen/RISCV/Inputs/packed-immediate-dag.td
+@@ -0,0 +1,26 @@
++include "llvm/Target/Target.td"
++def TestInstrInfo : InstrInfo;
++def TestTarget : Target { let InstructionSet = TestInstrInfo; }
++def R : Register<"r">;
++// Include packed views in GPR to catch ambiguous bitcast input types.
++def GPR : RegisterClass<"TestTarget", [i32, v4i8, v2i16], 32, (add R)>;
++def GPR32V4 : RegisterClass<"TestTarget", [v4i8], 32, (add R)>;
++def GPR32V2 : RegisterClass<"TestTarget", [v2i16], 32, (add R)>;
++def HasVendorXCoreVSimd : Predicate<"true">;
++def IsRV32 : Predicate<"true">;
++def seal5_simm6 : Operand<i32>, ImmLeaf<i32, [{return isInt<6>(Imm);}]>;
++def seal5_uimm6 : Operand<i32>, ImmLeaf<i32, [{return isUInt<6>(Imm);}]>;
++class RVInst_SEAL5_CV_AVG_SCI_B<dag outs, dag ins> : Instruction {
++ let Namespace = "TestTarget";
++ let OutOperandList = outs;
++ let InOperandList = ins;
++}
++class RVInst_SEAL5_CV_MAXU_SCI_B<dag outs, dag ins> : Instruction {
++ let Namespace = "TestTarget";
++ let OutOperandList = outs;
++ let InOperandList = ins;
++}
++def SDT_SelectCC : SDTypeProfile<1, 5, [SDTCisSameAs<1, 2>,
++    SDTCisVT<3, OtherVT>, SDTCisSameAs<0, 4>, SDTCisSameAs<4, 5>]>;
++def riscv_selectcc : SDNode<"RISCVISD::SELECT_CC", SDT_SelectCC>;
++include "packed-immediate-dag-generated.td"

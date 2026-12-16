@@ -28,3 +28,11 @@ merge.
 The exported `inputs` directory preserves original YAML snapshots and their
 source manifest; `settings.yml` contains the merged configuration. Both are
 intentionally retained.
+
+The LLVM 23 overlay applies the generic packed-DAG PatternGen fix after copying
+its pinned dependency sources. It preserves register views, scalar immediate
+broadcasts and vector comparison masks during canonicalization. This restores
+AVG_SCI_B and MAXU_SCI_B SelectionDAG selection without instruction-name rules or
+weaker tests. The patch also installs a focused PatternGen/TableGen regression
+fixture in LLVM's test tree. It can be removed once the pinned dependency contains
+the fix. LLVM 21/22 overlays are unchanged.
