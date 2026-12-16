@@ -183,7 +183,7 @@ def test_empty_configuration_removes_stale_index(tmp_path):
 
 
 def test_corev_configuration_deserializes_contracts():
-    config = Path(__file__).resolve().parents[1] / "examples/corev/cfg/post_increment.yml"
+    config = Path(__file__).resolve().parents[1] / "examples/corev/cfg/XCoreVMem.yml"
     settings = Seal5Settings.from_yaml_file(config)
     rules = settings.models["XCoreVMem"].riscv.post_increment_memory
     assert len(rules) == 16

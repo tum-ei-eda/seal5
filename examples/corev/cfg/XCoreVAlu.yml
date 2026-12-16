@@ -3,11 +3,19 @@ models:
   XCoreVAlu:
     extensions:
       XCoreVAlu:
+        backend_features: [FeatureSeal5MinMax32]
         version: '1.0'
         experimental: false
         vendor: true
     passes:
       overrides:
+        behav_to_pat:
+          generation_profiles:
+            - name: legalized
+              opt_level: 3
+              features: [+seal5-minmax32]
+            - name: baseline
+              opt_level: 3
         convert_models:
           prefix: SEAL5_
 intrinsics:

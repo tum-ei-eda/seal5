@@ -1,35 +1,4 @@
 ---
-models:
-  XCoreVSimd:
-    extensions:
-      XCoreVSimd:
-        backend_features: [FeatureGPR32V, FeatureGPR32VAdd, FeatureGPR32VSub, FeatureGPR32VCmp]
-  XCoreVAlu:
-    passes:
-      overrides:
-        behav_to_pat:
-          generation_profiles:
-            - name: legalized
-              opt_level: 3
-              features: [+seal5-minmax32]
-            - name: baseline
-              opt_level: 3
-    extensions:
-      XCoreVAlu:
-        backend_features: [FeatureSeal5MinMax32]
-  XCoreVBitmanip:
-    passes:
-      overrides:
-        behav_to_pat:
-          generation_profiles:
-            - name: legalized
-              opt_level: 3
-              features: [+seal5-rotate32]
-            - name: baseline
-              opt_level: 3
-    extensions:
-      XCoreVBitmanip:
-        backend_features: [FeatureSeal5Rotate32]
 passes:
   overrides:
     riscv_instr_info:
@@ -59,6 +28,7 @@ passes:
       gisel_max_expansion_nodes: 8
 patches:
   - name: corev_fp_vector_legalization
+    onlyif: "settings.llvm.state.version.major != 21"
     target: llvm
     stage: 0
     priority: 0
@@ -66,6 +36,7 @@ patches:
     comment: Scalarize vector FP arithmetic and ordered reductions without reassociation
   # Ported from llvm-corev-20261211 commit 2e3fb004991b.
   - name: corev_rv32d_gtrunc
+    onlyif: "settings.llvm.state.version.major != 21"
     target: llvm
     stage: 0
     priority: 0
@@ -79,6 +50,7 @@ patches:
     comment: Reject scalar bitwise patterns with erased vector bitcasts before TableGen
     onlyif: "'Erasing a non-register bitcast must not produce a scalar bitwise' not in (settings.deps_dir / 'cdsl2llvm/llvm/lib/CodeGen/GlobalISel/PatternGen.cpp').read_text()"
   - name: corev_register_offset_asm
+    onlyif: "settings.llvm.state.version.major != 21"
     target: llvm
     stage: 0
     file: ../patches/llvm22-register-offset-asm.patch

@@ -1,0 +1,157 @@
+--- a/llvm/lib/Target/RISCV/GISel/RISCVLegalizerInfo.cpp
++++ b/llvm/lib/Target/RISCV/GISel/RISCVLegalizerInfo.cpp
+@@ -599,6 +599,11 @@
+ 
+   // FP Operations
+ 
++  // Ordered reductions must retain the initial accumulator and lane order.
++  getActionDefinitionsBuilder({G_VECREDUCE_SEQ_FADD, G_VECREDUCE_SEQ_FMUL})
++      .scalarize(2)
++      .lower();
++
+   // FIXME: Support s128 for rv32 when libcall handling is able to use sret.
+   getActionDefinitionsBuilder(
+       {G_FADD, G_FSUB, G_FMUL, G_FDIV, G_FMA, G_FSQRT, G_FMAXNUM, G_FMINNUM})
+@@ -606,13 +611,15 @@
+       .legalFor(ST.hasStdExtD(), {s64})
+       .legalFor(ST.hasStdExtZfh(), {s16})
+       .libcallFor({s32, s64})
+-      .libcallFor(ST.is64Bit(), {s128});
++      .libcallFor(ST.is64Bit(), {s128})
++      .scalarize(0);
+ 
+   getActionDefinitionsBuilder({G_FNEG, G_FABS})
+       .legalFor(ST.hasStdExtF(), {s32})
+       .legalFor(ST.hasStdExtD(), {s64})
+       .legalFor(ST.hasStdExtZfh(), {s16})
+-      .lowerFor({s32, s64, s128});
++      .lowerFor({s32, s64, s128})
++      .scalarize(0);
+ 
+   getActionDefinitionsBuilder(G_FREM)
+       .libcallFor({s32, s64})
+@@ -633,13 +640,15 @@
+       .legalFor(ST.hasStdExtZfh(), {{s16, s32}})
+       .legalFor(ST.hasStdExtZfh() && ST.hasStdExtD(), {{s16, s64}})
+       .libcallFor({{s32, s64}})
+-      .libcallFor(ST.is64Bit(), {{s32, s128}, {s64, s128}});
++      .libcallFor(ST.is64Bit(), {{s32, s128}, {s64, s128}})
++      .scalarize(0);
+   getActionDefinitionsBuilder(G_FPEXT)
+       .legalFor(ST.hasStdExtD(), {{s64, s32}})
+       .legalFor(ST.hasStdExtZfh(), {{s32, s16}})
+       .legalFor(ST.hasStdExtZfh() && ST.hasStdExtD(), {{s64, s16}})
+       .libcallFor({{s64, s32}})
+-      .libcallFor(ST.is64Bit(), {{s128, s32}, {s128, s64}});
++      .libcallFor(ST.is64Bit(), {{s128, s32}, {s128, s64}})
++      .scalarize(0);
+ 
+   getActionDefinitionsBuilder(G_FCMP)
+       .legalFor(ST.hasStdExtF(), {{sXLen, s32}})
+@@ -647,7 +656,8 @@
+       .legalFor(ST.hasStdExtZfh(), {{sXLen, s16}})
+       .clampScalar(0, sXLen, sXLen)
+       .libcallFor({{sXLen, s32}, {sXLen, s64}})
+-      .libcallFor(ST.is64Bit(), {{sXLen, s128}});
++      .libcallFor(ST.is64Bit(), {{sXLen, s128}})
++      .scalarize(1);
+ 
+   // TODO: Support vector version of G_IS_FPCLASS.
+   getActionDefinitionsBuilder(G_IS_FPCLASS)
+@@ -673,7 +683,8 @@
+       .minScalar(0, s32)
+       .libcallFor({{s32, s32}, {s64, s32}, {s32, s64}, {s64, s64}})
+       .libcallFor(ST.is64Bit(), {{s32, s128}, {s64, s128}}) // FIXME RV32.
+-      .libcallFor(ST.is64Bit(), {{s128, s32}, {s128, s64}, {s128, s128}});
++      .libcallFor(ST.is64Bit(), {{s128, s32}, {s128, s64}, {s128, s128}})
++      .scalarize(0);
+ 
+   getActionDefinitionsBuilder({G_SITOFP, G_UITOFP})
+       .legalFor(ST.hasStdExtF(), {{s32, sXLen}})
+@@ -695,7 +706,8 @@
+       .minScalar(1, s32)
+       .libcallFor({{s32, s32}, {s64, s32}, {s32, s64}, {s64, s64}})
+       .libcallFor(ST.is64Bit(), {{s128, s32}, {s128, s64}}) // FIXME RV32.
+-      .libcallFor(ST.is64Bit(), {{s32, s128}, {s64, s128}, {s128, s128}});
++      .libcallFor(ST.is64Bit(), {{s32, s128}, {s64, s128}, {s128, s128}})
++      .scalarize(0);
+ 
+   // FIXME: We can do custom inline expansion like SelectionDAG.
+   getActionDefinitionsBuilder({G_FCEIL, G_FFLOOR, G_FRINT, G_FNEARBYINT,
+--- a/llvm/lib/Target/RISCV/GISel/RISCVInstructionSelector.cpp
++++ b/llvm/lib/Target/RISCV/GISel/RISCVInstructionSelector.cpp
+@@ -747,8 +747,16 @@
+   case TargetOpcode::G_ANYEXT:
+   case TargetOpcode::G_PTRTOINT:
+   case TargetOpcode::G_INTTOPTR:
++  case TargetOpcode::G_FREEZE:
++    return selectCopy(MI);
+   case TargetOpcode::G_TRUNC:
+-  case TargetOpcode::G_FREEZE:
++    if (!STI.is64Bit() && STI.hasStdExtD() &&
++        MRI->getType(MI.getOperand(1).getReg()) == LLT::scalar(64) &&
++        isRegInFprb(MI.getOperand(1).getReg()) &&
++        isRegInGprb(MI.getOperand(0).getReg())) {
++      MI.setDesc(TII.get(RISCV::FMV_X_W_FPR64));
++      return constrainSelectedInstRegOperands(MI, TII, TRI, RBI);
++    }
+     return selectCopy(MI);
+   case TargetOpcode::G_BITCAST:
+     // return selectCopy2(I, TII, MRI, TRI, RBI);
+--- a/llvm/lib/Target/RISCV/GISel/RISCVRegisterBankInfo.cpp
++++ b/llvm/lib/Target/RISCV/GISel/RISCVRegisterBankInfo.cpp
+@@ -525,6 +525,17 @@
+       OpdsMapping[1] = GPRValueMapping;
+     break;
+   }
++  case TargetOpcode::G_TRUNC: {
++    LLT DstTy = MRI.getType(MI.getOperand(0).getReg());
++    if (GPRSize == 32 && ST.hasStdExtD() && DstTy.isScalar() &&
++        DstTy.getSizeInBits() <= 32 &&
++        MRI.getType(MI.getOperand(1).getReg()) == LLT::scalar(64)) {
++      OpdsMapping[0] = GPRValueMapping;
++      OpdsMapping[1] = getFPValueMapping(64);
++      break;
++    }
++    [[fallthrough]];
++  }
+   default:
+     // By default map all scalars to GPR.
+     for (unsigned Idx = 0; Idx < NumOperands; ++Idx) {
+--- a/llvm/lib/Target/RISCV/RISCVInstrInfoZfa.td
++++ b/llvm/lib/Target/RISCV/RISCVInstrInfoZfa.td
+@@ -147,11 +147,13 @@
+                Sched<[WriteFMovI64ToF64, ReadFMovI64ToF64, ReadFMovI64ToF64]>;
+ }
+ 
+-let isCodeGenOnly = 1, mayRaiseFPException = 0 in
++} // Predicates = [HasStdExtZfa, HasStdExtD, IsRV32]
++
++// Reading the low word of an FPR64 uses the ordinary F-extension FMV.X.W.
++let Predicates = [HasStdExtD, IsRV32], isCodeGenOnly = 1, mayRaiseFPException = 0 in
+ def FMV_X_W_FPR64 : FPUnaryOp_r<0b1110000, 0b00000, 0b000, GPR, FPR64,
+                                 "fmv.x.w">,
+                     Sched<[WriteFMovF64ToI64, ReadFMovF64ToI64]>;
+-} // Predicates = [HasStdExtZfa, HasStdExtD, IsRV32]
+ 
+ let Predicates = [HasStdExtZfa, HasStdExtZfhOrZvfh] in
+ let isReMaterializable = 1, isAsCheapAsAMove = 1 in
+--- a/llvm/lib/Target/RISCV/AsmParser/RISCVAsmParser.cpp
++++ b/llvm/lib/Target/RISCV/AsmParser/RISCVAsmParser.cpp
+@@ -2891,9 +2891,13 @@
+   if (Result.isFailure())
+     return true;
+ 
+-  // Attempt to parse token as a register.
+-  if (parseRegister(Operands, true).isSuccess())
+-    return false;
++  // Attempt to parse token as a register. Generated instructions can spell
++  // register-offset addresses using separate offset and base operands.
++  if (parseRegister(Operands, true).isSuccess()) {
++    if (getLexer().is(AsmToken::LParen))
++      return !parseMemOpBaseReg(Operands).isSuccess();
++    return false;
++  }
+ 
+   // Attempt to parse token as an immediate
+   if (parseImmediate(Operands).isSuccess()) {

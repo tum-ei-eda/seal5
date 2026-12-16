@@ -184,11 +184,10 @@ def test_corev_model_profiles_are_opt_in_and_forwarded(tmp_path, monkeypatch):
     from seal5 import pass_list
     from seal5.settings import Seal5Settings
 
-    config = Path(__file__).resolve().parents[1] / "examples/corev/cfg/corev.yml"
+    config = Path(__file__).resolve().parents[1] / "examples/corev/cfg/XCoreVAlu.yml"
     settings = Seal5Settings.from_dict(yaml.safe_load(config.read_text()))
     profiles = settings.models["XCoreVAlu"].passes.overrides["behav_to_pat"]["generation_profiles"]
     assert profiles[0]["features"] == ["+seal5-minmax32"]
-    assert settings.models["XCoreVSimd"].passes is None
     captured = []
     monkeypatch.setattr(pass_list.utils, "python", lambda *args, **kwargs: captured.extend(args))
     monkeypatch.setattr(pass_list, "read_metrics", lambda path: {})

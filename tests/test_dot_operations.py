@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def settings():
-    data = yaml.safe_load((ROOT / "examples/corev/cfg/dot.yml").read_text())
+    data = yaml.safe_load((ROOT / "examples/corev/cfg/XCoreVSimd.yml").read_text())
     data["models"]["XCoreVSimd"]["extensions"] = {"XCoreVSimd": {"vendor": True}}
     return Seal5Settings.from_dict(data)
 

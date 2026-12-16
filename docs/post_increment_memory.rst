@@ -54,7 +54,7 @@ No vendor-specific LLVM patch is required. The source integration is checked on
 LLVM 22 and 23 and fails if required function anchors are unrecognized.
 
 XCoreVMem enables all sixteen load/store post-increment contracts through
-``examples/corev/cfg/post_increment.yml``. Its regression tests cover immediate and
+``examples/corev/cfg/XCoreVMem.yml``. Its regression tests cover immediate and
 register increments, native XCVmem, and extension-disabled/RV64 configurations.
 GlobalISel uses the same contracts, including register updates. The combine
 rejects pre-indexing, volatile and atomic accesses, unsupported types and offsets.

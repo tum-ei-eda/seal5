@@ -17,6 +17,18 @@ ROOT = Path(__file__).resolve().parents[1] / "examples" / "corev"
 
 
 class CoreVConfigurationTests(unittest.TestCase):
+    def test_model_settings_have_one_owner(self):
+        shared = yaml.safe_load((ROOT / "cfg/corev.yml").read_text())
+        self.assertNotIn("models", shared)
+        owners = {}
+        for config in (ROOT / "cfg").glob("*.yml"):
+            data = yaml.safe_load(config.read_text())
+            for model in data.get("models", {}):
+                self.assertEqual(config.stem, model)
+                self.assertNotIn(model, owners)
+                owners[model] = config.name
+        self.assertEqual(len(owners), 6)
+
     def test_intrinsics_reference_real_instructions(self):
         for config in sorted((ROOT / "cfg").glob("XCoreV*.yml")):
             source = ROOT / "cdsl" / f"{config.stem}.core_desc"
@@ -110,7 +122,7 @@ class CoreVConfigurationTests(unittest.TestCase):
         from seal5 import wrapper
 
         inventories = []
-        for major, release in ((22, "22.1.8"), (23, "23.1.3")):
+        for major, release in ((21, "21.1.7"), (22, "22.1.8"), (23, "23.1.3")):
             with self.subTest(major=major):
                 with (
                     patch.object(wrapper, "LLVM_REF", f"llvmorg-{release}"),
@@ -119,13 +131,13 @@ class CoreVConfigurationTests(unittest.TestCase):
                     runpy.run_path(str(ROOT.parent / "corev_demo.py"))
                 files = run.call_args.args[0]
                 self.assertIn(ROOT / "cfg/corev.yml", files)
-                self.assertIn(ROOT / "cfg/post_increment.yml", files)
+                self.assertIn(ROOT / "cfg/XCoreVMem.yml", files)
                 overlay = ROOT / "cfg" / f"llvm{major}.yml"
                 self.assertIn(overlay, files)
                 data = yaml.safe_load(overlay.read_text())
                 self.assertEqual(
                     data["tools"]["pattern_gen"]["ref"],
-                    f"llvm-{release}-seal5-20261213" if major == 22 else f"llvm-{release}-seal5-20261214",
+                    f"llvm-{release}-seal5-" + {21: "20261216", 22: "20261213", 23: "20261214"}[major],
                 )
                 for entry in data["patches"]:
                     self.assertTrue((overlay.parent / entry["file"]).is_file(), entry)
@@ -133,11 +145,25 @@ class CoreVConfigurationTests(unittest.TestCase):
                 self.assertIn(ROOT / "tests/simd/*.c", tests)
                 self.assertIn(ROOT / "tests/compat/*.ll", tests)
                 inventories.append(tests)
-        if len(inventories) == 2:
-            self.assertEqual(inventories[0], inventories[1])
+        for inventory in inventories[1:]:
+            self.assertEqual(inventories[0], inventory)
+
+    def test_llvm21_uses_adapted_compatibility_patch_only(self):
+        shared = yaml.safe_load((ROOT / "cfg/corev.yml").read_text())
+        names = {"corev_fp_vector_legalization", "corev_rv32d_gtrunc", "corev_register_offset_asm"}
+        entries = [PatchSettings(**entry) for entry in shared["patches"] if entry["name"] in names]
+        self.assertEqual(len(entries), 3)
+        for major in (21, 22, 23):
+            settings = SimpleNamespace(
+                llvm=SimpleNamespace(state=SimpleNamespace(version=SimpleNamespace(major=major)))
+            )
+            for entry in entries:
+                self.assertEqual(entry.check_enabled(settings), major != 21)
+        overlay = yaml.safe_load((ROOT / "cfg/llvm21.yml").read_text())
+        self.assertEqual([entry["name"] for entry in overlay["patches"]], ["corev_llvm21_compat"])
 
     def test_post_increment_memory_uses_native_configuration(self):
-        data = yaml.safe_load((ROOT / "cfg/post_increment.yml").read_text())
+        data = yaml.safe_load((ROOT / "cfg/XCoreVMem.yml").read_text())
         rules = data["models"]["XCoreVMem"]["riscv"]["post_increment_memory"]
         self.assertEqual(len(rules), 16)
         self.assertEqual({r["offset_kind"] for r in rules}, {"simm12", "register"})
@@ -152,7 +178,6 @@ class CoreVConfigurationTests(unittest.TestCase):
         ):
             runpy.run_path(str(ROOT.parent / "corev_demo.py"))
         self.assertNotIn(ROOT / "tests/compat/*.ll", run.call_args.args[0])
-        self.assertNotIn(ROOT / "cfg/post_increment.yml", run.call_args.args[0])
 
 
 if __name__ == "__main__":

@@ -1,0 +1,12 @@
+---
+tools:
+  pattern_gen:
+    # LLVM 21 parity port: 29625039690d4191351d77b0e9450daca7a95310.
+    ref: llvm-21.1.7-seal5-20261216
+patches:
+  - name: corev_llvm21_compat
+    target: llvm
+    stage: 0
+    priority: 0
+    file: ../patches/llvm21-corev-compat.patch
+    comment: LLVM 21 FP vector legalization, RV32D truncation and register-offset assembly

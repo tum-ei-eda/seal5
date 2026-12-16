@@ -88,20 +88,22 @@ and assembly/intrinsic checks are disabled here as well. The `alu_slet` and
 use the upstream `CV_SLE` and `CV_SLEU` names and mnemonics.
 
 The bit manipulation input wrapper supplies the missing standalone `RVI`
-import without modifying the pinned upstream descriptions. Both LLVM versions load `cfg/corev.yml` for shared arithmetic typing,
-capability features, memory normalization and immediate-branch patterns.
-`cfg/llvm22.yml` and `cfg/llvm23.yml` pin immutable PatternGen snapshots with
+import without modifying the pinned upstream descriptions. LLVM 21–23 load `cfg/corev.yml` for shared arithmetic typing,
+memory normalization and immediate-branch patterns. Model-specific capability
+features and generation profiles live in each `cfg/XCoreV*.yml` set file.
+`cfg/llvm21.yml`, `cfg/llvm22.yml` and `cfg/llvm23.yml` pin PatternGen snapshots with
 matching packed extraction, scalar canonicalization, rotate/min/max/comparison
 capabilities, splat handling, lane combines, and TableGen variant indexing.
 LLVM 23 additionally adapts the changed LLVM APIs and preserves computed
 scalar/vector bitcasts, including wrapping byte averages. Its feature-capacity
 patch remains necessary when importing into unmodified upstream LLVM.
-The register-offset assembly parser and multiply-mask cost patches apply to
-both versions through `corev.yml`; their `llvm22-` filenames are retained.
+LLVM 21 uses an adapted FP-vector/RV32D/register-offset compatibility patch.
+LLVM 22/23 retain the shared patches in `corev.yml`; the multiply-mask cost patch
+applies to all three versions.
 Other shared compatibility patches are skipped when the pinned dependency
-already contains the fix. Both use ordinary TableGen patterns, without
-direct GISel tables. The same source tests, including SIMD C tests, run for both
-versions.
+already contains the fix. All three use ordinary TableGen patterns by default.
+The same source tests, including SIMD C tests, are selected for all three versions.
+LLVM 21 still needs a full generated-compiler CI run after the source port.
 
 Generated rules receive `AddedComplexity = 1000`, as in the normalization
 and packed-SIMD examples, to expose their selection during validation. This
@@ -456,7 +458,7 @@ that coverage separately. Absence of post-increment memory forms is a separate
 instruction-selection question, not evidence that these compilation fixes failed.
 
 The LLVM 22/23 demo enables Seal5's native `riscv.post_increment_memory` contracts in
-`cfg/post_increment.yml`. These generate instruction metadata, SelectionDAG lowering/selection hooks,
+`cfg/XCoreVMem.yml`. These generate instruction metadata, SelectionDAG lowering/selection hooks,
 and GlobalISel combining, legality, register-bank and selection hooks; no CORE-V-specific post-increment compiler patch is
 required. The compatibility regression checks all eight immediate and eight
 register forms, native XCVmem, and disabled/RV64 configurations on LLVM 22/23.

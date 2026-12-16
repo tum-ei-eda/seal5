@@ -67,12 +67,10 @@ FILES = [
     EXAMPLES_DIR / "common" / "cfg" / "passes.yml",
     EXAMPLES_DIR / "common" / "cfg" / "git.yml",
 ]
-if LLVM_REF.startswith(("llvmorg-22.", "llvmorg-23.")):
+if LLVM_REF.startswith(("llvmorg-21.", "llvmorg-22.", "llvmorg-23.")):
     LLVM_MAJOR = LLVM_REF.removeprefix("llvmorg-").split(".")[0]
     FILES.append(EXAMPLES_DIR / "corev" / "cfg" / "corev.yml")
     FILES.append(EXAMPLES_DIR / "corev" / "tests" / "compat" / "*.ll")
-    FILES.append(EXAMPLES_DIR / "corev" / "cfg" / "dot.yml")
-    FILES.append(EXAMPLES_DIR / "corev" / "cfg" / "post_increment.yml")
     FILES.append(EXAMPLES_DIR / "corev" / "tests" / "simd" / "semantic-dot" / "*.ll")
     FILES.append(EXAMPLES_DIR / "corev" / "cfg" / f"llvm{LLVM_MAJOR}.yml")
     FILES.append(EXAMPLES_DIR / "corev" / "tests" / "simd" / "*.c")

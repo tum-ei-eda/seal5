@@ -9,6 +9,7 @@ models:
         set_name: XCoreVBitmanip
     extensions:
       XCoreVBitmanip:
+        backend_features: [FeatureSeal5Rotate32]
         # feature: XCVbitmanip
         # arch: xcvbitmanip
         version: "1.0"
@@ -16,6 +17,13 @@ models:
         vendor: true
     passes:
       overrides:
+        behav_to_pat:
+          generation_profiles:
+            - name: legalized
+              opt_level: 3
+              features: [+seal5-rotate32]
+            - name: baseline
+              opt_level: 3
         convert_models:
           prefix: "SEAL5_"
 intrinsics:
