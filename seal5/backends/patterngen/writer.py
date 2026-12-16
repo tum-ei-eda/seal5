@@ -23,6 +23,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import pandas as pd
 import yaml
 
+from seal5.tools.pattern_register_views import normalize_mixed_register_views
 from seal5.tools.pattern_metrics import instruction_metrics, aggregate, report_rows
 
 from seal5.tools import cdsl2llvm
@@ -331,6 +332,7 @@ def main():
                 if output_file.is_file():
                     if args.patterns:
                         contents = require_register_pair_feature(require_packed_simd_feature(output_file.read_text()))
+                        contents = normalize_mixed_register_views(contents)
                         if Seal5InstrAttribute.IS_BRANCH in attrs:
                             # Imported DAG patterns must never enter the GlobalISel tables.
                             contents = cdsl2llvm.lower_branch_patterns_to_riscv(contents)
