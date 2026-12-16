@@ -569,6 +569,7 @@ class LLVMOperationSetting(YAMLSettings):
     operands: Optional[List[str]] = None
     accumulating_instruction: Optional[str] = None
     accumulator: Optional[str] = None
+    vectorize: bool = False
 
 
 @dataclass

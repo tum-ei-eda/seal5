@@ -110,18 +110,21 @@ def generate(settings, instructions=None):
         name, opcode = node_name(mapping), node_opcode(mapping)
         if name not in seen:
             properties = "[SDNPCommutative]" if mapping.signedness[0] == mapping.signedness[1] else "[]"
-            nodes.append(f"""def {name} : SDNode<"RISCVISD::{opcode}",
+            nodes.append(
+                f"""def {name} : SDNode<"RISCVISD::{opcode}",
   SDTypeProfile<1, 2, [SDTCisVT<0, i32>, SDTCisSameAs<0, 1>, SDTCisSameAs<0, 2>]>, {properties}>;
 def {name}_oneuse : PatFrag<(ops node:$lhs, node:$rhs),
   ({name} node:$lhs, node:$rhs), [{{ return N->hasOneUse(); }}]>;
-""")
+"""
+            )
             seen.add(name)
         if "dagisel" not in mapping.selectors:
             continue
         exts = ["ISD::SIGN_EXTEND" if sign == "signed" else "ISD::ZERO_EXTEND" for sign in mapping.signedness]
         lanes, width = mapping.lanes, mapping.lane_width
         condition = f"Subtarget.{predicate[0].lower() + predicate[1:]}()"
-        cases.append(f"""    if ({condition} && Product.getValueType() == MVT::v{lanes}i32) {{
+        cases.append(
+            f"""    if ({condition} && Product.getValueType() == MVT::v{lanes}i32) {{
       SDValue A = Product.getOperand(0), B = Product.getOperand(1);
       // Multiplication is commutative even for a mixed signedness contract.
       for (unsigned Order = 0; Order != 2; ++Order) {{
@@ -136,7 +139,8 @@ def {name}_oneuse : PatFrag<(ops node:$lhs, node:$rhs),
         }}
         std::swap(A, B);
       }}
-    }}""")
+    }}"""
+        )
     if not entries:
         return {}
     combine = (
@@ -157,7 +161,10 @@ def {name}_oneuse : PatFrag<(ops node:$lhs, node:$rhs),
 
     gisel_entries = [(m, p) for m, p in entries if "gisel" in m.selectors]
     gisel = generate_gisel(gisel_entries, instructions if instructions is not None else instruction_map(settings))
+    from seal5.dot_tti import generate as generate_tti
+
     return {
+        "tti": generate_tti(entries),
         "gisel": gisel,
         "nodes": "\n".join(nodes),
         "combine": combine,
@@ -240,6 +247,9 @@ def patched_files(root, payload):
                 "      }, 1).lower();\n",
             )
         files[path] = src
+    from seal5.dot_tti import patched_files as tti_files
+
+    files.update(tti_files(root, payload.get("tti", [])))
     return files
 
 

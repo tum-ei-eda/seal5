@@ -4,6 +4,7 @@ models:
     riscv:
       operations:
       - operation: dot
+        vectorize: true
         type: i32
         instruction: SEAL5_CV_DOTSP_B
         set_name: XCoreVSimd
@@ -21,6 +22,7 @@ models:
         accumulating_instruction: SEAL5_CV_SDOTSP_B
         accumulator: rd
       - operation: dot
+        vectorize: true
         type: i32
         instruction: SEAL5_CV_DOTUP_B
         set_name: XCoreVSimd
@@ -38,6 +40,7 @@ models:
         accumulating_instruction: SEAL5_CV_SDOTUP_B
         accumulator: rd
       - operation: dot
+        vectorize: true
         type: i32
         instruction: SEAL5_CV_DOTSP_H
         set_name: XCoreVSimd
@@ -55,6 +58,7 @@ models:
         accumulating_instruction: SEAL5_CV_SDOTSP_H
         accumulator: rd
       - operation: dot
+        vectorize: true
         type: i32
         instruction: SEAL5_CV_DOTUP_H
         set_name: XCoreVSimd
