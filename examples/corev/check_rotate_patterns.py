@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """Check that rotate identity variants require the matching guard and value."""
+
 import argparse
 from pathlib import Path
 import re

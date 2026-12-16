@@ -270,3 +270,18 @@ def parse_cond(cond, settings=None):
     locals_ = {"settings": settings} if settings is not None else {}
     res = eval(cond, {"__builtins__": {}}, locals_)
     return res
+
+
+def worker_count(value):
+    """Resolve an explicit worker count or the CPUs available to this process."""
+    if value == "auto":
+        try:
+            return max(1, len(os.sched_getaffinity(0)))
+        except AttributeError:
+            return max(1, multiprocessing.cpu_count())
+    if isinstance(value, bool):
+        raise ValueError("Worker count must be a positive integer or auto")
+    count = int(value)
+    if count < 1:
+        raise ValueError("Worker count must be positive")
+    return count

@@ -1,5 +1,16 @@
 # Full CORE-V example (LLVM 22 and LLVM 23)
 
+## Assembly aliases
+
+The demo loads [cfg/aliases.yml](cfg/aliases.yml). It accepts `seal5.cv.mulu`,
+`seal5.cv.mulhhu`, `seal5.cv.muls` and `seal5.cv.mulhhs` as their corresponding
+normalizing multiply with `Is3 = 0`, and `seal5.cv.slet`/`seal5.cv.sletu` as
+spellings of `seal5.cv.sle`/`seal5.cv.sleu`. Feature and RV32 restrictions follow
+the canonical instructions. The multiply aliases use `emit_priority: 0`, keeping
+canonical disassembly and compiler output for the existing selection checks.
+Set a positive priority to prefer the short spelling when printing.
+See [assembly alias configuration](../../docs/assembly-aliases.rst) for the schema.
+
 ## Embench execution
 
 The [CDSL review and regeneration notes](review/README.md) describe the tested
@@ -46,14 +57,28 @@ directory, alongside `results.json` and `report.md`.
 Run from the repository root with the Python environment activated:
 
 ```sh
-LLVM_REF=llvmorg-22.1.8 SEAL5_NUM_THREADS=1 CCACHE=1 \
+LLVM_REF=llvmorg-22.1.8 CCACHE=1 \
 BUILD_CONFIG=release_assertions IGNORE_ERROR=1 TEST=1 INSTALL=0 DEPLOY=0 EXPORT=0 \
 DEST=/tmp/seal5_llvm_corev_llvm22 python examples/corev_demo.py
 ```
 
 Use `LLVM_REF=llvmorg-23.1.3` and a separate destination such as
 `DEST=/tmp/seal5_llvm_corev_llvm23` for LLVM 23. Keep the LLVM 22 build and
-benchmark artifacts separate when comparing versions.
+benchmark artifacts separate when comparing versions. `SEAL5_NUM_THREADS=1` is
+not required for correctness: settings updates use atomic file replacement.
+Set the thread count to suit the available resources.
+
+Resume testing an existing build with a progress display:
+
+```sh
+python -m seal5.cli.main --dir /tmp/seal5_llvm_corev_llvm22 test --progress --ignore-error
+```
+
+The display counts completed tests and names the most recently completed test. Use
+`--progress rich` for the Rich display or `--progress none` to disable it.
+`SEAL5_PROGRESS` and `logging.progress` also apply to testing; the CLI flag
+has priority. Directory inputs contribute all tests discovered by lit.
+
 
 The example includes 310 instruction descriptions from XCoreVAlu, XCoreVBitmanip,
 XCoreVMac, XCoreVSimd, XCoreVMem and XCoreVBranchImmediate. Hardware loops
@@ -65,10 +90,16 @@ use the upstream `CV_SLE` and `CV_SLEU` names and mnemonics.
 The bit manipulation input wrapper supplies the missing standalone `RVI`
 import without modifying the pinned upstream descriptions. Both LLVM versions load `cfg/corev.yml` for shared arithmetic typing,
 capability features, memory normalization and immediate-branch patterns.
-`cfg/llvm22.yml` and `cfg/llvm23.yml` select their packed-SIMD PatternGen branch
-and version-specific rotate, min/max and comparison patches. LLVM 23 also
-raises subtarget feature capacity to fit the full generated target. Portable patches
-retain their existing filenames. Both use ordinary TableGen patterns, without
+`cfg/llvm22.yml` and `cfg/llvm23.yml` pin immutable PatternGen snapshots with
+matching packed extraction, scalar canonicalization, rotate/min/max/comparison
+capabilities, splat handling, lane combines, and TableGen variant indexing.
+LLVM 23 additionally adapts the changed LLVM APIs and preserves computed
+scalar/vector bitcasts, including wrapping byte averages. Its feature-capacity
+patch remains necessary when importing into unmodified upstream LLVM.
+The register-offset assembly parser and multiply-mask cost patches apply to
+both versions through `corev.yml`; their `llvm22-` filenames are retained.
+Other shared compatibility patches are skipped when the pinned dependency
+already contains the fix. Both use ordinary TableGen patterns, without
 direct GISel tables. The same source tests, including SIMD C tests, run for both
 versions.
 
@@ -103,12 +134,13 @@ GlobalISel; GlobalISel fallback is disabled in those tests.
 The CoreDSL sources import `RVI.core_desc` through the common base lookup
 path. The memory descriptions use byte ranges for halfword/word accesses;
 casting a single `MEM[address]` byte would describe a different operation.
-LLVM 23 validation is a separate follow-up.
+The LLVM 23 snapshot passes targeted generator and backend regressions; full
+demo validation remains a separate CI run.
 
 The checked-in compatibility patch supplies packed operation capabilities
 and scalar fallbacks when the downloaded PatternGen branch predates them.
 It is skipped when the dependency already defines `FeatureGPR32VAdd`.
-The register-offset assembly parser patch is also required on LLVM 22.
+The register-offset assembly parser patch is required on both LLVM versions.
 
 ## LLVM 22 validation
 
@@ -336,10 +368,10 @@ python examples/corev/check_mac_semantics.py \
 
 ## Packed comparison patterns
 
-The LLVM 22 configuration enables `FeatureGPR32VCmp` through the generated
+Both LLVM configurations enable `FeatureGPR32VCmp` through the generated
 XCoreVSimd feature. Its `gpr32v-cmp` switch preserves byte and halfword integer
 comparisons during legalization. Disable it explicitly to use scalar expansion:
-`-mattr=+m,+xcorevsimd,-gpr32v-cmp`. LLVM 23 remains a separate follow-up.
+`-mattr=+m,+xcorevsimd,-gpr32v-cmp`.
 
 All 60 register, scalar-broadcast, and immediate-broadcast comparison forms now
 extract vector patterns. Byte rules use `v4i8` and `GPR32V4`; halfword rules use
@@ -393,3 +425,41 @@ python examples/corev/check_simd_comparison_semantics.py \
   "$DEST/.seal5/temp/XCoreVSimd/XCoreVSimd" \
   --pattern-gen "$DEST/.seal5/build/release_assertions/bin/pattern-gen"
 ```
+
+Run test paths concurrently with a bounded worker count:
+
+```sh
+python -m seal5.cli.main --dir /tmp/seal5_llvm_corev_llvm22 test --parallel 8 --progress --ignore-error
+```
+
+`--parallel N` (or `-j N`) defaults to one worker. All test paths are passed
+to one lit invocation, which manages its own worker pool and updates shared
+suite timing caches once. Progress counts completed tests using lit's discovered
+total, including tests inside directory inputs. Result summaries are sorted by name.
+
+The shared LLVM 22/23 patches also include the RV32D GlobalISel `G_TRUNC`
+repair from `llvm-corev-20261211` commit `2e3fb004991b`: an `s64` load stays
+in a 64-bit FP bank, and its low word is transferred with `fmv.x.w` without
+requiring Zfa. `tests/compat/rv32d-truncate-load.ll` exercises this with strict
+GlobalISel and machine-instruction verification. This fixes a register-bank
+assertion; it does not add support for the remaining FP/vector legalizer gaps.
+
+A separate shared legalizer patch scalarizes fixed-vector FP arithmetic and
+ordered FP reductions. The reduction regression checks the initial accumulator
+and each lane's addition in sequence for both float and double; the arithmetic
+regressions check scalar FP instructions, including fused multiply-add, signed
+and unsigned conversions, comparisons, negation, and width conversions, for
+2- and 4-lane vectors. These tests use strict GlobalISel with machine verification.
+For benchmark sweeps, keep `global_isel.abort=1` when measuring GlobalISel support;
+use `global_isel.abort=2` only when SelectionDAG fallback is allowed and report
+that coverage separately. Absence of post-increment memory forms is a separate
+instruction-selection question, not evidence that these compilation fixes failed.
+
+The LLVM 22/23 demo enables Seal5's native `riscv.post_increment_memory` contracts in
+`cfg/post_increment.yml`. These generate instruction metadata, SelectionDAG lowering/selection hooks,
+and GlobalISel combining, legality, register-bank and selection hooks; no CORE-V-specific post-increment compiler patch is
+required. The compatibility regression checks all eight immediate and eight
+register forms, native XCVmem, and disabled/RV64 configurations on LLVM 22/23.
+The GlobalISel regression exercises all sixteen forms with fallback disabled,
+along with unsafe-combination and immediate-boundary checks. These are compiler
+regressions; benchmark runtime correctness still requires execution tests. See `docs/post_increment_memory.rst` for the contract.

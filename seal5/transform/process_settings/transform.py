@@ -16,6 +16,7 @@ from copy import deepcopy
 
 from seal5.settings import Seal5Settings, ExtensionsSettings, RISCVSettings
 from seal5.model import Seal5InstSetAttribute
+from seal5.assembly_aliases import resolve_assembly_aliases
 from seal5.model_utils import load_model, dump_model
 
 from seal5.logging import Logger
@@ -117,6 +118,7 @@ def run(args):
         else:
             set_def.settings.merge(ext_settings, overwrite=True, inplace=True)
 
+    resolve_assembly_aliases(model_obj)
     dump_model(model_obj, out_path)
 
 

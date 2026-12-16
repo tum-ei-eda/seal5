@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """Compatibility entry point for the RV32 register-pair example."""
+
 from pathlib import Path
 import runpy
 

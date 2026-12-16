@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Lower declared XP views to shared X storage for architectural exports."""
+
 from copy import deepcopy
 from m2isar.metamodel import arch, behav
 from m2isar.metamodel.type_info import PrimitiveType, TypeKind

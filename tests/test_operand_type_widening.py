@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Widening immediate expressions must not change their encoding types."""
+
 import unittest
 
 from m2isar.metamodel import arch, behav

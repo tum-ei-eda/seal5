@@ -19,6 +19,8 @@
 """Settings module for seal5."""
 
 import logging
+import os
+import tempfile
 from pathlib import Path
 from dataclasses import dataclass, field, asdict, fields, replace
 from typing import List, Union, Optional, Dict
@@ -216,8 +218,20 @@ class YAMLSettings:  # TODO: make abstract
     def to_yaml_file(self, path: Path):
         """Write settings to YAML file."""
         text = self.to_yaml()
-        with open(path, "w", encoding="utf-8") as file:
-            file.write(text)
+        path = Path(path)
+        temporary = None
+        try:
+            # Parallel passes read this file in subprocesses. Publish a complete
+            # snapshot with a same-directory rename instead of truncating it.
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=path.parent, prefix=f".{path.name}.", delete=False
+            ) as file:
+                temporary = Path(file.name)
+                file.write(text)
+            os.replace(temporary, path)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
 
     def merge(self, other: "YAMLSettings", overwrite: bool = False, inplace: bool = False):
         """Merge two instances of YAMLSettings."""
@@ -524,6 +538,10 @@ class RISCVLegalizerSetting(YAMLSettings):
     name: Optional[Union[str, List[str]]] = None
     types: Optional[Union[str, List[str]]] = None
     onlyif: Optional[Union[str, List[str]]] = None
+    action: str = "legal"
+    xlen: Optional[int] = None
+    gisel_min_scalar: bool = False
+    canonicalize_rotates: bool = False
 
 
 @dataclass
@@ -531,6 +549,39 @@ class RISCVLegalizerSettings(YAMLSettings):
     """Seal5 riscv legalizer settings."""
 
     ops: Optional[List[RISCVLegalizerSetting]] = None
+
+
+@dataclass
+class LLVMOperationSetting(YAMLSettings):
+    """Explicit semantic contract between an instruction and a standard operation."""
+
+    operation: str
+    type: str
+    instruction: str
+    set_name: str
+    selectors: List[str] = field(default_factory=lambda: ["dagisel", "gisel"])
+    lanes: Optional[int] = None
+    lane_width: Optional[int] = None
+    signedness: Optional[List[str]] = None
+    operands: Optional[List[str]] = None
+    accumulating_instruction: Optional[str] = None
+    accumulator: Optional[str] = None
+
+
+@dataclass
+class PostIncrementMemorySetting(YAMLSettings):
+    """Explicit RV32 scalar memory/writeback contract for SelectionDAG."""
+
+    instruction: str
+    set_name: str
+    kind: str  # load or store
+    memory_bits: int
+    value: str
+    base: str
+    writeback: str
+    offset: str
+    offset_kind: str  # simm12 or register
+    extension: str = "none"  # none, sign, zero (loads only)
 
 
 @dataclass
@@ -547,6 +598,8 @@ class RISCVSettings(YAMLSettings):
     # options: see ttiimpl_notes.txt
     # TODO: processor/pipeline/mcpu/tune -> ProcessorSettings
     legalization: Optional[Dict[str, RISCVLegalizerSettings]] = None
+    operations: Optional[List[LLVMOperationSetting]] = None
+    post_increment_memory: Optional[List[PostIncrementMemorySetting]] = None
 
 
 @dataclass
@@ -758,6 +811,29 @@ class SchedulingSettings(YAMLSettings):
 
 
 @dataclass
+class InstructionAliasSettings(YAMLSettings):
+    set_name: str
+    target: str
+    mnemonic: str
+    operands: List[str]
+    fixed: Dict[str, int] = field(default_factory=dict)
+    emit_priority: int = 1
+
+
+@dataclass
+class MnemonicAliasSettings(YAMLSettings):
+    set_name: str
+    target: str
+    mnemonic: str
+
+
+@dataclass
+class AssemblySettings(YAMLSettings):
+    instruction_aliases: List[InstructionAliasSettings] = field(default_factory=list)
+    mnemonic_aliases: List[MnemonicAliasSettings] = field(default_factory=list)
+
+
+@dataclass
 class Seal5Settings(YAMLSettings):
     """Seal5 settings."""
 
@@ -780,6 +856,7 @@ class Seal5Settings(YAMLSettings):
     tools: Optional[ToolsSettings] = None
     metrics: list = field(default_factory=list)
     intrinsics: Optional[IntrinsicsSettings] = None
+    assembly: Optional[AssemblySettings] = None
     lookup_paths: Optional[List[str]] = None
     scheduling: Optional[SchedulingSettings] = None
 
@@ -812,6 +889,7 @@ class Seal5Settings(YAMLSettings):
         )
         self.intrinsics = IntrinsicsSettings()
         self.scheduling = None
+        self.assembly = AssemblySettings()
         self.lookup_paths = []
 
     def save(self, dest: Optional[Path] = None):
@@ -871,8 +949,9 @@ class Seal5Settings(YAMLSettings):
         return Path(self.build_dir)
 
     def get_llvm_build_dir(self, config: Optional[str] = None, fallback: bool = True, check: bool = False):
-        if config is None:
-            # check if default_exists
+        """Resolve the requested config, allowing discovery only for an implicit default."""
+        use_default = config is None
+        if use_default:
             assert self.llvm is not None
             config = self.llvm.default_config
 
@@ -882,10 +961,9 @@ class Seal5Settings(YAMLSettings):
 
         if not llvm_build_dir.is_dir():
             assert fallback, f"LLVM build dir {llvm_build_dir} does not exist and fallback is disabled."
-            # Look for non-empty subdirs for .seal5/build
-            candidates = [f for f in self._build_dir.iterdir() if f.is_dir() and any(f.iterdir())]
-            if len(candidates) > 0:
-                llvm_build_dir = candidates[0]
+            if use_default and self._build_dir.is_dir():
+                candidates = (path for path in self._build_dir.iterdir() if path.is_dir() and any(path.iterdir()))
+                llvm_build_dir = next(candidates, llvm_build_dir)
         if check:
             assert llvm_build_dir.is_dir(), f"LLVM build dir does not exist: {llvm_build_dir}"
         return llvm_build_dir

@@ -50,7 +50,7 @@ def add_wrapper_options(parser):
         "--report-dir",
         type=str,
         default=REPORT_DIR,
-        help="Directory for generated reports (default: .seal5/reports)",
+        help="Directory for generated reports (default: REPORT_DIR or <meta_dir>/reports)",
     )
     wrapper_parser.add_argument("-I", dest="includes", action="append", default=None, help="Extra include directories")
 

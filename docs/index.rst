@@ -19,7 +19,14 @@ Welcome to Seal5's documentation!
    readme
    seal5-diagrams
    packed-simd
+   packed-dot
+   legalization
+   post_increment_memory
+   tablegen_output
+   source_size_reporting
+   ci_performance
    gnu-toolchain
+   assembly-aliases
 
 
 Indices and tables
@@ -28,3 +35,8 @@ Indices and tables
 * :ref:`genindex`
 * :ref:`modindex`
 * :ref:`search`
+
+.. toctree::
+   :maxdepth: 1
+
+   pattern-generation-profiles

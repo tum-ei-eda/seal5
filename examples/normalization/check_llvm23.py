@@ -17,6 +17,18 @@ import re
 import subprocess
 
 
+def check_condition_immediate(source, operand, width, signed):
+    """Check encoded width and signed casts across M2-ISA-R writer versions."""
+    sign = "signed" if signed else "unsigned"
+    if not re.search(rf"\b{sign}\s*<\s*{width}\s*>\s+{re.escape(operand)}\b", source):
+        raise AssertionError(f"{operand}: condition immediate lost its {sign}<{width}> type")
+    behavior = source.split("behavior:", 1)[1]
+    # M2-ISA-R 0.1.7 preserves signedness-only casts as (signed), whereas
+    # 0.1.6 prints their inferred width. Both sign-extend this typed operand.
+    if signed and not re.search(rf"\(\s*signed\s*(?:<\s*{width}\s*>)?\s*\)\s*\(\s*{re.escape(operand)}\s*\)", behavior):
+        raise AssertionError(f"{operand}: condition immediate lost its signed cast")
+
+
 def check(directory, config="release_assertions"):
     meta = Path(directory) / ".seal5"
     executable = meta / "build" / config / "bin" / "pattern-gen"
@@ -119,9 +131,7 @@ def check(directory, config="release_assertions"):
             raise AssertionError(f"{branch}: missing typed condition immediate or comparison predicate")
         if f"bb:${destination}" not in pattern:
             raise AssertionError(f"{branch}: condition immediate was confused with the destination")
-        behavior = source.split("behavior:", 1)[1]
-        if signed and f"(signed<{width}>)({operand})" not in behavior:
-            raise AssertionError(f"{branch}: condition immediate lost its signed cast")
+        check_condition_immediate(source, operand, width, signed)
         results.append(
             {
                 "instruction": instruction,

@@ -14,6 +14,7 @@ import argparse
 import logging
 import pathlib
 
+from m2isar.metamodel import behav
 from m2isar.metamodel.code_info import CodeInfoBase
 from m2isar.metamodel.utils.expr_preprocessor import process_attributes, process_functions, process_instructions
 
@@ -23,6 +24,15 @@ from seal5.model_utils import load_model, dump_model
 from seal5.logging import Logger
 
 logger = Logger("transform.converter")
+
+
+def normalize_source_loops(model_obj):
+    """Keep Seal5's canonical loop contract across M2-ISA-R versions."""
+    if hasattr(behav, "WhileLoop"):
+        from m2isar.transforms.desugar_loops import desugar_loops
+
+        desugar_loops(model_obj)
+    return model_obj
 
 
 def convert_attrs(attrs, base):
@@ -61,7 +71,7 @@ def run(args):
     out_path = (top_level.parent / top_level.stem) if args.output is None else args.output
 
     # load model
-    model_obj = load_model(top_level, compat=True)
+    model_obj = normalize_source_loops(load_model(top_level, compat=True))
     sets = model_obj.sets
     assert len(sets) > 0, "No sets found in model"
 
@@ -78,6 +88,7 @@ def run(args):
 
     for set_name, set_def in sets.items():
         logger.info("replacing set %s", set_name)
+        assembly_targets = {}
         # Constraint extraction removes traps from the compiler behavior. Keep
         # an independent source snapshot for architectural exports of XP views.
         pair_source = None
@@ -86,10 +97,12 @@ def run(args):
             pair_source = deepcopy({key: getattr(set_def, key) for key in keys})
             pair_operations = deepcopy({enc: instr.operation for enc, instr in set_def.instructions.items()})
         for enc, instr_def in set_def.instructions.items():
+            source_name = instr_def.name
             if args.prefix:
                 instr_def.name = f"{args.prefix.upper()}{instr_def.name}"
                 prefix_ = args.prefix.lower().replace("_", ".")
                 instr_def.mnemonic = f"{prefix_}{instr_def.mnemonic}"
+            assembly_targets[source_name] = instr_def.name
             set_def.instructions[enc] = seal5_model.Seal5Instruction(
                 instr_def.name,
                 convert_attrs(instr_def.attributes, base=seal5_model.Seal5InstrAttribute),
@@ -128,6 +141,10 @@ def run(args):
         sets[set_name].attributes = convert_attrs(
             getattr(set_def, "attributes", {}), base=seal5_model.Seal5InstSetAttribute
         )
+        # Retain identities before filtering so aliases can distinguish a typo
+        # from a deliberately filtered target and follow conversion prefixes.
+        sets[set_name].assembly_targets = assembly_targets
+        sets[set_name].assembly_prefix = args.prefix.lower().replace("_", ".")
 
     new_model_obj = seal5_model.Seal5Model(seal5_model.SEAL5_METAMODEL_VERSION, {}, sets, CodeInfoBase.database)
     dump_model(new_model_obj, out_path)

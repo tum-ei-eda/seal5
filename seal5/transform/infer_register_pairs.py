@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Recognize complete RV32 pair reads and safe adjacent pair writes."""
+
 from m2isar.metamodel import behav
 from seal5.transform.explicit_names import ExplicitNames
 from seal5.transform.normalize_register_pairs import NormalizeRegisterPairs

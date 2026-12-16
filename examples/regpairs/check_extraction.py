@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """Check pair extraction, including arithmetic expressions that must not match."""
+
 import argparse
 import json
 from pathlib import Path

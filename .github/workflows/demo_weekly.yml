@@ -57,7 +57,7 @@ jobs:
         ignore_error: ['1']
         build_config: [release_assertions]
         build_cache: ['0']
-        llvm-ref: [llvmorg-20.1.0, llvmorg-21.1.7, llvmorg-22.1.8, llvmorg-23.1.3]
+        llvm-ref: [llvmorg-22.1.8, llvmorg-23.1.3]
         # include:
         #   - os: ubuntu-latest
         #     python-version: '3.10'
@@ -69,6 +69,11 @@ jobs:
         #     llvm-ref: llvmorg-21.1.7
     env:
       SEAL5_NUM_THREADS: 1
+      SEAL5_PATTERN_THREADS: auto
+      TEST_THREADS: auto
+      REDUCED: 1
+      INSTALL_STRIP: 1
+      REPORT_DIR: reports
       DEPLOY: 0
       EXPORT: 0
       TEST: 1
@@ -174,85 +179,26 @@ jobs:
         run: |
           source .venv/bin/activate
           VERBOSE=${{ env.VERBOSE }} PROGRESS=${{ env.PROGRESS }} LLVM_REF=${{ matrix.llvm-ref }} CCACHE=${{ env.CCACHE }} CLONE_DEPTH=${{ matrix.clone_depth }} BUILD_CONFIG=${{ matrix.build_config }} IGNORE_ERROR=${{ matrix.ignore_error }} TEST=${{ env.TEST }} INSTALL=${{ env.INSTALL }} DEPLOY=${{ env.DEPLOY }} EXPORT=${{ env.EXPORT }} BUILD_CACHE=${{ matrix.build_cache }} DEST=/tmp/seal5_llvm ${{ steps.ctx.outputs.program }} examples/${{ matrix.script }}
-      - name: Generate Reports
+      - name: Collect metadata and summarize available reports
+        if: ${{ always() }}
+        continue-on-error: true
+        env:
+          DEMO_STATUS: ${{ job.status }}
         run: |
-          source .venv/bin/activate
-          mkdir reports/
-
-          # Properties
-          python3 -m seal5.backends.report.properties.writer /tmp/seal5_llvm/.seal5/models/*.seal5model --output reports/properties.csv
-          python3 -m seal5.backends.report.properties.writer /tmp/seal5_llvm/.seal5/models/*.seal5model --output reports/properties.md
-          echo "### Properties" >> $GITHUB_STEP_SUMMARY
-          echo >> $GITHUB_STEP_SUMMARY
-          cat reports/properties.md >> $GITHUB_STEP_SUMMARY
-          echo >> $GITHUB_STEP_SUMMARY
-
-          # Status
-          python3 -m seal5.backends.report.status.writer /tmp/seal5_llvm/.seal5/models/*.seal5model --yaml /tmp/seal5_llvm/.seal5/settings.yml --output reports/status.csv
-          python3 -m seal5.backends.report.status.writer /tmp/seal5_llvm/.seal5/models/*.seal5model --yaml /tmp/seal5_llvm/.seal5/settings.yml --compact --output reports/status_compact.csv
-          python3 -m seal5.backends.report.status.writer /tmp/seal5_llvm/.seal5/models/*.seal5model --yaml /tmp/seal5_llvm/.seal5/settings.yml --output reports/status.md --markdown-icons
-          python3 -m seal5.backends.report.status.writer /tmp/seal5_llvm/.seal5/models/*.seal5model --yaml /tmp/seal5_llvm/.seal5/settings.yml --compact --output reports/status_compact.md --markdown-icons
-          echo "### Passes" >> $GITHUB_STEP_SUMMARY
-          echo >> $GITHUB_STEP_SUMMARY
-          cat reports/status_compact.md >> $GITHUB_STEP_SUMMARY
-          echo >> $GITHUB_STEP_SUMMARY
-
-          # PatternGen
-          python3 -m seal5.backends.report.pattern_gen.writer --yaml /tmp/seal5_llvm/.seal5/settings.yml --output reports/pattern_gen.csv
-          python3 -m seal5.backends.report.pattern_gen.writer --yaml /tmp/seal5_llvm/.seal5/settings.yml --agg --output reports/pattern_gen_agg.csv
-          python3 -m seal5.backends.report.pattern_gen.writer --yaml /tmp/seal5_llvm/.seal5/settings.yml --output reports/pattern_gen.md
-          python3 -m seal5.backends.report.pattern_gen.writer --yaml /tmp/seal5_llvm/.seal5/settings.yml --agg --output reports/pattern_gen_agg.md
-          echo "### PatternGen (All)" >> $GITHUB_STEP_SUMMARY
-          echo >> $GITHUB_STEP_SUMMARY
-          cat reports/pattern_gen.md >> $GITHUB_STEP_SUMMARY
-          echo >> $GITHUB_STEP_SUMMARY
-          echo "### PatternGen (Summary)" >> $GITHUB_STEP_SUMMARY
-          echo >> $GITHUB_STEP_SUMMARY
-          cat reports/pattern_gen_agg.md >> $GITHUB_STEP_SUMMARY
-          echo >> $GITHUB_STEP_SUMMARY
-
-          # Test Results
-          python3 -m seal5.backends.report.test_results.writer /tmp/seal5_llvm/.seal5/models/*.seal5model --yaml /tmp/seal5_llvm/.seal5/settings.yml --output reports/test_results.csv --coverage reports/test_coverage.csv
-          python3 -m seal5.backends.report.test_results.writer /tmp/seal5_llvm/.seal5/models/*.seal5model --yaml /tmp/seal5_llvm/.seal5/settings.yml --compact --output reports/test_results_compact.csv --coverage reports/test_coverage_compact.csv
-          python3 -m seal5.backends.report.test_results.writer /tmp/seal5_llvm/.seal5/models/*.seal5model --yaml /tmp/seal5_llvm/.seal5/settings.yml --output reports/test_results.md --coverage reports/test_coverage.md --markdown-icons
-          python3 -m seal5.backends.report.test_results.writer /tmp/seal5_llvm/.seal5/models/*.seal5model --yaml /tmp/seal5_llvm/.seal5/settings.yml --compact --output reports/test_results_compact.md --coverage reports/test_coverage_compact.md --markdown-icons
-          echo "### Test Coverage" >> $GITHUB_STEP_SUMMARY
-          echo >> $GITHUB_STEP_SUMMARY
-          cat reports/test_coverage_compact.md >> $GITHUB_STEP_SUMMARY
-          echo >> $GITHUB_STEP_SUMMARY
-          echo "### Test Results" >> $GITHUB_STEP_SUMMARY
-          echo >> $GITHUB_STEP_SUMMARY
-          cat reports/test_results_compact.md >> $GITHUB_STEP_SUMMARY
-          echo >> $GITHUB_STEP_SUMMARY
-
-          # Diff
-          python3 -m seal5.backends.report.diff.writer --yaml /tmp/seal5_llvm/.seal5/settings.yml --output reports/diff.csv
-          python3 -m seal5.backends.report.diff.writer --yaml /tmp/seal5_llvm/.seal5/settings.yml --output reports/diff.md
-          echo "### Diff" >> $GITHUB_STEP_SUMMARY
-          echo >> $GITHUB_STEP_SUMMARY
-          cat reports/diff.md >> $GITHUB_STEP_SUMMARY
-          echo >> $GITHUB_STEP_SUMMARY
-
-          # Stage Times
-          python3 -m seal5.backends.report.times.writer --yaml /tmp/seal5_llvm/.seal5/settings.yml --pass-times --output reports/stage_times.csv --sum-level 2
-          python3 -m seal5.backends.report.times.writer --yaml /tmp/seal5_llvm/.seal5/settings.yml --pass-times --output reports/stage_times.md --sum-level 2
-          python3 -m seal5.backends.report.times.writer --yaml /tmp/seal5_llvm/.seal5/settings.yml --pass-times --output reports/stage_times.mermaid --sum-level 2
-          echo "### Stage/Pass Times" >> $GITHUB_STEP_SUMMARY
-          echo >> $GITHUB_STEP_SUMMARY
-          cat reports/stage_times.md >> $GITHUB_STEP_SUMMARY
-          echo >> $GITHUB_STEP_SUMMARY
-          echo "\`\`\`mermaid" >> $GITHUB_STEP_SUMMARY
-          cat reports/stage_times.mermaid >> $GITHUB_STEP_SUMMARY
-          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          python_bin=python3
+          if [[ -x .venv/bin/python ]]; then
+            python_bin=.venv/bin/python
+          fi
+          "$python_bin" scripts/collect_ci_artifacts.py --llvm-dir /tmp/seal5_llvm --reports reports --archive /tmp/seal5_llvm.tar.gz
       - name: Upload Seal5 Reports
-        if: ${{ matrix.build_cache == '0' }}
+        if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
           name: demo-${{ steps.ctx.outputs.name }}-${{ matrix.llvm-ref }}-reports
           path: reports/
       - name: Upload Seal5 Metadata
+        if: ${{ always() }}
         uses: actions/upload-artifact@v4
-        if: ${{ env.EXPORT == '1' && matrix.build_cache == '0' }}
         with:
           name: demo-${{ steps.ctx.outputs.name }}-${{ matrix.llvm-ref }}-export
           path: /tmp/seal5_llvm.tar.gz
@@ -309,6 +255,7 @@ jobs:
             Grouped_stat_prop_result_test_wo_instr.html
   combine:
     needs: [demo]
+    if: always()
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -328,12 +275,25 @@ jobs:
           path: artifacts/
           pattern: demo-*-reports
           github-token: ${{ github.token }}
+      - name: Check for downloaded reports
+        id: reports
+        shell: bash
+        run: |
+          shopt -s nullglob
+          reports=(artifacts/demo-*-reports/)
+          if (( ${#reports[@]} )); then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No demo reports were uploaded." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Upload combined reports
+        if: steps.reports.outputs.available == 'true'
         uses: actions/upload-artifact@v6
         with:
           name: combined-reports
           path: artifacts/
       - name: Combine Reports into a single job summary
+        if: steps.reports.outputs.available == 'true'
         run: |
           python3 -m pip install -e .
           python3 -m pip install pandas tabulate

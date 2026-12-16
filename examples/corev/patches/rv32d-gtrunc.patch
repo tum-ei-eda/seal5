@@ -1,0 +1,65 @@
+diff --git a/llvm/lib/Target/RISCV/GISel/RISCVInstructionSelector.cpp b/llvm/lib/Target/RISCV/GISel/RISCVInstructionSelector.cpp
+index 6dba77a1133a..35f989583711 100644
+--- a/llvm/lib/Target/RISCV/GISel/RISCVInstructionSelector.cpp
++++ b/llvm/lib/Target/RISCV/GISel/RISCVInstructionSelector.cpp
+@@ -1155,9 +1155,17 @@ bool RISCVInstructionSelector::select(MachineInstr &MI) {
+   case TargetOpcode::G_ANYEXT:
+   case TargetOpcode::G_PTRTOINT:
+   case TargetOpcode::G_INTTOPTR:
+-  case TargetOpcode::G_TRUNC:
+   case TargetOpcode::G_FREEZE:
+     return selectCopy(MI);
++  case TargetOpcode::G_TRUNC:
++    if (!STI.is64Bit() && STI.hasStdExtD() &&
++        MRI->getType(MI.getOperand(1).getReg()) == LLT::scalar(64) &&
++        isRegInFprb(MI.getOperand(1).getReg()) &&
++        isRegInGprb(MI.getOperand(0).getReg())) {
++      MI.setDesc(TII.get(RISCV::FMV_X_W_FPR64));
++      return constrainSelectedInstRegOperands(MI, TII, TRI, RBI);
++    }
++    return selectCopy(MI);
+   case TargetOpcode::G_BITCAST:
+     // return selectCopy2(I, TII, MRI, TRI, RBI);
+     return selectCopy(MI);
+diff --git a/llvm/lib/Target/RISCV/GISel/RISCVRegisterBankInfo.cpp b/llvm/lib/Target/RISCV/GISel/RISCVRegisterBankInfo.cpp
+index 0a7d66ea49de..3cf6d1a90ded 100644
+--- a/llvm/lib/Target/RISCV/GISel/RISCVRegisterBankInfo.cpp
++++ b/llvm/lib/Target/RISCV/GISel/RISCVRegisterBankInfo.cpp
+@@ -584,6 +584,17 @@ RISCVRegisterBankInfo::getInstrMapping(const MachineInstr &MI) const {
+     }
+     break;
+   }
++  case TargetOpcode::G_TRUNC: {
++    LLT DstTy = MRI.getType(MI.getOperand(0).getReg());
++    if (GPRSize == 32 && ST.hasStdExtD() && DstTy.isScalar() &&
++        DstTy.getSizeInBits() <= 32 &&
++        MRI.getType(MI.getOperand(1).getReg()) == LLT::scalar(64)) {
++      OpdsMapping[0] = GPRValueMapping;
++      OpdsMapping[1] = getFPValueMapping(64);
++      break;
++    }
++    [[fallthrough]];
++  }
+   default:
+     // By default map all scalars to GPR.
+     for (unsigned Idx = 0; Idx < NumOperands; ++Idx) {
+diff --git a/llvm/lib/Target/RISCV/RISCVInstrInfoZfa.td b/llvm/lib/Target/RISCV/RISCVInstrInfoZfa.td
+index a2737d247fe3..f294b7ffc590 100644
+--- a/llvm/lib/Target/RISCV/RISCVInstrInfoZfa.td
++++ b/llvm/lib/Target/RISCV/RISCVInstrInfoZfa.td
+@@ -147,11 +147,13 @@ def FMVP_D_X : FPBinaryOp_rr<0b1011001, 0b000, FPR64, GPR, "fmvp.d.x">,
+                Sched<[WriteFMovI64ToF64, ReadFMovI64ToF64, ReadFMovI64ToF64]>;
+ }
+ 
+-let isCodeGenOnly = 1, mayRaiseFPException = 0 in
++} // Predicates = [HasStdExtZfa, HasStdExtD, IsRV32]
++
++// Reading the low word of an FPR64 uses the ordinary F-extension FMV.X.W.
++let Predicates = [HasStdExtD, IsRV32], isCodeGenOnly = 1, mayRaiseFPException = 0 in
+ def FMV_X_W_FPR64 : FPUnaryOp_r<0b1110000, 0b00000, 0b000, GPR, FPR64,
+                                 "fmv.x.w">,
+                     Sched<[WriteFMovF64ToI64, ReadFMovF64ToI64]>;
+-} // Predicates = [HasStdExtZfa, HasStdExtD, IsRV32]
+ 
+ let Predicates = [HasStdExtZfa, HasStdExtZfhOrZvfh] in
+ let isReMaterializable = 1, isAsCheapAsAMove = 1 in

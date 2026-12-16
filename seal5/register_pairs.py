@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """The XP view contains sixteen RV32 pairs addressed by even register IDs."""
+
 from m2isar.metamodel import arch, behav, type_info
 from seal5.transform.explicit_names import ungroup
 

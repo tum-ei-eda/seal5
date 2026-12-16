@@ -13,7 +13,6 @@ from seal5.settings import PatchSettings, Seal5Settings
 
 import yaml
 
-
 ROOT = Path(__file__).resolve().parents[1] / "examples" / "corev"
 
 
@@ -69,6 +68,20 @@ class CoreVConfigurationTests(unittest.TestCase):
         self.assertNotIn("corev_dynamic_slice_bounds", [p["name"] for p in data["patches"]])
         self.assertNotIn("../patches/llvm22-dynamic-slice-bounds.patch", [p["file"] for p in data["patches"]])
 
+    def test_fixed_vector_splat_compatibility_skips_imported_verifier(self):
+        data = yaml.safe_load((ROOT / "cfg/corev.yml").read_text())
+        entry = next(p for p in data["patches"] if p["name"] == "corev_fixed_vector_splats")
+        compatibility = PatchSettings(**entry)
+        with TemporaryDirectory() as folder:
+            deps = Path(folder)
+            settings = SimpleNamespace(deps_dir=deps)
+            verifier = deps / "cdsl2llvm/llvm/lib/CodeGen/MachineVerifier.cpp"
+            verifier.parent.mkdir(parents=True)
+            verifier.write_text("Destination type must be a scalable vector")
+            self.assertTrue(compatibility.check_enabled(settings))
+            verifier.write_text("Destination type must be a vector")
+            self.assertFalse(compatibility.check_enabled(settings))
+
     def test_feature_capacity_patch_preserves_larger_target_bitsets(self):
         data = yaml.safe_load((ROOT / "cfg/llvm23.yml").read_text())
         entry = next(p for p in data["patches"] if p["name"] == "corev_subtarget_feature_capacity")
@@ -99,22 +112,47 @@ class CoreVConfigurationTests(unittest.TestCase):
         inventories = []
         for major, release in ((22, "22.1.8"), (23, "23.1.3")):
             with self.subTest(major=major):
-                with patch.object(wrapper, "LLVM_REF", f"llvmorg-{release}"), patch.object(
-                    wrapper, "run_seal5_flow"
-                ) as run:
+                with (
+                    patch.object(wrapper, "LLVM_REF", f"llvmorg-{release}"),
+                    patch.object(wrapper, "run_seal5_flow") as run,
+                ):
                     runpy.run_path(str(ROOT.parent / "corev_demo.py"))
                 files = run.call_args.args[0]
                 self.assertIn(ROOT / "cfg/corev.yml", files)
+                self.assertIn(ROOT / "cfg/post_increment.yml", files)
                 overlay = ROOT / "cfg" / f"llvm{major}.yml"
                 self.assertIn(overlay, files)
                 data = yaml.safe_load(overlay.read_text())
-                self.assertEqual(data["tools"]["pattern_gen"]["ref"], f"llvm-{release}-packed-simd")
+                self.assertEqual(
+                    data["tools"]["pattern_gen"]["ref"],
+                    f"llvm-{release}-seal5-20261213" if major == 22 else f"llvm-{release}-seal5-20261214",
+                )
                 for entry in data["patches"]:
                     self.assertTrue((overlay.parent / entry["file"]).is_file(), entry)
                 tests = {p for p in files if p.suffix in (".c", ".s", ".ll")}
                 self.assertIn(ROOT / "tests/simd/*.c", tests)
+                self.assertIn(ROOT / "tests/compat/*.ll", tests)
                 inventories.append(tests)
-        self.assertEqual(*inventories)
+        if len(inventories) == 2:
+            self.assertEqual(inventories[0], inventories[1])
+
+    def test_post_increment_memory_uses_native_configuration(self):
+        data = yaml.safe_load((ROOT / "cfg/post_increment.yml").read_text())
+        rules = data["models"]["XCoreVMem"]["riscv"]["post_increment_memory"]
+        self.assertEqual(len(rules), 16)
+        self.assertEqual({r["offset_kind"] for r in rules}, {"simm12", "register"})
+        self.assertTrue((ROOT / "tests/compat/post-increment-memory.ll").is_file())
+
+    def test_older_versions_do_not_load_llvm22_23_compatibility_tests(self):
+        from seal5 import wrapper
+
+        with (
+            patch.object(wrapper, "LLVM_REF", "llvmorg-20.1.0"),
+            patch.object(wrapper, "run_seal5_flow") as run,
+        ):
+            runpy.run_path(str(ROOT.parent / "corev_demo.py"))
+        self.assertNotIn(ROOT / "tests/compat/*.ll", run.call_args.args[0])
+        self.assertNotIn(ROOT / "cfg/post_increment.yml", run.call_args.args[0])
 
 
 if __name__ == "__main__":

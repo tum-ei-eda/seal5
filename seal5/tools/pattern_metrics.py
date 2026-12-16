@@ -7,6 +7,8 @@ from pathlib import Path
 
 import yaml
 
+GISEL_BUDGET_METRICS = ("n_gisel_budget_excluded_patterns", "n_gisel_budget_limited_instructions")
+
 
 def parse_statistics(output):
     """Keep every LLVM statistics group, including importer counters."""
@@ -79,6 +81,17 @@ def write_statistics(
     return stats
 
 
+def record_gisel_expansion_budget(dest, maximum, excluded):
+    """Record rules retained for DAG selection but excluded from GISel import."""
+    path = Path(str(dest) + ".stats")
+    data = yaml.safe_load(path.read_text())
+    data["seal5"].update(
+        gisel_max_expansion_nodes=maximum,
+        n_gisel_budget_excluded_patterns=excluded,
+    )
+    path.write_text(yaml.safe_dump(data, sort_keys=True), encoding="utf-8")
+
+
 def instruction_metrics(dest, mode, status):
     """Read one invocation without conflating rules with instructions."""
     path = Path(str(dest) + ".stats")
@@ -86,7 +99,12 @@ def instruction_metrics(dest, mode, status):
     measured = data.get("seal5", {})
     raw = data.get("pattern-gen", {})
     count = measured.get("n_patterns", raw.get("Generated patterns", 0))
+    excluded = measured.get("n_gisel_budget_excluded_patterns") if mode in ("tablegen", "gisel_table") else 0
     values = {
+        "n_generation_profiles": measured.get("n_profiles", 0),
+        "n_failed_generation_profiles": measured.get("n_failed_profiles", 0),
+        "n_gisel_budget_excluded_patterns": excluded,
+        "n_gisel_budget_limited_instructions": int(excluded > 0) if excluded is not None else None,
         "n_extracted_patterns": count,
         "n_gisel_table_entries": measured.get("n_gisel_table_entries") if mode == "gisel_table" else 0,
         "n_gisel_table_entries_matched": (
@@ -124,6 +142,9 @@ def aggregate(rows):
         result = {
             key: 0
             for key in (
+                *GISEL_BUDGET_METRICS,
+                "n_generation_profiles",
+                "n_failed_generation_profiles",
                 "n_extracted_patterns",
                 "n_instructions",
                 "n_processed_instructions",
@@ -142,6 +163,7 @@ def aggregate(rows):
             )
         }
         for key in (
+            *GISEL_BUDGET_METRICS,
             "n_tablegen_patterns_imported",
             "n_tablegen_patterns_matched",
             "n_gisel_table_patterns_matched",
@@ -151,19 +173,39 @@ def aggregate(rows):
         return result
     result = {}
     for key in rows[0]:
+        if key in IDENTITY:
+            continue
         values = [row[key] for row in rows]
         result[key] = None if any(value is None for value in values) else sum(values)
-        if key.endswith(("_imported", "_matched")):
+        if key.endswith(("_imported", "_matched")) or key in GISEL_BUDGET_METRICS:
             result[key + "_known"] = sum(value for value in values if value is not None)
             result[key + "_unreported_instructions"] = sum(value is None for value in values)
     return result
 
 
-IDENTITY = {"model", "set", "instruction", "mode", "status"}
+IDENTITY = {
+    "model",
+    "set",
+    "instruction",
+    "mode",
+    "status",
+    "test_generation_status",
+    "test_generation_reason",
+    "test_generation_variants",
+}
 
 
 def report_rows(rows, scope="all"):
     """Aggregate unique set identities and preserve unavailable measurements."""
+    # Version-1 manifests predating budget reporting remain readable. Missing
+    # evidence must not become a measured zero when mixed with newer runs.
+    rows = [dict(row) for row in rows]
+    for row in rows:
+        row.setdefault("n_generation_profiles", 0)
+        row.setdefault("n_failed_generation_profiles", 0)
+        default = 0 if row["status"] == "skipped" or row["mode"] not in ("tablegen", "gisel_table") else None
+        for key in GISEL_BUDGET_METRICS:
+            row.setdefault(key, default)
     output = []
     if scope in ("instruction", "all"):
         output.extend({"scope": "instruction", **row} for row in rows)
@@ -177,7 +219,7 @@ def report_rows(rows, scope="all"):
                     "scope": "set",
                     "model": model,
                     "set": name,
-                    **aggregate([{k: v for k, v in row.items() if k not in IDENTITY} for row in members]),
+                    **aggregate(members),
                     "n_sets": 1,
                     "n_processed_sets": int(any(row["n_processed_instructions"] for row in members)),
                 }
@@ -186,7 +228,7 @@ def report_rows(rows, scope="all"):
         output.append(
             {
                 "scope": "global",
-                **aggregate([{k: v for k, v in row.items() if k not in IDENTITY} for row in rows]),
+                **aggregate(rows),
                 "n_sets": len(groups),
                 "n_processed_sets": sum(
                     any(row["n_processed_instructions"] for row in members) for members in groups.values()

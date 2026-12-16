@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """Record pair pattern extraction and native-P/custom-only vectorization probes."""
+
 import argparse
 import json
 from pathlib import Path

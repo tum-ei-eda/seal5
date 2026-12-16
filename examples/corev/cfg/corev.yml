@@ -5,15 +5,37 @@ models:
       XCoreVSimd:
         backend_features: [FeatureGPR32V, FeatureGPR32VAdd, FeatureGPR32VSub, FeatureGPR32VCmp]
   XCoreVAlu:
+    passes:
+      overrides:
+        behav_to_pat:
+          generation_profiles:
+            - name: legalized
+              opt_level: 3
+              features: [+seal5-minmax32]
+            - name: baseline
+              opt_level: 3
     extensions:
       XCoreVAlu:
         backend_features: [FeatureSeal5MinMax32]
   XCoreVBitmanip:
+    passes:
+      overrides:
+        behav_to_pat:
+          generation_profiles:
+            - name: legalized
+              opt_level: 3
+              features: [+seal5-rotate32]
+            - name: baseline
+              opt_level: 3
     extensions:
       XCoreVBitmanip:
         backend_features: [FeatureSeal5Rotate32]
 passes:
   overrides:
+    riscv_instr_info:
+      split: false
+    handle_auto_unroll_operands:
+      max_imm_width: 6  # Include six-bit SIMD immediates.
     explicit_memory_names:
       enabled: true
     explicit_register_names:
@@ -28,10 +50,27 @@ passes:
     behav_to_llvmir:
       no_extend: false
     behav_to_pat:
+      split: false
       no_extend: false
-      parallel: false
+      parallel: true
       added_complexity: 1000  # Exercise generated rules even when native rules also match.
+      # Large commutative/select trees cause excessive GlobalISel import expansion.
+      # Keep their SelectionDAG patterns; smaller rules retain both selectors.
+      gisel_max_expansion_nodes: 8
 patches:
+  - name: corev_fp_vector_legalization
+    target: llvm
+    stage: 0
+    priority: 0
+    file: ../patches/fp-vector-legalization.patch
+    comment: Scalarize vector FP arithmetic and ordered reductions without reassociation
+  # Ported from llvm-corev-20261211 commit 2e3fb004991b.
+  - name: corev_rv32d_gtrunc
+    target: llvm
+    stage: 0
+    priority: 0
+    file: ../patches/rv32d-gtrunc.patch
+    comment: Preserve the RV32D s64 FPR bank when truncating a loaded integer
   - name: corev_bitwise_pattern_types
     target: llvm
     stage: 0
@@ -90,6 +129,7 @@ patches:
     priority: 0
     file: ../patches/llvm22-fixed-vector-splats.patch
     comment: Allow generic splats for fixed vectors and retain verifier diagnostics
+    onlyif: "not (settings.deps_dir / 'cdsl2llvm/llvm/lib/CodeGen/MachineVerifier.cpp').is_file() or 'Destination type must be a vector' not in (settings.deps_dir / 'cdsl2llvm/llvm/lib/CodeGen/MachineVerifier.cpp').read_text()"
   - name: corev_packed_lane_combines
     target: llvm
     stage: 0

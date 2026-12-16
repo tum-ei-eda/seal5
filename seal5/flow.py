@@ -43,10 +43,11 @@ from seal5.types import Seal5State, PatchStage
 from seal5.settings import Seal5Settings, PatchSettings, DEFAULT_SETTINGS, LLVMConfig, LLVMVersion, FileLoggingSettings
 
 from seal5.dependencies import CDSL2LLVMDependency
+from seal5.source_metrics import snapshot_input
 from seal5 import utils
 from seal5.tools import llvm, cdsl2llvm, inject_patches
 from seal5.resources.resources import get_patches, get_test_cfg
-from seal5.passes import Seal5Pass, PassType, PassScope, PassManager, filter_passes
+from seal5.passes import Seal5Pass, PassType, PassScope, PassManager, filter_passes, get_progress_mode
 import seal5.pass_list as passes
 from seal5.testgen_utils import collect_generated_test_files
 from seal5.build_cache import combine_hashes, hash_arguments, get_patch_id, query_build_cache
@@ -116,6 +117,8 @@ GENERATE_PASS_MAP = [
     # ("riscv_instr_formats", passes.gen_riscv_instr_formats_patch, {}),
     ("riscv_register_info", passes.gen_riscv_register_info_patch, {}),
     ("riscv_field_types", passes.gen_riscv_field_types_patch, {}),
+    ("riscv_dot", passes.gen_riscv_dot_patch, {}),
+    ("riscv_post_increment", passes.gen_riscv_post_increment_patch, {}),
     ("riscv_instr_info", passes.gen_riscv_instr_info_patch, {}),
     ("riscv_intrinsics", passes.gen_riscv_intrinsics, {}),
     ("riscv_scheduling", passes.gen_riscv_scheduling_patch, {}),
@@ -127,7 +130,7 @@ GENERATE_PASS_MAP = [
     # instruction_infos
     # disassembler
     # mc_tests
-    # selection_dag_legalizer
+    ("riscv_dagisel_legalizer", passes.gen_riscv_dagisel_legalizer_patch, {}),
     # scalar_costs
     # simd_costs
     # isel_patterns
@@ -326,7 +329,16 @@ class Seal5Flow:
 
         # Generates
         for pass_name, pass_handler, pass_options in GENERATE_PASS_MAP:
-            if pass_name in ("seal5_td", "riscv_gisel_legalizer", "riscv_field_types", "riscv_gnu", "riscv_scheduling"):
+            if pass_name in [
+                "seal5_td",
+                "riscv_dot",
+                "riscv_post_increment",
+                "riscv_dagisel_legalizer",
+                "riscv_gisel_legalizer",
+                "riscv_field_types",
+                "riscv_gnu",
+                "riscv_scheduling",
+            ]:  # TODO: refactor
                 pass_scope = PassScope.GLOBAL
             else:
                 pass_scope = PassScope.MODEL
@@ -550,6 +562,7 @@ class Seal5Flow:
                 if candidate.is_file():
                     patch.file = str(candidate.resolve())
         self.settings.merge(new_settings, overwrite=overwrite, inplace=True)
+        snapshot_input(self.settings.inputs_dir, file, "yaml")
         self.settings.save()
 
     def load_test(self, file: Path, overwrite: bool = True):
@@ -628,6 +641,7 @@ class Seal5Flow:
         if not extra_includes:
             extra_includes = self.settings.get_extra_includes()
         self.parse_coredsl(file, dest, verbose=verbose, extra_includes=extra_includes)
+        snapshot_input(self.settings.inputs_dir, file, "coredsl", lookup_paths=extra_includes or [])
         self.settings.save()
 
     def load(
@@ -668,14 +682,15 @@ class Seal5Flow:
         **kwargs,
     ):
         """Build Seal5 LLVM."""
-        self.logger.info("Building Seal5 LLVM (%s)", target)
+        target_label = "reduced tools" if reduced and target in (None, "all") else (target or "all")
+        self.logger.info("Building Seal5 LLVM (%s)", target_label)
         start = time.time()
         metrics = {}
+        build_dir = self.settings.get_llvm_build_dir(config=config, fallback=True, check=False)
         if config is None:
             config = self.settings.llvm.default_config
         llvm_config = self.settings.llvm.configs.get(config, None)
         assert llvm_config is not None, f"Invalid llvm config: {config}"
-        build_dir = self.settings.get_llvm_build_dir(config=config, fallback=True, check=False)
         cmake_options = llvm_config.options
         ccache_settings = self.settings.llvm.ccache
         if kwargs.get("enable_ccache", False):
@@ -714,7 +729,7 @@ class Seal5Flow:
         metrics["time_s"] = diff
         self.settings.metrics.append({"build": metrics})
         self.settings.save()
-        self.logger.info("Completed build of Seal5 LLVM (%s)", target)
+        self.logger.info("Completed build of Seal5 LLVM (%s)", target_label)
 
     def install(
         self,
@@ -723,11 +738,13 @@ class Seal5Flow:
         verbose: bool = False,
         cmake_extra_args=None,
         reduced: bool = False,
+        strip: bool = False,
         **kwargs,
     ):
-        """Install Seal5 LLVM."""
+        """Install Seal5 LLVM, optionally stripping installed binaries."""
         start = time.time()
         metrics = {}
+        build_dir = self.settings.get_llvm_build_dir(config=config, check=True)
         if config is None:
             config = self.settings.llvm.default_config
         # TODO: implement compress?
@@ -745,7 +762,7 @@ class Seal5Flow:
             ccache_settings.enable = True
         llvm.build_llvm(
             Path(self.settings.directory),
-            self.settings.get_llvm_build_dir(config=config, fallback=True, check=True),
+            build_dir,
             cmake_options=cmake_options,
             use_ninja=self.settings.llvm.ninja or kwargs.get("use_ninja", False),
             ccache_settings=ccache_settings,
@@ -754,6 +771,7 @@ class Seal5Flow:
             install_dir=dest,
             cmake_extra_args=cmake_extra_args,
             reduced=reduced,
+            strip=strip,
             verbose=verbose,
         )
         end = time.time()
@@ -969,15 +987,29 @@ class Seal5Flow:
             # TODO: maybe move to pass_list?
             if len(generated_test_files) > 0:
                 self.settings.test.paths.extend(generated_test_files)
-            inject_patches.generate_patch(
-                patch.index,
-                llvm_dir=llvm_dir,
-                out_file=file,
-                author=self.settings.git.author,
-                mail=self.settings.git.mail,
-                msg=msg,
-                append=True,
-            )
+            if patch.generated and name == "riscv_dot":
+                from seal5.dot import materialize
+
+                materialize(patch.index, llvm_dir, file)
+            elif patch.generated and name == "riscv_post_increment":
+                from seal5.post_increment import materialize
+
+                materialize(patch.index, llvm_dir, file)
+            elif patch.generated and name in ("riscv_dagisel_legalizer", "riscv_gisel_legalizer"):
+                from seal5.backends.riscv_legalizer.patch import materialize
+
+                selector = "dagisel" if name == "riscv_dagisel_legalizer" else "gisel"
+                materialize(patch.index, llvm_dir, file, selector)
+            else:
+                inject_patches.generate_patch(
+                    patch.index,
+                    llvm_dir=llvm_dir,
+                    out_file=file,
+                    author=self.settings.git.author,
+                    mail=self.settings.git.mail,
+                    msg=msg,
+                    append=True,
+                )
 
         else:
             file = self.resolve_patch_file(patch.file)
@@ -1133,7 +1165,12 @@ class Seal5Flow:
         self.logger.info("Completed application of Seal5 patches")
 
     def test(
-        self, debug: bool = False, verbose: bool = False, ignore_error: bool = False, config: Optional[str] = None
+        self,
+        debug: bool = False,
+        verbose: bool = False,
+        ignore_error: bool = False,
+        config: Optional[str] = None,
+        parallel: int = 1,
     ):
         """Test Seal5 LLVM."""
         del debug  # unused
@@ -1141,8 +1178,6 @@ class Seal5Flow:
         start = time.time()
         metrics = {}
         unsupported_tests = []
-        if config is None:
-            config = self.settings.llvm.default_config
         test_paths = self.settings.test.paths
         if len(test_paths) == 0:
             self.logger.warning("No test paths have been specified!")
@@ -1156,6 +1191,8 @@ class Seal5Flow:
                 test_paths,
                 verbose=verbose,
                 unsupported_tests=unsupported_tests,
+                progress=get_progress_mode(self.settings),
+                parallel=parallel,
             )
             num_tests = len(passed_tests) + len(failing_tests)
             if num_tests == 0:
@@ -1184,7 +1221,7 @@ class Seal5Flow:
         self.settings.save()
         self.logger.info("Completed test of Seal5 LLVM")
 
-    def report(self, dest: Optional[Union[str, Path]] = None, verbose: bool = False):
+    def report(self, dest: Optional[Union[str, Path]] = None, verbose: bool = False, keep_going: bool = False):
         """Generate Seal5 reports."""
         self.logger.info("Generating Seal5 reports")
         if dest is None:
@@ -1199,14 +1236,22 @@ class Seal5Flow:
         model_args = [str(path) for path in model_files]
         yaml_args = ["--yaml", str(self.settings.settings_file)]
 
+        failures = []
+
         def run_writer(module, *args):
-            utils.python(
-                "-m",
-                f"seal5.backends.report.{module}.writer",
-                *args,
-                print_func=self.logger.info if verbose else self.logger.debug,
-                live=verbose,
-            )
+            try:
+                utils.python(
+                    "-m",
+                    f"seal5.backends.report.{module}.writer",
+                    *args,
+                    print_func=self.logger.info if verbose else self.logger.debug,
+                    live=verbose,
+                )
+            except Exception:
+                if not keep_going:
+                    raise
+                failures.append(module)
+                self.logger.exception("Report writer %s failed; continuing with remaining reports", module)
 
         def output_args(name):
             return ["--output", str(dest / name)]
@@ -1269,6 +1314,9 @@ class Seal5Flow:
         run_writer("times", *yaml_args, "--pass-times", *output_args("stage_times.csv"), "--sum-level", "2")
         run_writer("times", *yaml_args, "--pass-times", *output_args("stage_times.md"), "--sum-level", "2")
         run_writer("times", *yaml_args, "--pass-times", *output_args("stage_times.mermaid"), "--sum-level", "2")
+        run_writer("loc", *yaml_args, *output_args("loc.md"))
+        if failures:
+            raise RuntimeError(f"Some reports could not be generated: {sorted(set(failures))}")
         self.logger.info("Completed generation of Seal5 reports")
 
     def deploy(self, dest: Path, verbose: bool = False, stage: PatchStage = PatchStage.PHASE_5):

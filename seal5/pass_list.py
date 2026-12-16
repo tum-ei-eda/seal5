@@ -1,3 +1,6 @@
+import os
+from concurrent.futures import ThreadPoolExecutor
+import json
 from pathlib import Path
 from typing import Optional
 
@@ -939,6 +942,7 @@ def write_cdsl(
     if split:
         (settings.temp_dir / new_name).mkdir(exist_ok=True)
         args.append("--splitted")
+        args.extend(["--parallel", str(utils.worker_count(os.environ.get("SEAL5_CDSL_THREADS", "1")))])
     if compat:
         args.append("--reduced")
     if gen_metrics_file:
@@ -1089,6 +1093,7 @@ def convert_behav_to_llvmir(
     if split:
         (settings.temp_dir / new_name).mkdir(exist_ok=True)
         args.append("--splitted")
+        args.extend(["--parallel", str(utils.worker_count(os.environ.get("SEAL5_PATTERN_THREADS", "1")))])
     if gen_metrics_file:
         # TODO: move to .seal5/metrics
         metrics_file = settings.temp_dir / (new_name + "_llvmir_metrics.csv")
@@ -1121,19 +1126,18 @@ def convert_behav_to_tablegen(
     no_extend: bool = True,
     added_complexity: int = 0,
     dag_only_memory: bool = False,
+    gisel_max_expansion_nodes: Optional[int] = None,
     gisel_table: bool = False,
+    generation_profiles: Optional[list] = None,
     **_kwargs,
 ):
-    assert split, "TODO"
     gen_metrics_file = True
     gen_index_file = True
     input_file = settings.models_dir / f"{input_model}.seal5model"
     assert input_file.is_file(), f"File not found: {input_file}"
     name = input_file.name
-    if split:
-        new_name = name.replace(".seal5model", "")
-    else:
-        new_name = name.replace(".seal5model", ".td")
+    new_name = input_file.stem
+    (settings.temp_dir / new_name).mkdir(exist_ok=True)
     logger.info("Writing TableGen patterns for %s", name)
     # TODO: move to patches dir!
     args = [
@@ -1150,12 +1154,16 @@ def convert_behav_to_tablegen(
         args.append("--splitted")
     if dag_only_memory:
         args.append("--dag-only-memory")
+    if gisel_max_expansion_nodes is not None:
+        args.extend(["--gisel-max-expansion-nodes", str(gisel_max_expansion_nodes)])
     if formats:
         args.append("--formats")
     if patterns:
         args.append("--patterns")
     if gisel_table and patterns:
         args.append("--gisel-table")
+    if generation_profiles and patterns:
+        args.extend(["--generation-profiles", json.dumps(generation_profiles)])
     if added_complexity:
         args.extend(["--added-complexity", str(added_complexity)])
     if gen_metrics_file:
@@ -1167,9 +1175,9 @@ def convert_behav_to_tablegen(
     if gen_tests:
         args.append("--generate-tests")
     if parallel:
-        import multiprocessing
-
-        num_threads = multiprocessing.cpu_count()
+        # Outer model passes remain serialized in CI: this is the instruction pool.
+        requested = os.environ.get("SEAL5_PATTERN_THREADS", "auto" if parallel is True else str(parallel))
+        num_threads = utils.worker_count(requested)
         args.extend(["--parallel", str(num_threads)])
     if verbose:
         args.append("--verbose")
@@ -1356,8 +1364,11 @@ def handle_auto_unroll_operands(
     log_level: str = "warning",
     ignore_failing: bool = False,
     use_subprocess: bool = False,
+    max_imm_width: int = 5,
     **kwargs,
 ):
+    if type(max_imm_width) is not int or not 0 <= max_imm_width <= 6:
+        raise ValueError("max_imm_width must be an integer between 0 and 6 (PatternGen limit)")
     input_file = settings.models_dir / f"{input_model}.seal5model"
     assert input_file.is_file(), f"File not found: {input_file}"
     name = input_file.name
@@ -1369,8 +1380,8 @@ def handle_auto_unroll_operands(
         settings.models_dir / name,
         "--log",
         log_level if not verbose else "debug",
-        # "--yaml",
-        # settings.settings_file,
+        "--max-imm-width",
+        str(max_imm_width),
     ]
     if ignore_failing:
         args.append("--ignore-failing")
@@ -1443,6 +1454,7 @@ def gen_riscv_intrinsics(
     split: bool = False,
     log_level: str = "warning",
     ignore_failing: bool = False,
+    gen_tests: bool = True,
     **kwargs,
 ):
     assert not split, "TODO"
@@ -1464,6 +1476,8 @@ def gen_riscv_intrinsics(
         "--output",
         out_dir / "riscv_intrinsics_info.patch",
     ]
+    if gen_tests:
+        args.append("--generate-tests")
     if split:
         args.append("--splitted")
     if ignore_failing:
@@ -1512,8 +1526,6 @@ def gen_riscv_instr_info_patch(
     log_level: str = "warning",
     **_kwargs,
 ):
-    # assert not split, "TODO"
-    assert split, "TODO"
     # formats = True
     gen_metrics_file = True
     gen_index_file = True
@@ -1524,11 +1536,8 @@ def gen_riscv_instr_info_patch(
     logger.info("Writing RISCVInstrInfo.td patch for %s", name)
     out_dir = settings.patches_dir / new_name
     out_dir.mkdir(exist_ok=True)
-    if split:
-        out_path = out_dir / "riscv_instr_info"
-        out_path.mkdir(exist_ok=True)
-    else:
-        out_path = out_dir / "riscv_instr_info.patch"
+    out_path = out_dir / "riscv_instr_info"
+    out_path.mkdir(exist_ok=True)
 
     args = [
         settings.models_dir / name,
@@ -1720,6 +1729,118 @@ def gen_riscv_register_info_patch(
     return PassResult(metrics=metrics)
 
 
+def gen_riscv_dot_patch(input_model, settings=None, env=None, verbose=False, **_kwargs):
+    """Generate vendor-independent semantic dot lowering from operation contracts."""
+    assert input_model is None
+    out_dir = settings.patches_dir / "seal5"
+    out_dir.mkdir(exist_ok=True)
+    index = out_dir / "riscv_dot_index.yml"
+    utils.python(
+        "-m",
+        "seal5.dot",
+        "--yaml",
+        settings.settings_file,
+        "--index",
+        index,
+        env=env,
+        print_func=logger.info if verbose else logger.debug,
+        live=verbose,
+    )
+    name = "riscv_dot"
+    settings.patches = [p for p in (settings.patches or []) if not (p.generated and p.name == name)]
+    if index.exists():
+        settings.add_patch(
+            PatchSettings(
+                name=name,
+                stage=int(PatchStage.PHASE_1),
+                priority=20,
+                comment="Generated packed-dot semantic lowering",
+                index=str(index),
+                generated=True,
+                target="llvm",
+            )
+        )
+    settings.to_yaml_file(settings.settings_file)
+    return PassResult(metrics={})
+
+
+def gen_riscv_post_increment_patch(input_model, settings=None, env=None, verbose=False, **_kwargs):
+    """Generate configured post-increment memory lowering."""
+    assert input_model is None
+    out_dir = settings.patches_dir / "seal5"
+    out_dir.mkdir(exist_ok=True)
+    index = out_dir / "riscv_post_increment_index.yml"
+    utils.python(
+        "-m",
+        "seal5.post_increment",
+        "--yaml",
+        settings.settings_file,
+        "--index",
+        index,
+        env=env,
+        print_func=logger.info if verbose else logger.debug,
+        live=verbose,
+    )
+    name = "riscv_post_increment"
+    settings.patches = [p for p in (settings.patches or []) if not (p.generated and p.name == name)]
+    if index.exists():
+        settings.add_patch(
+            PatchSettings(
+                name=name,
+                stage=int(PatchStage.PHASE_5),
+                priority=20,
+                comment="Generated post-increment memory lowering",
+                index=str(index),
+                generated=True,
+                target="llvm",
+            )
+        )
+    settings.to_yaml_file(settings.settings_file)
+    return PassResult(metrics={})
+
+
+def _gen_riscv_legalizer_patch(selector, input_model, settings, env, verbose, log_level):
+    assert input_model is None
+    name = f"riscv_{selector}_legalizer"
+    logger.info("Writing %s legalization patch", selector)
+    out_dir = settings.patches_dir / "seal5"
+    out_dir.mkdir(exist_ok=True)
+    index_file = out_dir / f"{name}_index.yml"
+    utils.python(
+        "-m",
+        "seal5.backends.riscv_legalizer.writer",
+        "none",
+        "--selector",
+        selector,
+        "--yaml",
+        settings.settings_file,
+        "--log",
+        log_level if not verbose else "debug",
+        "--output",
+        out_dir / f"{name}.patch",
+        "--index",
+        index_file,
+        env=env,
+        print_func=logger.info if verbose else logger.debug,
+        live=verbose,
+    )
+    # Regeneration may disable all rules; retire its old index reference too.
+    settings.patches = [p for p in (settings.patches or []) if not (p.generated and p.name == name)]
+    if index_file.is_file():
+        settings.add_patch(
+            PatchSettings(
+                name=name,
+                stage=int(PatchStage.PHASE_1),
+                comment=f"Generated {selector} legalization rules",
+                index=str(index_file),
+                generated=True,
+                target="llvm",
+            )
+        )
+    settings.to_yaml_file(settings.settings_file)
+    return PassResult(metrics={})
+
+
 def gen_riscv_gisel_legalizer_patch(
     input_model: str,
     settings: Optional[Seal5Settings] = None,
@@ -1728,60 +1849,18 @@ def gen_riscv_gisel_legalizer_patch(
     log_level: str = "warning",
     **_kwargs,
 ):
-    gen_metrics_file = False  # TODO
-    gen_index_file = True
-    assert input_model is None
-    # input_file = settings.models_dir / f"{input_model}.seal5model"
-    # assert input_file.is_file(), f"File not found: {input_file}"
-    # name = input_file.name
-    # new_name = name.replace(".seal5model", "")
-    logger.info("Writing RISCVLegalizerInfo.cpp patch")
-    out_dir = settings.patches_dir / "seal5"
-    out_dir.mkdir(exist_ok=True)
+    return _gen_riscv_legalizer_patch("gisel", input_model, settings, env, verbose, log_level)
 
-    args = [
-        "none",
-        "--yaml",
-        settings.settings_file,
-        "--log",
-        log_level if not verbose else "debug",
-        "--output",
-        out_dir / "riscv_gisel_legalizer.patch",
-    ]
-    if gen_metrics_file:
-        metrics_file = out_dir / ("riscv_gisel_legalizer_metrics.csv")
-        args.extend(["--metrics", metrics_file])
-    if gen_index_file:
-        index_file = out_dir / ("riscv_gisel_legalizer_index.yml")
-        args.extend(["--index", index_file])
-    utils.python(
-        "-m",
-        "seal5.backends.riscv_gisel_legalizer.writer",
-        *args,
-        env=env,
-        print_func=logger.info if verbose else logger.debug,
-        live=verbose,
-    )
-    if gen_index_file:
-        if index_file.is_file():
-            patch_name = "riscv_gisel_legalizer"
-            patch_settings = PatchSettings(
-                name=patch_name,
-                stage=int(PatchStage.PHASE_1),
-                comment="Generated RISCVLegalizerInfo.cpp patch",
-                index=str(index_file),
-                generated=True,
-                target="llvm",
-            )
-            settings.add_patch(patch_settings)
-            settings.to_yaml_file(settings.settings_file)
-        else:
-            logger.warning("No patches found!")
-    # TODO: introduce global (model-independed) settings file
-    metrics = {}
-    if gen_metrics_file:
-        metrics = read_metrics(metrics_file)
-    return PassResult(metrics=metrics)
+
+def gen_riscv_dagisel_legalizer_patch(
+    input_model: str,
+    settings: Optional[Seal5Settings] = None,
+    env: Optional[dict] = None,
+    verbose: bool = False,
+    log_level: str = "warning",
+    **_kwargs,
+):
+    return _gen_riscv_legalizer_patch("dagisel", input_model, settings, env, verbose, log_level)
 
 
 # def convert_behav_to_tablegen_splitted(inplace: bool = True):
@@ -1853,6 +1932,7 @@ def convert_llvmir_to_gmir(
     # input_files = list(settings.models_dir.glob("*.seal5model"))
     # assert len(input_files) > 0, "No Seal5 models found!"
     errs = []
+    jobs = []
     # for input_file in input_files:
     #     name = input_file.name
     #     sub = name.replace(".seal5model", "")
@@ -1907,29 +1987,34 @@ def convert_llvmir_to_gmir(
                     output_file = ll_file.parent / (ll_file.stem + ".gmir")
                     name = ll_file.name
                     logger.info("Writing gmir for %s", name)
-                    try:
-                        # TODO: move to backends
-                        cdsl2llvm_build_dir = None
-                        integrated_pattern_gen = settings.tools.pattern_gen.integrated
-                        if integrated_pattern_gen:
-                            cdsl2llvm_build_dir = str(settings.get_llvm_build_dir(fallback=True, check=True))
-                        else:
-                            cdsl2llvm_build_dir = str(settings.deps_dir / "cdsl2llvm" / "llvm" / "build")
-                        # TODO: migrate with pass to cmdline backend
-                        cdsl2llvm.convert_ll_to_gmir(
-                            # settings.deps_dir / "cdsl2llvm" / "llvm" / "build", ll_file, output_file
-                            cdsl2llvm_build_dir,
-                            ll_file,
-                            output_file,
-                            mattr=mattr,
-                            xlen=xlen,
-                            verbose=verbose,
-                        )
-                    except AssertionError as ex:
-                        if allow_errors:
-                            errs.append((insn_name, str(ex)))
-                        else:
-                            raise ex
+                    if settings.tools.pattern_gen.integrated:
+                        build_dir = settings.get_llvm_build_dir(fallback=True, check=True)
+                    else:
+                        build_dir = settings.deps_dir / "cdsl2llvm" / "llvm" / "build"
+                    jobs.append((insn_name, build_dir, ll_file, output_file, mattr, xlen))
+
+    def convert(job):
+        insn_name, build_dir, ll_file, output_file, mattr, xlen = job
+        try:
+            cdsl2llvm.convert_ll_to_gmir(
+                build_dir,
+                ll_file,
+                output_file,
+                mattr=mattr,
+                xlen=xlen,
+                verbose=verbose,
+            )
+        except AssertionError as ex:
+            if not allow_errors:
+                raise
+            return insn_name, str(ex)
+        return None
+
+    workers = utils.worker_count(os.environ.get("SEAL5_PATTERN_THREADS", "1"))
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        for error in executor.map(convert, jobs):
+            if error is not None:
+                errs.append(error)
     if len(errs) > 0:
         # print("errs", errs)
         logger.warning("Ignored Errors:")
@@ -2096,10 +2181,11 @@ def pattern_gen_pass(
     assert llvm_version is not None
     if llvm_version.major < 18:
         raise RuntimeError("PatternGen needs LLVM version 18 or higher")
+    # Extraction remains per instruction; split controls the published TableGen layout.
     pattern_gen_passes = [
-        ("write_cdsl_compat", write_cdsl, {"split": split, "compat": True}),
-        ("behav_to_llvmir", convert_behav_to_llvmir, {"split": split}),
-        ("llvmir_to_gmir", convert_llvmir_to_gmir, {"split": split}),
+        ("write_cdsl_compat", write_cdsl, {"split": True, "compat": True}),
+        ("behav_to_llvmir", convert_behav_to_llvmir, {"split": True}),
+        ("llvmir_to_gmir", convert_llvmir_to_gmir, {"split": True}),
         # ("write_fmt", convert_behav_to_tablegen, {"split": split, "formats": True, "patterns": False}),
         ("behav_to_pat", convert_behav_to_tablegen, {"split": split, "formats": False, "patterns": True}),
     ]

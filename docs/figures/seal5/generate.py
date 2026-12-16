@@ -4,6 +4,7 @@
 
 SVG generation needs Python 3. PDF/PNG export additionally needs Inkscape.
 """
+
 import argparse
 import ast
 import csv

@@ -18,17 +18,18 @@ class InstructionInfoTests(unittest.TestCase):
         extension = SimpleNamespace(xlen=32, settings=ExtensionsSettings(predicate="Test"), instructions={"MAC": instr})
         model = SimpleNamespace(settings=settings, sets={"Test": extension})
         with tempfile.TemporaryDirectory() as output:
-            argv = ["writer", "test.seal5model", "--splitted", "-o", output, *options]
+            argv = ["writer", "test.seal5model", "-o", output, *options]
             with patch("sys.argv", argv), patch.object(writer, "load_model", return_value=model), patch.object(
                 writer, "gen_riscv_instr_info_str", return_value="def MAC;"
             ):
                 writer.main()
-            self.assertIn("def MAC;", (Path(output) / "Test" / "MACInstrInfo.td").read_text())
+            filename = "Test/MACInstrInfo.td" if "--splitted" in options else "TestInstrInfo.td"
+            self.assertIn("def MAC;", (Path(output) / filename).read_text())
         return instr.attributes
 
     def test_optional_intrinsics(self):
         for settings in (None, Seal5Settings(), Seal5Settings(intrinsics=IntrinsicsSettings())):
-            for options in ([], ["--no-add-intrinsics"]):
+            for options in ([], ["--no-add-intrinsics"], ["--splitted"], ["--splitted", "--no-add-intrinsics"]):
                 with self.subTest(settings=settings, options=options):
                     self.assertNotIn(Attr.HAS_SIDE_EFFECTS, self.write_instruction(settings, *options))
 

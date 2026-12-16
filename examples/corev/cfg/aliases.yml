@@ -1,0 +1,35 @@
+---
+assembly:
+  # Accept aliases while retaining canonical output in existing codegen tests.
+  instruction_aliases:
+    - set_name: XCoreVMac
+      target: CV_MULUN
+      mnemonic: cv.mulu
+      operands: [rd, rs1, rs2]
+      fixed: {Is3: 0}
+      emit_priority: 0
+    - set_name: XCoreVMac
+      target: CV_MULHHUN
+      mnemonic: cv.mulhhu
+      operands: [rd, rs1, rs2]
+      fixed: {Is3: 0}
+      emit_priority: 0
+    - set_name: XCoreVMac
+      target: CV_MULSN
+      mnemonic: cv.muls
+      operands: [rd, rs1, rs2]
+      fixed: {Is3: 0}
+      emit_priority: 0
+    - set_name: XCoreVMac
+      target: CV_MULHHSN
+      mnemonic: cv.mulhhs
+      operands: [rd, rs1, rs2]
+      fixed: {Is3: 0}
+      emit_priority: 0
+  mnemonic_aliases:
+    - set_name: XCoreVAlu
+      target: CV_SLE
+      mnemonic: cv.slet
+    - set_name: XCoreVAlu
+      target: CV_SLEU
+      mnemonic: cv.sletu

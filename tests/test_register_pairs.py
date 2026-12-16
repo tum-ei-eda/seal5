@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """RV32 pair operands retain a single 64-bit physical register class."""
+
 import unittest
 
 from m2isar.metamodel import arch, behav, type_info

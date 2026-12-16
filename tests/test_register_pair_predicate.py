@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Pair legalization and ISA predicates must both survive export."""
+
 import unittest
 
 from seal5.backends.patterngen.writer import require_register_pair_feature

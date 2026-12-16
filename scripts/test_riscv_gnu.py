@@ -7,7 +7,6 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-
 ASSEMBLY = """.attribute arch, "rv32i2p1_xcorevnand1p0_xexample1p0"
 .text
 .global _start

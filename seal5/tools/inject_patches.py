@@ -171,12 +171,9 @@ def generate_patch(index_file, llvm_dir=None, out_file=None, author=None, mail=N
             old_len = site_len
             new_start = site_line + 1
             new_len = content_.count("\n") + 1 + site_len
-            # ensure all existing lines in the match prefixed by a space
-            # if site_len > 2 and start_mark[-1] == "\n":
-            # if False:
-            #     start_mark = start_mark.rstrip("\n").replace("\n", "\n ")
-            # else:
-            start_mark = start_mark.rstrip("\n").replace("\n", "\n ")
+            # Remove only the final line terminator: blank context lines count
+            # toward site_len and must survive for later-phase patches to apply.
+            start_mark = start_mark.removesuffix("\n").replace("\n", "\n ")
             content = f" {start_mark}\n{content}\n {end_mark}"
         elif append:
             # AppendPatch: append to an existing file

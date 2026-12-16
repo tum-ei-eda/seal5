@@ -1,0 +1,82 @@
+diff --git a/llvm/lib/Target/RISCV/GISel/RISCVLegalizerInfo.cpp b/llvm/lib/Target/RISCV/GISel/RISCVLegalizerInfo.cpp
+index 936954a39cdb..c32475417133 100644
+--- a/llvm/lib/Target/RISCV/GISel/RISCVLegalizerInfo.cpp
++++ b/llvm/lib/Target/RISCV/GISel/RISCVLegalizerInfo.cpp
+@@ -631,6 +631,11 @@ RISCVLegalizerInfo::RISCVLegalizerInfo(const RISCVSubtarget &ST)
+ 
+   // FP Operations
+ 
++  // Ordered reductions must retain the initial accumulator and lane order.
++  getActionDefinitionsBuilder({G_VECREDUCE_SEQ_FADD, G_VECREDUCE_SEQ_FMUL})
++      .scalarize(2)
++      .lower();
++
+   // FIXME: Support s128 for rv32 when libcall handling is able to use sret.
+   getActionDefinitionsBuilder({G_FADD, G_FSUB, G_FMUL, G_FDIV, G_FMA, G_FSQRT,
+                                G_FMAXNUM, G_FMINNUM, G_FMAXIMUMNUM,
+@@ -639,13 +644,15 @@ RISCVLegalizerInfo::RISCVLegalizerInfo(const RISCVSubtarget &ST)
+       .legalFor(ST.hasStdExtD(), {s64})
+       .legalFor(ST.hasStdExtZfh(), {s16})
+       .libcallFor({s32, s64})
+-      .libcallFor(ST.is64Bit(), {s128});
++      .libcallFor(ST.is64Bit(), {s128})
++      .scalarize(0);
+ 
+   getActionDefinitionsBuilder({G_FNEG, G_FABS})
+       .legalFor(ST.hasStdExtF(), {s32})
+       .legalFor(ST.hasStdExtD(), {s64})
+       .legalFor(ST.hasStdExtZfh(), {s16})
+-      .lowerFor({s32, s64, s128});
++      .lowerFor({s32, s64, s128})
++      .scalarize(0);
+ 
+   getActionDefinitionsBuilder(G_FREM)
+       .libcallFor({s32, s64})
+@@ -666,13 +673,15 @@ RISCVLegalizerInfo::RISCVLegalizerInfo(const RISCVSubtarget &ST)
+       .legalFor(ST.hasStdExtZfh(), {{s16, s32}})
+       .legalFor(ST.hasStdExtZfh() && ST.hasStdExtD(), {{s16, s64}})
+       .libcallFor({{s32, s64}})
+-      .libcallFor(ST.is64Bit(), {{s32, s128}, {s64, s128}});
++      .libcallFor(ST.is64Bit(), {{s32, s128}, {s64, s128}})
++      .scalarize(0);
+   getActionDefinitionsBuilder(G_FPEXT)
+       .legalFor(ST.hasStdExtD(), {{s64, s32}})
+       .legalFor(ST.hasStdExtZfh(), {{s32, s16}})
+       .legalFor(ST.hasStdExtZfh() && ST.hasStdExtD(), {{s64, s16}})
+       .libcallFor({{s64, s32}})
+-      .libcallFor(ST.is64Bit(), {{s128, s32}, {s128, s64}});
++      .libcallFor(ST.is64Bit(), {{s128, s32}, {s128, s64}})
++      .scalarize(0);
+ 
+   getActionDefinitionsBuilder(G_FCMP)
+       .legalFor(ST.hasStdExtF(), {{sXLen, s32}})
+@@ -680,7 +689,8 @@ RISCVLegalizerInfo::RISCVLegalizerInfo(const RISCVSubtarget &ST)
+       .legalFor(ST.hasStdExtZfh(), {{sXLen, s16}})
+       .clampScalar(0, sXLen, sXLen)
+       .libcallFor({{sXLen, s32}, {sXLen, s64}})
+-      .libcallFor(ST.is64Bit(), {{sXLen, s128}});
++      .libcallFor(ST.is64Bit(), {{sXLen, s128}})
++      .scalarize(1);
+ 
+   // TODO: Support vector version of G_IS_FPCLASS.
+   getActionDefinitionsBuilder(G_IS_FPCLASS)
+@@ -708,7 +718,8 @@ RISCVLegalizerInfo::RISCVLegalizerInfo(const RISCVSubtarget &ST)
+       .minScalar(0, s32)
+       .libcallFor({{s32, s32}, {s64, s32}, {s32, s64}, {s64, s64}})
+       .libcallFor(ST.is64Bit(), {{s32, s128}, {s64, s128}}) // FIXME RV32.
+-      .libcallFor(ST.is64Bit(), {{s128, s32}, {s128, s64}, {s128, s128}});
++      .libcallFor(ST.is64Bit(), {{s128, s32}, {s128, s64}, {s128, s128}})
++      .scalarize(0);
+ 
+   getActionDefinitionsBuilder({G_SITOFP, G_UITOFP})
+       .legalFor(ST.hasStdExtF(), {{s32, sXLen}})
+@@ -730,7 +741,8 @@ RISCVLegalizerInfo::RISCVLegalizerInfo(const RISCVSubtarget &ST)
+       .minScalar(1, s32)
+       .libcallFor({{s32, s32}, {s64, s32}, {s32, s64}, {s64, s64}})
+       .libcallFor(ST.is64Bit(), {{s128, s32}, {s128, s64}}) // FIXME RV32.
+-      .libcallFor(ST.is64Bit(), {{s32, s128}, {s64, s128}, {s128, s128}});
++      .libcallFor(ST.is64Bit(), {{s32, s128}, {s64, s128}, {s128, s128}})
++      .scalarize(0);
+ 
+   // FIXME: We can do custom inline expansion like SelectionDAG.
+   getActionDefinitionsBuilder({G_FCEIL, G_FFLOOR, G_FRINT, G_FNEARBYINT,

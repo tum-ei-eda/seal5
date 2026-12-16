@@ -5,6 +5,7 @@
 Records model cycles separately from independently instrumented instructions.
 All commands, diagnostics, IR, objects and disassembly remain in --output.
 """
+
 import argparse
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -280,8 +281,7 @@ def main():
         run_dir = folder / f"run-{repeat}"
         run_dir.mkdir(parents=True, exist_ok=True)
         ini = run_dir / "guest.ini"
-        ini.write_text(
-            f"""[StringConfigurations]
+        ini.write_text(f"""[StringConfigurations]
 vp.elf_file={elf}
 jit.type=GCCJIT
 etiss.output_path_prefix={run_dir}/
@@ -300,8 +300,7 @@ etiss.max_block_size=100
 etiss.loglevel=0
 seal5.roi_start={names['seal5_measure_start']}
 seal5.roi_end={names['seal5_measure_end']}
-"""
-        )
+""")
         code, stdout, stderr, elapsed = execute(
             [host, f"-i{ini}"], run_dir / "execute", timeout=args.run_timeout, cwd=run_dir
         )

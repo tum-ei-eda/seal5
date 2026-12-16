@@ -77,3 +77,20 @@ General address-space subscript normalization remains to be implemented with
 byte-order preservation. The retained alignment-trap guards may require
 additional pattern-gen support; this work currently verifies the transforms
 independently of LLVM pattern generation.
+
+Automatic immediate specialization
+==================================
+
+For instructions annotated ``auto_unroll_imm``, configure the maximum immediate
+width using a pass override::
+
+    passes:
+      overrides:
+        handle_auto_unroll_operands:
+          max_imm_width: 5
+
+The default is five bits. The Core-V demo overrides it to six bits. Valid values are integers from zero through six; zero
+disables automatic specialization. Larger immediates remain unspecialized. The
+upper bound reflects the current PatternGen parser limit. Explicit
+``is_unroll_imm`` operand annotations are unaffected. The standalone transform
+accepts the same setting as ``--max-imm-width``.

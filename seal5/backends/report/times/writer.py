@@ -69,7 +69,7 @@ def main():
             assert len(x) == 1
             name = list(x.keys())[0]
             prefix = name if prefix is None else f"{prefix}.{name}"
-            y = list(x.values())[0]
+            y = dict(list(x.values())[0])
             assert isinstance(y, dict)
             passes = y.pop("passes", None)
             if passes is None:
@@ -92,15 +92,24 @@ def main():
             return ret
 
         all_metrics = []
-        for stage_metrics in metrics:
+        for invocation, stage_metrics in enumerate(metrics):
             result = traverse(stage_metrics)
-            all_metrics.extend(result)
+            all_metrics.extend((name, dict(values, invocation=invocation)) for name, values in result)
         filtered_metrics = [
-            (x, {k: v for k, v in y.items() if k in ["time_s", "start", "end"]}) for x, y in all_metrics
+            (x, {k: v for k, v in y.items() if k in ["time_s", "start", "end", "invocation"]}) for x, y in all_metrics
         ]
-        filtered_metrics = [(x, y) for x, y in filtered_metrics if len(y) > 0]
+        filtered_metrics = [(x, y) for x, y in filtered_metrics if any(key in y for key in ("time_s", "start", "end"))]
         filtered_metrics = [
-            (x, {"time_s": y.get("time_s"), "start": y.get("start"), "end": y.get("end")}) for x, y in filtered_metrics
+            (
+                x,
+                {
+                    "time_s": y.get("time_s"),
+                    "start": y.get("start"),
+                    "end": y.get("end"),
+                    "invocation": y["invocation"],
+                },
+            )
+            for x, y in filtered_metrics
         ]
         stage_metrics = [{"stage": x, **y} for x, y in filtered_metrics if "." not in x]
         pass_metrics = [{"pass": x.split(".", 1)[-1], **y} for x, y in filtered_metrics if "." in x]
@@ -114,7 +123,9 @@ def main():
         pass_times_df = pd.DataFrame(pass_times).sort_values("start")
         if args.sum_level:
             pass_times_df["pass"] = pass_times_df["pass"].apply(lambda x: ".".join(x.split(".")[: args.sum_level]))
-            pass_times_df = pass_times_df.groupby("pass", as_index=False).agg({"start": "min", "end": "max"})
+            pass_times_df = pass_times_df.groupby(["invocation", "pass"], as_index=False).agg(
+                {"start": "min", "end": "max"}
+            )
             pass_times_df["time_s"] = pass_times_df["end"] - pass_times_df["start"]
             pass_times_df.sort_values("start", inplace=True)
         times_df = pd.concat([stage_times_df, pass_times_df])

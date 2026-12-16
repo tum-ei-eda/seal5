@@ -9,6 +9,7 @@
 """Clean M2-ISA-R/Seal5 metamodel to .core_desc file."""
 
 import os
+from concurrent.futures import ThreadPoolExecutor
 import argparse
 from copy import deepcopy
 import logging
@@ -17,6 +18,7 @@ import pathlib
 import pandas as pd
 
 from seal5.tools import cdsl2llvm
+from seal5.utils import worker_count
 from seal5.model import Seal5InstrAttribute
 from seal5.riscv_utils import build_riscv_mattr, get_riscv_defaults
 from seal5.model_utils import load_model
@@ -40,6 +42,7 @@ def main():
     parser.add_argument("--ext", type=str, default="ll", help="Default file extension (if using --splitted)")
     parser.add_argument("--compat", action="store_true")
     parser.add_argument("--coredsl-typing", action="store_true", help="Preserve CoreDSL widening arithmetic rules")
+    parser.add_argument("--parallel", type=worker_count, default=1)
     args = parser.parse_args()
 
     # initialize logging
@@ -79,6 +82,7 @@ def main():
             riscv_settings = RISCVSettings()
 
         assert out_path.is_dir(), "Expecting output directory when using --splitted"
+        jobs = []
         for set_name, set_def in model_obj.sets.items():
             if len(set_def.instructions) == 0:
                 continue
@@ -111,7 +115,7 @@ def main():
                 if skip:
                     metrics["n_skipped"] += 1
                     metrics["skipped_instructions"].append(instr_def.name)
-                    # errs.append(TODO)
+                    continue
                 output_file = out_path / set_name / f"{instr_def.name}.{args.ext}"
 
                 features = [*default_features]
@@ -129,24 +133,29 @@ def main():
                 install_dir = os.getenv("CDSL2LLVM_DIR", None)
                 assert install_dir is not None
                 install_dir = pathlib.Path(install_dir)
-                try:
-                    cdsl2llvm.run_pattern_gen(
-                        # install_dir / "llvm" / "build",
-                        install_dir,
-                        input_file,
-                        output_file,
-                        no_extend=not args.coredsl_typing,
-                        skip_patterns=True,
-                        skip_formats=True,
-                        mattr=mattr,
-                        xlen=xlen,
-                    )
-                    metrics["n_success"] += 1
-                    metrics["success_instructions"].append(instr_def.name)
-                except AssertionError:
-                    metrics["n_failed"] += 1
-                    metrics["failed_instructions"].append(instr_def.name)
-                    # errs.append((insn_name, str(ex)))
+                jobs.append((instr_def.name, install_dir, input_file, output_file, mattr, xlen))
+
+        def convert(job):
+            name, install_dir, input_file, output_file, mattr, xlen = job
+            try:
+                cdsl2llvm.run_pattern_gen(
+                    install_dir,
+                    input_file,
+                    output_file,
+                    no_extend=not args.coredsl_typing,
+                    skip_patterns=True,
+                    skip_formats=True,
+                    mattr=mattr,
+                    xlen=xlen,
+                )
+                return name, "success"
+            except AssertionError:
+                return name, "failed"
+
+        with ThreadPoolExecutor(max_workers=args.parallel) as executor:
+            for name, status in executor.map(convert, jobs):
+                metrics[f"n_{status}"] += 1
+                metrics[f"{status}_instructions"].append(name)
         # if len(errs) > 0:
         #     # print("errs", errs)
         #     for insn_name, err_str in errs:

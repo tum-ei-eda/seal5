@@ -60,8 +60,7 @@ def main():
                     else:
                         extra = f", i32 {control}"
                 rd, rs1, rs2 = (a, b, control) if register_count else (0, a, b)
-                pieces.append(
-                    f"""define i32 @{fn}() {{
+                pieces.append(f"""define i32 @{fn}() {{
   %rd = alloca i32
   %rs1 = alloca i32
   %rs2 = alloca i32
@@ -71,8 +70,7 @@ def main():
   call void @{callee}(ptr %rd, ptr %rs1, ptr %rs2{extra})
   %result = load i32, ptr %rd
   ret i32 %result
-}}"""
-                )
+}}""")
     result = subprocess.run(
         [args.opt, "-S", "-passes=default<O2>", "-o", "-"],
         input="\n".join(pieces),

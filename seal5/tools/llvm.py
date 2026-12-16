@@ -22,7 +22,9 @@ import re
 import os
 import shutil
 import shlex
+import sys
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 from typing import List, Optional, Union
 
@@ -205,10 +207,13 @@ def build_llvm(
     skip_configure: bool = False,
     cmake_extra_args: Optional[Union[str, List[str]]] = None,
     reduced: bool = False,
+    strip: bool = False,
 ):
     if cmake_options is None:
         cmake_options = {}
     cmake_options = dict(cmake_options)
+    # Avoid discovering an unrelated bundled Python with an incomplete stdlib.
+    cmake_options.setdefault("Python3_EXECUTABLE", sys.executable)
     if install:
         assert install_dir is not None
         assert Path(install_dir).parent.is_dir()
@@ -255,17 +260,17 @@ def build_llvm(
         "llc",
         "lld",
         "pattern-gen",
-        "FileCheck",
         "llvm-objdump",
         "llvm-as",
         "llvm-ar",
+        "llvm-ranlib",
         "llvm-mc",
         "llvm-mca",
         "opt",
     ]
     if install:
         assert target is None
-        do_strip = str(cmake_options.get("CMAKE_INSTALL_DO_STRIP", False)).upper() in (
+        do_strip = strip or str(cmake_options.get("CMAKE_INSTALL_DO_STRIP", False)).upper() in (
             "1",
             "ON",
             "TRUE",
@@ -274,16 +279,51 @@ def build_llvm(
         )
         if reduced:
             suffix = "-stripped" if do_strip else ""
-            target = [f"install-{tool}{suffix}" for tool in reduced_tools]
+            target = [f"install-{tool}{suffix}" for tool in reduced_tools] + ["install-clang-resource-headers"]
         else:
             target = "install/strip" if do_strip else "install"
     elif reduced and target in (None, "all"):
         # LLVM's lit configuration requires these even for a single test.
         # They are build-tree utilities, not part of the installed tool subset.
-        target = reduced_tools + ["count", "not"]
+        target = reduced_tools + ["clang-resource-headers", "FileCheck", "count", "not"]
     utils.make(
         target=target, cwd=dest, print_func=logger.info if verbose else logger.debug, live=True, use_ninja=use_ninja
     )
+
+
+@contextmanager
+def _test_path_progress(paths, mode):
+    """Display completed tests, using lit's discovered total when available."""
+    bar = None
+    task = None
+    if mode == "tqdm":
+        from tqdm import tqdm
+
+        bar = tqdm(total=len(paths), desc="Testing LLVM", unit="test")
+    elif mode == "rich":
+        from rich.progress import Progress, TextColumn, BarColumn, MofNCompleteColumn, TimeElapsedColumn
+
+        bar = Progress(TextColumn("{task.description}"), BarColumn(), MofNCompleteColumn(), TimeElapsedColumn())
+        bar.start()
+        task = bar.add_task("Testing LLVM", total=len(paths))
+
+    def update(path, completed=False, total=None):
+        if mode == "tqdm":
+            if total is not None:
+                bar.total = total
+            bar.set_description(f"Testing {Path(path).name}")
+            if completed:
+                bar.update(1)
+        elif mode == "rich":
+            bar.update(task, description=f"Testing {Path(path).name}", advance=int(completed), total=total)
+
+    try:
+        yield update
+    finally:
+        if mode == "tqdm":
+            bar.close()
+        elif mode == "rich":
+            bar.stop()
 
 
 def test_llvm(
@@ -292,8 +332,14 @@ def test_llvm(
     test_paths: Optional[List[str]] = None,
     verbose: bool = False,
     unsupported_tests: Optional[List[str]] = None,
+    progress: Optional[str] = None,
+    parallel: int = 1,
 ):
     """Run lit, optionally collecting skips without including them in the score."""
+    if isinstance(parallel, bool) or not isinstance(parallel, int) or parallel < 1:
+        raise ValueError("parallel must be a positive integer")
+    if progress not in (None, "none", "tqdm", "rich"):
+        raise ValueError(f"Invalid test progress mode: {progress}")
     if test_paths is None:
         test_paths = []
     env = os.environ.copy()
@@ -302,53 +348,61 @@ def test_llvm(
     lit_exe = build_dir / "bin" / "llvm-lit"
     passed_tests = []
     failing_tests = []
+    files = []
     for test_path in test_paths:
-
-        def handler(code, _out):
-            if code == 1:
-                return 0
-            return code
-
         test_path = Path(test_path)
-        if test_path.is_absolute():
-            test_file = test_path
-        else:
+        test_file = test_path if test_path.is_absolute() else base / test_path
+        if not test_path.is_absolute() and not test_file.exists():
+            try:
+                test_path = test_path.relative_to(base)
+            except ValueError as exc:
+                raise RuntimeError(f"Relative test path needs to be relative to base ({base}): {test_path}") from exc
             test_file = base / test_path
-            if not test_file.is_file():
-                try:
-                    test_path = test_path.relative_to(base)
-                except ValueError as exc:
-                    raise RuntimeError(
-                        f"Relative test path needs to be relative to base ({base}): {test_path}"
-                    ) from exc
-                test_file = base / test_path
-                assert test_file.is_file()
-        out = utils.exec_getout(
+            assert test_file.exists()
+        files.append(test_file)
+    if not files:
+        return passed_tests, failing_tests
+
+    def handler(code, _out):
+        return 0 if code == 1 else code
+
+    result_pattern = re.compile(
+        r"^(PASS|FLAKYPASS|XFAIL|FAIL|XPASS|UNRESOLVED|TIMEOUT|UNSUPPORTED): " r"[^\n]+? :: (.+) \(\d+ of (\d+)\)$",
+        re.MULTILINE,
+    )
+    with _test_path_progress(files, progress) as update:
+
+        def log_line(line):
+            (logger.info if verbose else logger.debug)(line)
+            for match in result_pattern.finditer(line):
+                update(match[2], completed=True, total=int(match[3]))
+
+        # All paths belong to one lit invocation: independent invocations race
+        # while rewriting suite-wide .lit_test_times.txt, even for distinct files.
+        # Let lit own the worker pool and write timing data once after completion.
+        out = utils.python(
             lit_exe,
-            # PASS records are required to populate test results even when
-            # console logging is quiet. The logger still controls display.
-            "--verbose",
-            test_file,
-            print_func=logger.info if verbose else logger.debug,
+            "--verbose",  # Required for result collection even with quiet logging.
+            f"--workers={parallel}",
+            *files,
+            print_func=log_line,
             live=True,
             env=env,
             handle_exit=handler,
         )
-        results = re.findall(
-            r"^(PASS|FLAKYPASS|XFAIL|FAIL|XPASS|UNRESOLVED|TIMEOUT|UNSUPPORTED): " r"[^\n]+? :: (.+) \(\d+ of \d+\)$",
-            out,
-            re.MULTILINE,
-        )
-        for status, name in results:
-            if status == "UNSUPPORTED":
-                if unsupported_tests is not None:
-                    unsupported_tests.append(name)
-            elif status in ("PASS", "FLAKYPASS", "XFAIL"):
-                passed_tests.append(name)
-            else:
-                failing_tests.append(name)
+        results = result_pattern.findall(out)
         if not results:
-            raise RuntimeError(f"lit produced no PASS/FAIL results for {test_file}:\n{out}")
+            raise RuntimeError(f"lit produced no PASS/FAIL results for {files[0]}:\n{out}")
+
+    # Lit reports in completion order; keep saved reports deterministic.
+    for status, name, _total in sorted(results, key=lambda result: result[1]):
+        if status == "UNSUPPORTED":
+            if unsupported_tests is not None:
+                unsupported_tests.append(name)
+        elif status in ("PASS", "FLAKYPASS", "XFAIL"):
+            passed_tests.append(name)
+        else:
+            failing_tests.append(name)
 
     return passed_tests, failing_tests
 

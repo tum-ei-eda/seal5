@@ -5,6 +5,7 @@
 Funnel and SHA macros are explicitly substituted; add3 is inserted into optimized
 IR. This probes feasibility and instruction counts, not automatic Seal5 selection.
 """
+
 from pathlib import Path
 import argparse
 import hashlib

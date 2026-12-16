@@ -19,6 +19,8 @@
 """PatternGen utils for seal5."""
 
 import difflib
+import json
+import shlex
 import re
 import subprocess
 import time
@@ -26,12 +28,16 @@ from pathlib import Path
 from typing import Optional, Union
 
 
+from seal5.tools.immediate_tests import specialize_immediate_tests
 from seal5.logging import Logger
 from seal5.settings import PatchSettings
 from seal5.types import PatchStage
 from seal5.index import File, AppendPatch, NamedPatch, write_index_yaml
 from seal5.riscv_utils import build_riscv_mattr, get_riscv_defaults
-from seal5.tools.pattern_metrics import write_statistics
+from seal5.tools.pattern_metrics import write_statistics, record_gisel_expansion_budget
+from seal5.tools.comparison_checks import comparison_spec
+from seal5.tools.packed_checks import packed_spec
+from seal5.testgen_utils import identity_test_checks, selector_test_contents
 from seal5 import utils
 
 logger = Logger("tools")
@@ -72,14 +78,11 @@ def fix_pattern_gen_slice_indices(source: str) -> str:
     Keep variable slices as lvalues so assignment updates the backing register.
     """
     anchor = "  Value upper = ParseExpression(ts, func, build);\n"
-    fixed = (
-        anchor
-        + """  promote_lvalue(build, upper);
+    fixed = anchor + """  promote_lvalue(build, upper);
   upper.isSigned = false;
   upper.bitWidth = xlen;
   fit_to_size(upper, build);
 """
-    )
     if fixed not in source:
         if source.count(anchor) != 1:
             raise RuntimeError("Unrecognized PatternGen slice parser; cannot apply offset fix")
@@ -123,8 +126,7 @@ def fix_pattern_gen_slice_indices(source: str) -> str:
     left.bitWidth = len;
     return left;
   }
-"""
-            + anchor,
+""" + anchor,
             1,
         )
         anchor = "  build.CreateAlignedStore(right.ll, left.ll,"
@@ -142,8 +144,7 @@ def fix_pattern_gen_slice_indices(source: str) -> str:
     return rightOriginal;
   }
 
-"""
-            + anchor,
+""" + anchor,
             1,
         )
     # A dynamic slice still addresses the original, naturally aligned storage.
@@ -156,13 +157,11 @@ def fix_pattern_gen_slice_indices(source: str) -> str:
     )
     source = source.replace(
         "build.CreateAlignedLoad(storageTy, left.ll, llvm::Align(1))",
-        "build.CreateAlignedLoad(storageTy, left.ll, "
-        "llvm::Align(ceil_to_pow2(left.sliceStorageWidth) / 8))",
+        "build.CreateAlignedLoad(storageTy, left.ll, " "llvm::Align(ceil_to_pow2(left.sliceStorageWidth) / 8))",
     )
     source = source.replace(
         "build.CreateAlignedStore(merged, left.ll, llvm::Align(1))",
-        "build.CreateAlignedStore(merged, left.ll, "
-        "llvm::Align(ceil_to_pow2(left.sliceStorageWidth) / 8))",
+        "build.CreateAlignedStore(merged, left.ll, " "llvm::Align(ceil_to_pow2(left.sliceStorageWidth) / 8))",
     )
     return source
 
@@ -193,6 +192,22 @@ def get_pattern_gen_patches(
         src_path=f"{src}/llvm/lib/CodeGen/GlobalISel/PatternGen.cpp",
     )
     artifacts.append(file_artifact)
+    # Newer PatternGen branches split scalar DAG extraction into private headers.
+    # Older release branches do not contain these helpers.
+    for header in ("ScalarPatternCanonicalization.h", "ScalarDAGPattern.h"):
+        path = f"llvm/lib/CodeGen/GlobalISel/{header}"
+        if (src / path).is_file():
+            artifacts.append(File(path, src_path=str(src / path)))
+    if (src / "llvm/lib/CodeGen/GlobalISel/ScalarDAGPattern.h").is_file():
+        # Scalar DAG extraction runs IR optimization passes. Preserve the fork's
+        # component dependencies as well as importing its implementation.
+        artifacts.append(
+            AppendPatch(
+                "llvm/lib/CodeGen/GlobalISel/CMakeLists.txt",
+                content="\nset_property(TARGET LLVMGlobalISel APPEND PROPERTY "
+                "LLVM_LINK_COMPONENTS InstCombine ScalarOpts)\n",
+            )
+        )
     graph_extractor = src / "llvm/lib/CodeGen/GlobalISel/PatternGenGISelTable.cpp"
     has_gisel_table = graph_extractor.is_file()
     if has_gisel_table:
@@ -200,6 +215,26 @@ def get_pattern_gen_patches(
         artifacts.append(File(path, src_path=str(src / path)))
         tables = "llvm/utils/TableGen/PatternGenTables.inc"
         artifacts.append(File(tables, src_path=str(src / tables)))
+        # Preserve the fork's optional custom matcher-table build interface.
+        artifacts.append(
+            AppendPatch(
+                "llvm/utils/TableGen/CMakeLists.txt",
+                content="""
+if(USE_GENERATED_TABLES)
+  target_compile_definitions(llvm-tblgen PRIVATE USE_GENERATED_TABLES)
+endif()
+set(PATTERNGEN_GISEL_TABLES "" CACHE FILEPATH
+    "C++ include containing generated PatternGen GlobalISel matchers")
+if(PATTERNGEN_GISEL_TABLES)
+  if(NOT EXISTS "${PATTERNGEN_GISEL_TABLES}")
+    message(FATAL_ERROR "Missing PatternGen tables: ${PATTERNGEN_GISEL_TABLES}")
+  endif()
+  target_compile_definitions(llvm-tblgen PRIVATE
+    PATTERNGEN_GISEL_TABLES="${PATTERNGEN_GISEL_TABLES}")
+endif()
+""",
+            )
+        )
     file_artifact = AppendPatch(
         "llvm/include/llvm/IR/IntrinsicsRISCV.td",
         content="""
@@ -293,6 +328,17 @@ def get_pattern_gen_backend_patch(src: Path, llvm_dir: Path, temp_dir: Path):
         paths.extend(
             [(target / "RISCVRegisterInfo.td", "packed_registers"), (target / "RISCVFeatures.td", "packed_features")]
         )
+    # Newer dependencies own these fixes. Import them before marker insertion
+    # rather than replaying CORE-V compatibility patches on the copied backend.
+    if has_packed_simd:
+        for path in (
+            "llvm/include/llvm/Target/GlobalISel/Combine.td",
+            "llvm/lib/CodeGen/MachineVerifier.cpp",
+            "llvm/lib/Target/RISCV/GISel/RISCVPostLegalizerCombiner.cpp",
+            "llvm/lib/Target/RISCV/RISCVCombine.td",
+        ):
+            if (src / path).is_file():
+                paths.append((Path(path), None))
     if (src / "llvm/lib/CodeGen/GlobalISel/PatternGenGISelTable.cpp").is_file():
         paths.extend(
             (Path(path), None)
@@ -310,6 +356,11 @@ def get_pattern_gen_backend_patch(src: Path, llvm_dir: Path, temp_dir: Path):
             if not (src / matcher).is_file():
                 matcher = Path(f"llvm/utils/TableGen/Common/GlobalISel/MatchTable/Matchers.{suffix}")
             paths.append((matcher, None))
+    # Pattern specialization can create thousands of commutative variants.
+    # Import the dependency's indexed equivalence search along with its patterns.
+    dag_patterns = Path("llvm/utils/TableGen/Common/CodeGenDAGPatterns.cpp")
+    if (src / dag_patterns).is_file() and "variantShapeHash" in (src / dag_patterns).read_text():
+        paths.append((dag_patterns, None))
     for path, name in paths:
         original = (llvm_dir / path).read_text()
         if name == "GISel/RISCVLegalizerInfo.cpp" and not has_packed_simd:
@@ -345,6 +396,8 @@ def get_pattern_gen_backend_patch(src: Path, llvm_dir: Path, temp_dir: Path):
                 "FeatureGPR32VAdd",
                 "FeatureGPR32VSub",
                 "FeatureGPR32VCmp",
+                "FeatureSeal5Rotate32",
+                "FeatureSeal5MinMax32",
             ):
                 feature = re.search(rf"^def {feature_name}\b.*?;", feature_text, re.MULTILINE | re.DOTALL)
                 if feature is None:
@@ -613,6 +666,8 @@ def run_pattern_gen(
     debug=False,
     mnemonic_override=None,
     immediate_operands=None,
+    immediate_types=None,
+    generate_codegen_tests=True,
     has_register_output=True,
     may_load=False,
     dag_only=False,
@@ -620,13 +675,28 @@ def run_pattern_gen(
     gisel_table=False,
     num_register_outputs=None,
     may_store=False,
+    gisel_max_expansion_nodes=None,
+    opt_level=None,
+    generation_profiles=None,
+    test_mattr=None,
 ):
-    """Excute pattern-gen executable."""
+    """Execute PatternGen, optionally merging isolated extraction profiles."""
+    if generation_profiles:
+        options = dict(locals())
+        from seal5.tools.pattern_profiles import run_profiles
+
+        for key in ("build_dir", "src", "dest", "generation_profiles"):
+            options.pop(key)
+        return run_profiles(run_pattern_gen, build_dir, src, dest, generation_profiles, options)
+    if opt_level is not None and (type(opt_level) is not int or opt_level not in range(4)):
+        raise ValueError("opt_level must be an integer from 0 to 3")
     if not isinstance(build_dir, Path):
         build_dir = Path(build_dir)
     if num_register_outputs is None:
         num_register_outputs = int(has_register_output)
     pattern_gen_args = [src]
+    if opt_level is not None:
+        pattern_gen_args.extend(["-O", str(opt_level)])
     if gisel_table:
         pattern_gen_args.append("--gisel-table")
     # pattern_gen_args.extend(["-custom-legalizer-settings=foo", "-disable-gisel-legality-check"])
@@ -635,6 +705,7 @@ def run_pattern_gen(
         if isinstance(dest, str):
             dest = Path(dest)
         assert dest.parent.is_dir(), f"Missing destination directory: {dest}"
+        dest.with_suffix(".test-generation.json").unlink(missing_ok=True)
         pattern_gen_args.extend(["-o", str(dest)])
 
     if ext:
@@ -740,6 +811,21 @@ def run_pattern_gen(
             returncode,
             skip_formats=skip_formats,
         )
+    limited = 0
+    if not skip_patterns and dest.is_file() and gisel_max_expansion_nodes is not None:
+        contents, limited = limit_gisel_expansion(dest.read_text(), gisel_max_expansion_nodes)
+        if limited:
+            dest.write_text(contents)
+            dag_only = True
+            logger.warning(
+                "Retaining %d pattern(s) in %s as SelectionDAG-only: GlobalISel expansion budget exceeded",
+                limited,
+                dest.name,
+            )
+    if skip_patterns or dest.is_file():
+        record_gisel_expansion_budget(dest, gisel_max_expansion_nodes, limited)
+    if test_mattr is not None:
+        mattr = test_mattr
     if not skip_patterns:
         # errs = None
         # opt_ll = None
@@ -866,9 +952,36 @@ def run_pattern_gen(
             ll_files.append(ll_file)
         if mnemonic_override is not None:
             mnemonic = mnemonic_override
-        generate_tests = "auto"
-        if generate_tests == "auto":
-            generate_tests = not has_imm and mnemonic is not None and not has_err
+        test_generation = {"status": "skipped", "reason": "no mnemonic"}
+        generate_tests = generate_codegen_tests and mnemonic is not None and not has_err and num_patterns > 0
+        if not generate_codegen_tests:
+            test_generation = {"status": "skipped", "reason": "test generation disabled"}
+        if has_err or not num_patterns:
+            test_generation = {"status": "skipped", "reason": "pattern generation failed"}
+        if generate_tests and has_imm:
+            if may_load or may_store or num_register_outputs != 1:
+                generate_tests = False
+                test_generation = {
+                    "status": "skipped",
+                    "reason": "constant tests require one register output and no memory effects",
+                }
+            elif not immediate_types:
+                generate_tests = False
+                test_generation = {"status": "skipped", "reason": "missing immediate type metadata"}
+            else:
+                try:
+                    specialized, test_generation = specialize_immediate_tests(
+                        Path(ll_files[0]).read_text(), immediate_types, build_dir / "bin" / "opt"
+                    )
+                    test_ir = dest.with_suffix(".constant-inputs.ll")
+                    test_ir.write_text(specialized)
+                    ll_files = [str(test_ir)]
+                    pattern_functions = {name.removeprefix("impl") for name in test_generation["functions"]}
+                except (ValueError, OSError, subprocess.SubprocessError) as error:
+                    generate_tests = False
+                    test_generation = {"status": "failed", "reason": str(error)}
+        elif generate_tests:
+            test_generation = {"status": "generated", "strategy": "existing-semantic-ir"}
         assert isinstance(generate_tests, bool)
         test_files = []
         if generate_tests:
@@ -952,10 +1065,75 @@ def run_pattern_gen(
                 ),
             )
             # print("test_content", test_content)
-            test_file = ll_file.replace(".ll", ".test-cg.ll")
-            with open(test_file, "w") as f:
-                f.write(test_content)
-            test_files += [test_file]
+            # Symmetric CORE-V vector comparisons may use the swapped
+            # predicate/opcode. Validate both source operands and the result
+            # store instead of accepting an unchecked mnemonic alternation.
+            spec = comparison_spec(instr, llvm_instr, mnemonic, dest.read_text(), test_content)
+            signature = re.search(r"(?m)^define [^\n]+", test_content)
+            parameters = re.findall(r"%[\w.]+(?=[,)])", signature.group()) if signature else []
+            if spec is not None and xlen == 32 and parameters == ["%rd", "%rs1.seal5_value", "%rs2.seal5_value"]:
+                helper = dest.with_suffix(".test-cg-compare.py")
+                helper.write_text(Path(__file__).with_name("comparison_checks.py").read_text())
+                command = f"%python %S/{helper.name}"
+                encoded_spec = shlex.quote(json.dumps(spec, separators=(",", ":")))
+                selectors = [("finalize-isel", "-global-isel=0")]
+                if not dag_only:
+                    selectors.append(("instruction-select", "-global-isel=1 -global-isel-abort=1"))
+                header = "; Equivalent vector comparisons require a matching predicate AND operand order.\n"
+                for stop, selector in selectors:
+                    header += (
+                        f"; RUN: llc -mtriple=riscv32 -mattr={mattr} %s {selector} "
+                        f"-stop-after={stop} -o - | {command} mir {encoded_spec}\n"
+                    )
+                    header += (
+                        f"; RUN: llc -mtriple=riscv32 -mattr={mattr} %s {selector} "
+                        f"-o - | {command} asm {encoded_spec}\n"
+                    )
+                test_content = combine_test_fragments(
+                    ll_file,
+                    instr,
+                    header,
+                    "",
+                    "",
+                    checked_functions=pattern_functions,
+                    scalar_inputs=(32, build_dir / "bin" / "opt"),
+                )
+                test_files.append(str(helper))
+            packed = packed_spec(dest.stem, constant_inputs=has_imm and generate_tests)
+            if (
+                packed is not None
+                and xlen == 32
+                and parameters in (["%rd", "%rs1.seal5_value"], ["%rd", "%rs1.seal5_value", "%rs2.seal5_value"])
+            ):
+                helper = dest.with_suffix(".test-cg-packed.py")
+                helper.write_text(Path(__file__).with_name("packed_checks.py").read_text())
+                if packed.get("specialized"):
+                    packed["functions"] = re.findall(r"(?m)^define [^@]+@([\w.]+)\(", test_content)
+                encoded_spec = shlex.quote(json.dumps(packed, separators=(",", ":")))
+                selectors = ["-global-isel=0", "-global-isel=1 -global-isel-abort=1"]
+                header = "; Validate lowering semantics; exact instruction coverage is separate.\n"
+                header += "; Redundant zero-shift ADD/SUB variants are semantic-only (selection not required).\n"
+                for selector in selectors:
+                    header += (
+                        f"; RUN: llc -mtriple=riscv32 -mattr={mattr} %s {selector} "
+                        f"-o - | %python %S/{helper.name} {encoded_spec}\n"
+                    )
+                test_content = combine_test_fragments(
+                    ll_file,
+                    instr,
+                    header,
+                    "",
+                    "",
+                    checked_functions=pattern_functions,
+                    scalar_inputs=(32, build_dir / "bin" / "opt"),
+                )
+                test_files.append(str(helper))
+            test_content = identity_test_checks(test_content, xlen)
+            for selector, contents in selector_test_contents(test_content, dag_only).items():
+                test_file = str(dest.with_suffix(f".test-cg-{selector}.ll"))
+                Path(test_file).write_text(contents)
+                test_files.append(test_file)
+        dest.with_suffix(".test-generation.json").write_text(json.dumps(test_generation, indent=2) + "\n")
         # input(">")
         # print("G")
         # else:
@@ -1069,6 +1247,39 @@ def lower_branch_patterns_to_riscv(contents):
         contents = contents[:start] + replacement + contents[end:]
         offset = start + len(replacement)
     return ignore_gisel_patterns(contents)
+
+
+def limit_gisel_expansion(contents, maximum):
+    """Bound import of commutative/select scalar trees; retain their DAG rules.
+
+    The budget counts commutative operators and selects in each input tree.
+    This is an opt-in resource policy, not a claim that GlobalISel cannot
+    represent these predicates. Helpers and already excluded rules are retained.
+    """
+    if maximum < 0:
+        raise ValueError("GlobalISel expansion budget must be nonnegative")
+    limited = 0
+
+    def limit(match):
+        nonlocal limited
+        record = match.group()
+        pattern = record[record.index("<") + 1 :]
+        depth = 0
+        for index, character in enumerate(pattern):
+            if character == "(":
+                depth += 1
+            elif character == ")":
+                depth -= 1
+            elif character == "," and depth == 0:
+                pattern = pattern[:index]
+                break
+        if len(re.findall(r"\((?:or|and|xor|add|mul|select|smin|smax|umin|umax)\b", pattern)) <= maximum:
+            return record
+        limited += 1
+        return re.sub(r"\bdef\s*:", "let GISelShouldIgnore = 1 in def :", record, count=1)
+
+    contents = re.sub(r"(?ms)^[ \t]*def\s*:\s*Pat\s*<.*?>\s*;", limit, contents)
+    return contents, limited
 
 
 def ignore_gisel_patterns(contents):

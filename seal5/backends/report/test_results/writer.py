@@ -24,6 +24,74 @@ from seal5.logging import Logger
 logger = Logger("backends.test_results_writer")
 
 
+def test_selector(filename):
+    """Legacy combined-selector tests deliberately remain unclassified."""
+    for selector in ("sdag", "gisel"):
+        if str(filename).endswith(f".test-cg-{selector}.ll"):
+            return selector
+    return "unspecified"
+
+
+def selector_counts(rows):
+    return {
+        f"{selector}_{result.lower()}": sum(row["selector"] == selector and row["result"] == result for row in rows)
+        for selector in ("sdag", "gisel")
+        for result in ("PASS", "FAIL", "UNSUPPORTED")
+    }
+
+
+def coverage_evidence(instruction, kind, fmt, required, tests, generation=None):
+    """Report observed execution evidence, not an inferred filesystem inventory."""
+    matching = [
+        (path, result)
+        for test_kind, path, test_fmt, result in tests
+        if test_kind == kind and (test_fmt == fmt or (fmt == "c|ll|mir" and test_fmt in ("c", "ll", "mir")))
+    ]
+
+    def state(rows):
+        results = [result for _, result in rows]
+        if "FAIL" in results:
+            return "failed"
+        if "UNRESOLVED" in results:
+            return "unresolved"
+        if "UNSUPPORTED" in results:
+            return "partial" if "PASS" in results else "unsupported"
+        if results and all(result == "PASS" for result in results):
+            return "passed"
+        return "unobserved"
+
+    result = {
+        "test_files": "; ".join(sorted(path for path, _ in matching)),
+        "observed_formats": "; ".join(sorted({pathlib.Path(path).suffix.lstrip(".") for path, _ in matching})),
+        "expected_file": f"{instruction}.test-{kind}.{fmt}",
+        "validation": state(matching),
+        "missing_required": required and not matching,
+        "missing_reason": "no test result recorded" if not matching else "",
+        **{
+            f"n_{name.lower()}": sum(value == name for _, value in matching) for name in ("PASS", "FAIL", "UNSUPPORTED")
+        },
+    }
+    for selector in ("sdag", "gisel"):
+        rows = [(path, value) for path, value in matching if test_selector(path) == selector]
+        result[f"{selector}_validation"] = (
+            state(rows) if kind == "cg" and fmt in ("ll", "c|ll|mir") else "not_applicable"
+        )
+    if kind == "cg" and fmt in ("ll", "c|ll|mir"):
+        result["expected_file"] = f"{instruction}.test-cg.{{c,ll,mir}} (or selector-split .ll)"
+    if kind == "cg" and generation and "test_generation_status" in generation:
+        result["generation_status"] = generation.get("test_generation_status", "unknown")
+        result["generation_reason"] = generation.get("test_generation_reason", "")
+        result["generated_variants"] = generation.get("test_generation_variants")
+        if not matching:
+            if result["generation_status"] == "generated":
+                result["missing_reason"] = "tests generated but no execution result recorded"
+            else:
+                result["missing_reason"] = (
+                    result["generation_reason"] or "test generation " + result["generation_status"]
+                )
+    return result
+
+
 def latest_test_metrics(metrics):
     """Report the latest attempt when a saved build is tested again."""
     for stages_metrics in reversed(metrics):
@@ -87,6 +155,8 @@ def main():
             if not rest.startswith("test"):
                 return None
             test_type = rest[5:]
+            if test_type in ("cg-sdag", "cg-gisel"):
+                test_type = "cg"
             if len(test_type) == 0:
                 test_type = None
             return instr_name, test_type, test_fmt
@@ -124,6 +194,13 @@ def main():
 
     metrics = settings.metrics
     instr_tests, other_tests = map_tests(metrics)
+    from seal5.backends.report.pattern_gen.writer import collect_measurements
+
+    generation = {
+        (row["model"], row["set"], row["instruction"]): row
+        for row in collect_measurements(pathlib.Path(settings.meta_dir) / "temp")
+        if row.get("mode") in ("tablegen", "gisel_table")
+    }
     used_keys = set()
 
     def filter_tests_by_instr(tests, instr_def):
@@ -251,9 +328,7 @@ def main():
                             ("mc", "s"): True,
                             ("mc-invalid", "s"): False,
                             ("inline-asm", "c"): False,
-                            ("cg", "ll"): not skip_pattern_gen,
-                            ("cg", "c"): not skip_pattern_gen,
-                            ("cg", "mir"): not skip_pattern_gen,
+                            ("cg", "c|ll|mir"): not skip_pattern_gen,
                             ("legalizer", "mir"): has_legalizer_settings,
                             ("intrin", "ll"): has_intrin,
                             ("builtin", "c"): has_intrin,
@@ -261,11 +336,15 @@ def main():
                         # (test_kind, test_fmt, optional): (extra, exists)
                         temp2 = {key: (val, False, False) for key, val in temp.items()}
                         for test_kind, test_file, test_fmt, test_result in found_tests:
-                            required = temp.get((test_kind, test_fmt), None)
+                            key = (
+                                test_kind,
+                                "c|ll|mir" if test_kind == "cg" and test_fmt in ("c", "ll", "mir") else test_fmt,
+                            )
+                            required = temp.get(key, None)
                             if required is not None:
-                                temp2[(test_kind, test_fmt)] = (required, False, True)
+                                temp2[key] = (required, False, True)
                             else:
-                                temp2[(test_kind, test_fmt)] = (False, True, True)
+                                temp2[key] = (False, True, True)
                         # (test_kind, test_fmt, optional, extra, exists)
                         ret = [(*key, *val) for key, val in temp2.items()]
                         return ret
@@ -288,6 +367,14 @@ def main():
                             "extra": extra,
                             "exists": exists,
                             "coverage": helper(required, extra, exists),
+                            **coverage_evidence(
+                                instr_name,
+                                test_kind,
+                                test_fmt,
+                                required,
+                                found_tests,
+                                generation.get((model_name, set_name, instr_name)),
+                            ),
                         }
                         coverage_data.append(data_cov)
                 used_keys.update(used)
@@ -348,6 +435,8 @@ def main():
         }
         results_data.append(data_)
 
+    for row in results_data:
+        row["selector"] = test_selector(row["test_file"])
     results_df = pd.DataFrame(results_data)
 
     if args.compact and len(results_df) > 0:
@@ -371,6 +460,7 @@ def main():
                 "set": group[1],
                 "xlen": group[2],
                 "instr": group[3],
+                **selector_counts(group_df.to_dict("records")),
                 "n_pass": n_pass,
                 "n_fail": n_fail,
                 "n_tests": n_tests,
@@ -414,6 +504,30 @@ def main():
                     "n_extra": n_extra,
                     "n_required_exists": n_required_exists,
                     "n_optional_exists": n_optional_exists,
+                    "n_missing_required": n_required - n_required_exists,
+                    "missing_required_files": "; ".join(group_df.loc[group_df["missing_required"], "expected_file"]),
+                    "missing_required_reasons": "; ".join(
+                        row["expected_file"] + ": " + row["missing_reason"]
+                        for row in group_df.to_dict("records")
+                        if row["missing_required"]
+                    ),
+                    **{column: int(group_df[column].sum()) for column in ("n_pass", "n_fail", "n_unsupported")},
+                    "sdag_validation": next(
+                        (
+                            row["sdag_validation"]
+                            for _, row in group_df.iterrows()
+                            if row["test_kind"] == "cg" and row["test_fmt"] in ("ll", "c|ll|mir")
+                        ),
+                        "unobserved",
+                    ),
+                    "gisel_validation": next(
+                        (
+                            row["gisel_validation"]
+                            for _, row in group_df.iterrows()
+                            if row["test_kind"] == "cg" and row["test_fmt"] in ("ll", "c|ll|mir")
+                        ),
+                        "unobserved",
+                    ),
                     "coverage": cov,
                 }
                 new.append(new_)

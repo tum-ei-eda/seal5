@@ -110,8 +110,7 @@ def main():
                     extra = ""
                 else:
                     extra = ", ptr %bound" if register_bound else f", i32 {bound}"
-                pieces.append(
-                    f"""define i32 @{fn}() {{
+                pieces.append(f"""define i32 @{fn}() {{
   %rd = alloca i32
   %input = alloca i32
   %bound = alloca i32
@@ -120,8 +119,7 @@ def main():
   call void @{callee}(ptr %rd, ptr %input{extra})
   %v = load i32, ptr %rd
   ret i32 %v
-}}"""
-                )
+}}""")
     result = subprocess.run(
         [args.opt, "-S", "-passes=default<O2>", "-o", "-"],
         input="\n".join(pieces),
