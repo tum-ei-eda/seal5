@@ -23,12 +23,20 @@ the saved entry: a larger or rotating cache needs a separate bounded retention
 policy. This cache does not eliminate linking or LLVM TableGen work. Compare
 cache misses and stage times on repeated runs with the same configuration.
 
-``MINIMAL_INTERMEDIATE=1`` (or ``minimal_intermediate=True`` in the wrapper)
-is experimental and is deliberately not enabled in CI. It requests only
-``pattern-gen,llc,opt`` after PHASE_2, then retains the final build. ``opt`` is
-needed to prepare generated code-generation tests. LLVM 23 target-building and
-pattern-generation replay provide a dependency smoke check, not a clean
-end-to-end benchmark or a guarantee for every demo/LLVM version.
+The wrapper defaults to ``DEFER_BUILD=1`` (Python ``defer_build=True``;
+CLI ``--defer-build``). It applies PHASE_1/2 before the first compilation,
+builds only ``pattern-gen,llc,opt`` for pattern extraction, then builds the
+final tool set after applying patterns. This avoids compiling Clang before
+changing its builtin headers. With ``SKIP_PATTERNS=1``, only the final build
+runs. CMake configuration runs at the first build if no CMake cache exists.
+Existing build trees still update the extraction tools before generating patterns.
+
+Use ``DEFER_BUILD=0``, Python ``defer_build=False``, or CLI
+``--no-defer-build`` to restore the previous sequence. In that mode,
+``MINIMAL_INTERMEDIATE=1`` still narrows the build after PHASE_2 to
+``pattern-gen,llc,opt``; it does not remove the initial build.
+Custom passes that need compiled LLVM tools before PHASE_2 should use the
+previous sequence. Deferred compilation does not change standalone CLI stage commands.
 
 Stage reports retain separate invocation identifiers when grouping pass times.
 Two generation invocations separated by an LLVM rebuild are two Gantt bars;

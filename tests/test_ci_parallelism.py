@@ -48,6 +48,7 @@ def test_wrapper_parallel_reduced_and_experimental_targets():
             reduced=True,
             install_strip=True,
             minimal_intermediate=True,
+            defer_build=False,
             test_threads=4,
         )
         flow = cls.return_value

@@ -21,7 +21,7 @@
 import argparse
 
 from seal5.logging import Logger
-from seal5.wrapper import REPORT, REPORT_DIR, run_seal5_flow
+from seal5.wrapper import DEFER_BUILD, REPORT, REPORT_DIR, run_seal5_flow
 
 logger = Logger("cli")
 
@@ -52,6 +52,12 @@ def add_wrapper_options(parser):
         default=REPORT_DIR,
         help="Directory for generated reports (default: REPORT_DIR or <meta_dir>/reports)",
     )
+    wrapper_parser.add_argument(
+        "--defer-build",
+        action=argparse.BooleanOptionalAction,
+        default=DEFER_BUILD,
+        help="Build after applying definitions; --no-defer-build restores the initial LLVM build",
+    )
     wrapper_parser.add_argument("-I", dest="includes", action="append", default=None, help="Extra include directories")
 
 
@@ -72,4 +78,5 @@ def handle(args):
         lookup_paths=args.includes,
         report=args.report,
         report_dir=args.report_dir,
+        defer_build=args.defer_build,
     )

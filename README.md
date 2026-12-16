@@ -166,10 +166,18 @@ Command-line Example:
 seal5 --verbose --dir /path/to/seal5_llvm wrapper Example.core_desc
 ```
 
+The wrapper defers compilation until instruction and builtin patches have been applied.
+It builds only `pattern-gen,llc,opt` before pattern extraction, and builds the final
+compiler afterwards. With `SKIP_PATTERNS=1`, only the final build is needed.
+Restore the previous build sequence with `wrapper --no-defer-build`,
+`run_seal5_flow(..., defer_build=False)`, or `DEFER_BUILD=0` for demo scripts.
+`--defer-build` explicitly overrides that environment setting.
+
 The Wrapper-API exposes some options via the environment variables listed below.
 
 ```sh
 VERBOSE=0/1                     # Print detailed outputs of LLVM build and passes
+DEFER_BUILD=0/1                 # Default 1; set 0 for the previous initial/intermediate builds
 SKIP_PATTERNS=0/1               # Skip pattern-gen specific stages
 INTERACTIVE=0/1                 # Enable interactive user prompts (i.e. before removing files)
 PREPATCHED=auto/0/1             # Skip the PHASE0 passes (if they have been already applied)

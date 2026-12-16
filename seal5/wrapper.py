@@ -65,6 +65,7 @@ TEST = str2bool(os.environ.get("TEST", 1))
 TEST_THREADS = os.environ.get("TEST_THREADS", "1")
 REDUCED = str2bool(os.environ.get("REDUCED", 0))
 INSTALL_STRIP = str2bool(os.environ.get("INSTALL_STRIP", 0))
+DEFER_BUILD = str2bool(os.environ.get("DEFER_BUILD", 1))
 MINIMAL_INTERMEDIATE = str2bool(os.environ.get("MINIMAL_INTERMEDIATE", 0))
 TEST_ONLY = str2bool(os.environ.get("TEST_ONLY", 0))
 INSTALL = str2bool(os.environ.get("INSTALL", 1))
@@ -127,6 +128,7 @@ def run_seal5_flow(
     reduced: bool = REDUCED,
     install_strip: bool = INSTALL_STRIP,
     minimal_intermediate: bool = MINIMAL_INTERMEDIATE,
+    defer_build: bool = DEFER_BUILD,
 ):
     """Single entry point (wrapper) to excute the full seal5 flow for a given set of files."""
     from seal5.utils import worker_count
@@ -200,12 +202,11 @@ def run_seal5_flow(
         if not prepatched:
             seal5_flow.patch(verbose=verbose, stages=[PatchStage.PHASE_0], use_combined_patches=use_combined_patches)
 
+        build_dir = seal5_flow.settings.get_llvm_build_dir(config=build_config, fallback=True, check=False)
+        build_configured = (build_dir / "CMakeCache.txt").is_file()
         if rerun == "auto":
-            build_dir = seal5_flow.settings.get_llvm_build_dir(config=build_config, fallback=True, check=False)
-            cmake_cache = build_dir / "CMakeCache.txt"
-            build_exists = cmake_cache.is_file()
-            rerun = build_exists
-        if build and not rerun:
+            rerun = build_configured
+        if build and not rerun and not defer_build:
             # Build initial LLVM
             seal5_flow.build(
                 verbose=verbose,
@@ -235,7 +236,7 @@ def run_seal5_flow(
                 use_combined_patches=use_combined_patches,
             )
 
-        if build and not rerun:
+        if build and not rerun and not defer_build:
             # Experimental: defer unrelated tools until the final build.
             intermediate_target = "pattern-gen,llc,opt" if minimal_intermediate and not skip_patterns else None
             # Build patched LLVM
@@ -250,7 +251,20 @@ def run_seal5_flow(
             )
 
         if not skip_patterns:
-            if build:
+            if build and defer_build:
+                # Definitions and builtins are already patched. Compile only the
+                # tools needed for pattern extraction; defer Clang to the end.
+                seal5_flow.build(
+                    verbose=verbose,
+                    config=build_config,
+                    target="pattern-gen,llc,opt",
+                    enable_ccache=ccache,
+                    enable_build_cache=enable_build_cache,
+                    reduced=reduced,
+                    skip_configure=build_configured,
+                )
+                build_configured = True
+            elif build:
                 # Build PatternGen & llc
                 seal5_flow.build(
                     verbose=verbose,
@@ -291,7 +305,7 @@ def run_seal5_flow(
                 enable_ccache=ccache,
                 enable_build_cache=enable_build_cache,
                 reduced=reduced,
-                skip_configure=True,
+                skip_configure=build_configured if defer_build else True,
             )
 
     if test or test_only:
