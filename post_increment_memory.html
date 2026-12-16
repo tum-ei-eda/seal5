@@ -138,7 +138,7 @@ backend hooks are installed during phase 5, after the instruction definitions.
 No vendor-specific LLVM patch is required. The source integration is checked on
 LLVM 22 and 23 and fails if required function anchors are unrecognized.</p>
 <p>XCoreVMem enables all sixteen load/store post-increment contracts through
-<code class="docutils literal notranslate"><span class="pre">examples/corev/cfg/post_increment.yml</span></code>. Its regression tests cover immediate and
+<code class="docutils literal notranslate"><span class="pre">examples/corev/cfg/XCoreVMem.yml</span></code>. Its regression tests cover immediate and
 register increments, native XCVmem, and extension-disabled/RV64 configurations.
 GlobalISel uses the same contracts, including register updates. The combine
 rejects pre-indexing, volatile and atomic accesses, unsupported types and offsets.

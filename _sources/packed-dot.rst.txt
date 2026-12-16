@@ -53,7 +53,7 @@ lose the unaccumulated value. A live accumulator remains protected by the
 instruction's normal operand/tie constraints.
 
 There are no CORE-V instruction names in the generator. The modern CORE-V
-demo includes ``examples/corev/cfg/dot.yml``, mapping signed/unsigned byte and
+demo includes ``examples/corev/cfg/XCoreVSimd.yml``, mapping signed/unsigned byte and
 halfword DOT/SDOT pairs. Other targets use the same generator with their own
 names, predicates and encodings. Existing PatternGen-generated scalar
 patterns remain available. No change to PatternGen is required for this

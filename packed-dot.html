@@ -141,7 +141,7 @@ a single-use dot, so sharing the dot result does not duplicate its work or
 lose the unaccumulated value. A live accumulator remains protected by the
 instruction’s normal operand/tie constraints.</p>
 <p>There are no CORE-V instruction names in the generator. The modern CORE-V
-demo includes <code class="docutils literal notranslate"><span class="pre">examples/corev/cfg/dot.yml</span></code>, mapping signed/unsigned byte and
+demo includes <code class="docutils literal notranslate"><span class="pre">examples/corev/cfg/XCoreVSimd.yml</span></code>, mapping signed/unsigned byte and
 halfword DOT/SDOT pairs. Other targets use the same generator with their own
 names, predicates and encodings. Existing PatternGen-generated scalar
 patterns remain available. No change to PatternGen is required for this
