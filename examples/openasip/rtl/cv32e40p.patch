@@ -1,0 +1,95 @@
+diff --git a/rtl/cv32e40p_alu.sv b/rtl/cv32e40p_alu.sv
+index aa900a7..890bf7a 100644
+--- a/rtl/cv32e40p_alu.sv
++++ b/rtl/cv32e40p_alu.sv
+@@ -926,8 +926,25 @@ module cv32e40p_alu
+   ////////////////////////////////////////////////////////
+
++  function automatic logic [31:0] oa_ror(input logic [31:0] x, input logic [4:0] n);
++    return (x >> n) | (x << (5'd0 - n));
++  endfunction
++
++  logic [4:0] oa_amount;
++  assign oa_amount = operator_i == ALU_OA_ROTL ? -operand_b_i[4:0] : operand_b_i[4:0];
++
+   always_comb begin
+     result_o = '0;
+
+     unique case (operator_i)
++      ALU_OA_AES:  result_o = (operand_a_i << 1) ^ ((operand_a_i >> 7) == 1 ? 32'h11b : 0);
++      ALU_OA_AESB: result_o = (operand_a_i << 1) ^ ((operand_a_i >> 8) == 1 ? 32'h11b : 0);
++      ALU_OA_REV8:  result_o = {24'b0, operand_a_rev[31:24]};
++      ALU_OA_REV32: result_o = operand_a_rev;
++      ALU_OA_SIG0: result_o = oa_ror(operand_a_i, 7) ^ oa_ror(operand_a_i, 18) ^ (operand_a_i >> 3);
++      ALU_OA_SIG1: result_o = oa_ror(operand_a_i, 17) ^ oa_ror(operand_a_i, 19) ^ (operand_a_i >> 10);
++      ALU_OA_SUM0: result_o = oa_ror(operand_a_i, 2) ^ oa_ror(operand_a_i, 13) ^ oa_ror(operand_a_i, 22);
++      ALU_OA_SUM1: result_o = oa_ror(operand_a_i, 6) ^ oa_ror(operand_a_i, 11) ^ oa_ror(operand_a_i, 25);
++      ALU_OA_ROTL, ALU_OA_ROTR: result_o = oa_ror(operand_a_i, oa_amount);
++
+       // Standard Operations
+       ALU_AND: result_o = operand_a_i & operand_b_i;
+diff --git a/rtl/cv32e40p_decoder.sv b/rtl/cv32e40p_decoder.sv
+index c1608eb..936730b 100644
+--- a/rtl/cv32e40p_decoder.sv
++++ b/rtl/cv32e40p_decoder.sv
+@@ -1624,4 +1624,10 @@ module cv32e40p_decoder
+             alu_operator_o      = ALU_NE;
+           end
++        end else if (!COREV_PULP && instr_rdata_i[14:12] == 3'b000 &&
++                     instr_rdata_i[31:20] == {7'd10, 5'd0}) begin
++          // SHA256SUM0B uses custom-0 in the CoreDSL source.
++          rega_used_o    = 1'b1;
++          regfile_alu_we = 1'b1;
++          alu_operator_o = ALU_OA_SUM0;
+         end else begin
+           illegal_insn_o = 1'b1;
+@@ -2012,4 +2018,28 @@ module cv32e40p_decoder
+           endcase
+
++        end else if (instr_rdata_i[14:12] == 3'b000) begin
++          rega_used_o    = 1'b1;
++          regfile_alu_we = 1'b1;
++          if (instr_rdata_i[31:25] inside {7'd16, 7'd17}) begin
++            regb_used_o    = 1'b1;
++            alu_operator_o = instr_rdata_i[25] ? ALU_OA_ROTR : ALU_OA_ROTL;
++          end else begin
++            // Unary functions require a zero rs2 field. A/B SHA encodings
++            // with complementary rotations share one ALU operation.
++            unique case (instr_rdata_i[31:20])
++              {7'd0, 5'd0}:              alu_operator_o = ALU_OA_AES;
++              {7'd1, 5'd0}:              alu_operator_o = ALU_OA_AESB;
++              {7'd2, 5'd0}:              alu_operator_o = ALU_OA_REV8;
++              {7'd3, 5'd0}:              alu_operator_o = ALU_OA_REV32;
++              {7'd4, 5'd0}, {7'd8, 5'd0}:  alu_operator_o = ALU_OA_SIG0;
++              {7'd5, 5'd0}, {7'd9, 5'd0}:  alu_operator_o = ALU_OA_SIG1;
++              {7'd6, 5'd0}:                alu_operator_o = ALU_OA_SUM0;
++              {7'd7, 5'd0}, {7'd11, 5'd0}: alu_operator_o = ALU_OA_SUM1;
++              default: begin
++                illegal_insn_o = 1'b1;
++                regfile_alu_we = 1'b0;
++              end
++            endcase
++          end
+         end else begin
+           illegal_insn_o = 1'b1;
+diff --git a/rtl/include/cv32e40p_pkg.sv b/rtl/include/cv32e40p_pkg.sv
+index 319e790..eb74ab5 100644
+--- a/rtl/include/cv32e40p_pkg.sv
++++ b/rtl/include/cv32e40p_pkg.sv
+@@ -79,4 +79,16 @@ package cv32e40p_pkg;
+   typedef enum logic [ALU_OP_WIDTH-1:0] {
+
++    // OpenASIP DISS in the RV32 configuration with COREV_PULP disabled.
++    ALU_OA_AES     = 7'h60,
++    ALU_OA_AESB    = 7'h61,
++    ALU_OA_REV8    = 7'h62,
++    ALU_OA_REV32   = 7'h63,
++    ALU_OA_SIG0    = 7'h64,
++    ALU_OA_SIG1    = 7'h65,
++    ALU_OA_SUM0    = 7'h66,
++    ALU_OA_SUM1    = 7'h67,
++    ALU_OA_ROTL    = 7'h68,
++    ALU_OA_ROTR    = 7'h69,
++
+     ALU_ADD   = 7'b0011000,
+     ALU_SUB   = 7'b0011001,
