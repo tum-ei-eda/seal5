@@ -1,0 +1,34 @@
+---
+models:
+  OpenASIP_diss:
+    extensions:
+      OpenASIP_diss:
+        version: "1.0"
+        # experimental: true
+        experimental: false
+        vendor: true
+    passes:
+      overrides:
+        convert_models:
+          prefix: "SEAL5_"
+riscv:
+  legalization:
+    common:
+      ops:
+      - name: [ROTL, ROTR]
+        types: i32
+        xlen: 32
+        onlyif: HasVendorXOpenASIPdiss
+        canonicalize_rotates: true
+      - name: BITREVERSE
+        types: i32
+        xlen: 32
+        onlyif: HasVendorXOpenASIPdiss
+        gisel_min_scalar: true
+passes:
+  overrides:
+    riscv_instr_info:
+      split: false
+    behav_to_pat:
+      split: false
+      parallel: true
