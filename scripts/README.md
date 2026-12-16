@@ -162,8 +162,10 @@ The monitor polls separately from resource sampling and prints only changed
 build status. Very short build invocations may finish between polls. The existing
 exit-status preservation and process-group signal forwarding remain active.
 
-The manual demo workflow enables compact output and build progress with both
-intervals set to 60 seconds, including its optional cached rerun. During a
+The manual demo workflow enables compact output, build progress, stage/pass
+tracking and disk monitoring for `/tmp`, including its optional cached rerun.
+Resource and build polling intervals are 60 seconds; stage/pass transitions
+are recorded as they occur. During a
 two-hour build this adds at most about 240 periodic monitor lines, plus lifecycle
 records. Child-process output is unaffected. A fixed-width ASCII progress bar
 keeps archived CI logs readable without terminal redraws or ANSI colors.
@@ -191,3 +193,6 @@ between samples cannot be detected for sccache. If the initial probe fails, the
 first successful sample establishes the baseline. Hit rate uses hits plus misses,
 excluding uncacheable requests. Shared-cache/server activity from other builds may
 also be counted. Querying sccache may start its server.
+
+Manual CI enables sccache statistics every 60 seconds; cold builds use
+`--cache-stats off` and make no cache queries.

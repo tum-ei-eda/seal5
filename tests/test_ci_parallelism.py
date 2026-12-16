@@ -143,3 +143,46 @@ def test_pattern_worker_budget_reaches_writer(tmp_path, monkeypatch):
     pass_list.convert_behav_to_tablegen("Model", settings=settings, parallel=True)
     args = commands[0]
     assert args[args.index("--parallel") + 1] == "4"
+
+
+def test_manual_cold_build_skips_cache_action_and_disables_caching():
+    root = Path(__file__).resolve().parents[1]
+    workflow = yaml.load((root / ".github/workflows/demo.yml").read_text(), Loader=yaml.BaseLoader)
+    option = workflow["on"]["workflow_dispatch"]["inputs"]["cold_build"]
+    assert option["type"] == "boolean"
+    assert option["default"] == "false"
+    job = workflow["jobs"]["demo"]
+    assert job["env"]["CCACHE"] == "${{ inputs.cold_build && '0' || matrix.ccache }}"
+    assert job["env"]["BUILD_CACHE"] == "${{ inputs.cold_build && '0' || github.event.inputs.build_cache }}"
+    steps = {step.get("name"): step for step in job["steps"]}
+    for name in ("Setup ccache", "Install build caching deps", "Run the demo (again)"):
+        assert "!inputs.cold_build" in steps[name]["if"]
+    for name in ("Run the demo", "Run the demo (again)"):
+        assert "CCACHE=" not in steps[name]["run"]
+        assert "BUILD_CACHE=" not in steps[name]["run"]
+
+
+def test_manual_ci_monitor_options():
+    root = Path(__file__).resolve().parents[1]
+    workflow = yaml.safe_load((root / ".github/workflows/demo.yml").read_text())
+    steps = {step.get("name"): step for step in workflow["jobs"]["demo"]["steps"]}
+    for name in ("Run the demo", "Run the demo (again)"):
+        command = steps[name]["run"]
+        for option in (
+            "--display compact",
+            "--interval 60",
+            "--progress-interval 60",
+            "--build-progress",
+            "--stage-progress",
+            "--disk-path /tmp",
+        ):
+            assert option in command
+
+
+def test_manual_ci_cache_monitor_disabled_for_cold_build():
+    workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/demo.yml").read_text()
+    commands = [line for line in workflow.splitlines() if "python3 scripts/monitor_demo.py --display" in line]
+    assert len(commands) == 2
+    for command in commands:
+        assert "--cache-stats ${{ inputs.cold_build && 'off' || 'sccache' }}" in command
+        assert "--interval 60" in command

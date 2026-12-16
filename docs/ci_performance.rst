@@ -16,6 +16,21 @@ The manual and weekly demo workflows use these settings:
   are built but not installed. Use a fresh installation destination when
   comparing size: reduced installation does not remove older installed files.
 
+For a cold manual run, check ``cold_build`` in Usage Demo (Manual).
+It defaults to false. When enabled, the ccache/sccache action is skipped
+entirely, so neither its restore nor its post-job save runs. Existing cache
+keys and entries remain untouched. The demo inherits ``CCACHE=0`` and
+``BUILD_CACHE=0``; the optional build-cache rerun is also skipped, even if the
+separate ``build_cache`` input is set to 1. Weekly runs are unchanged.
+The selected cold-build policy is recorded in the job log and CI summary.
+
+The manual workflow uses compact monitor output with resource and LLVM build
+polling intervals of 60 seconds. It also enables ``--stage-progress`` and
+``--disk-path /tmp``. Stage/pass transitions are event-driven (including short
+passes between polls); disk usage and filesystem-wide growth are sampled with
+resources. The diagnostics JSONL can later be inspected with ``--follow``.
+Live terminal redraws are intentionally not used in archived CI logs.
+
 The compiler cache remains capped at 512 MiB per configuration with stable keys
 and no timestamp suffix. This avoids accumulating snapshots across the weekly
 matrix under the shared repository cache budget. Exact cache hits do not refresh
@@ -69,3 +84,12 @@ directories. On success, the existing export is reused rather than duplicated.
 FileCheck, count and not are built for lit but are not installed in reduced mode.
 LLVM configurations without ``LLVM_INSTALL_UTILS`` do not provide FileCheck
 installation targets, including the stripped variant.
+
+Compiler cache diagnostics
+--------------------------
+
+Manual demos sample sccache hits, misses, hit rate and size every 60 seconds.
+Counts are relative to the monitor's initial sample, without resetting shared
+statistics. Cold builds disable these queries entirely. Local monitoring supports
+both ccache and sccache via ``--cache-stats``; shared activity may contribute to
+these counters, and query failures do not fail the demo.
