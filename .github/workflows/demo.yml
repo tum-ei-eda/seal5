@@ -54,6 +54,12 @@ on:
         default: llvmorg-19.1.0
 jobs:
   demo:
+    permissions:
+      contents: read
+      actions: write
+    concurrency:
+      group: compiler-cache-${{ github.ref }}-${{ matrix.os }}-${{ github.event.inputs.script }}-${{ github.event.inputs.llvm_ref }}-${{ github.event.inputs.build_config }}-${{ inputs.cold_build && github.run_id || 'warm' }}
+      cancel-in-progress: false
     runs-on: ${{ matrix.os }}
     env:
       SEAL5_NUM_THREADS: 1
@@ -61,6 +67,7 @@ jobs:
       TEST_THREADS: auto
       REDUCED: 1
       INSTALL_STRIP: 1
+      CACHE_FAMILY: sccache-${{ matrix.os }}-${{ github.event.inputs.script }}-${{ github.event.inputs.llvm_ref }}-${{ github.event.inputs.build_config }}
       REPORT_DIR: reports
       CCACHE: ${{ inputs.cold_build && '0' || matrix.ccache }}
       BUILD_CACHE: ${{ inputs.cold_build && '0' || github.event.inputs.build_cache }}
@@ -81,18 +88,17 @@ jobs:
         with:
           submodules: recursive
       - name: Setup ccache
+        id: cache_setup
         if: ${{ !inputs.cold_build && matrix.ccache == '1' }}
         uses: hendrikmuhs/ccache-action@v1
         with:
           max-size: 512M
           append-timestamp: false
-          key: ${{ matrix.os }}-${{ github.event.inputs.script }}-${{ github.event.inputs.llvm_ref }}-${{ github.event.inputs.build_config
-            }}
+          save: false
+          key: ${{ matrix.os }}-${{ github.event.inputs.script }}-${{ github.event.inputs.llvm_ref }}-${{ github.event.inputs.build_config }}-snapshot-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            ${{ matrix.os }}-${{ github.event.inputs.script }}-${{ github.event.inputs.llvm_ref }}-${{ github.event.inputs.build_config
-            }}
-            ${{ matrix.os }}-${{ github.event.inputs.script }}-${{ github.event.inputs.build_config
-            }}
+            ${{ matrix.os }}-${{ github.event.inputs.script }}-${{ github.event.inputs.llvm_ref }}-${{ github.event.inputs.build_config }}-snapshot-
+            ${{ matrix.os }}-${{ github.event.inputs.script }}-${{ github.event.inputs.llvm_ref }}-${{ github.event.inputs.build_config }}
           variant: sccache
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5
@@ -202,6 +208,25 @@ jobs:
         run: |
           source .venv/bin/activate
           python3 scripts/monitor_demo.py --display compact --interval 60 --build-progress --stage-progress --cache-stats ${{ inputs.cold_build && 'off' || 'sccache' }} --disk-path /tmp --progress-interval 60 -- env VERBOSE=${{ matrix.verbose }} PROGRESS=${{ matrix.progress }} LLVM_REF=${{ github.event.inputs.llvm_ref }} CLONE_DEPTH=${{ github.event.inputs.clone_depth }} BUILD_CONFIG=${{ github.event.inputs.build_config }} IGNORE_ERROR=${{ github.event.inputs.ignore_error }} TEST=${{ matrix.test }} INSTALL=${{ matrix.install }} DEPLOY=${{ matrix.deploy }} EXPORT=${{ matrix.export }} DEST=/tmp/seal5_llvm ${{ steps.ctx.outputs.program }} examples/${{ github.event.inputs.script }}
+      - name: Check compiler cache refresh
+        id: cache_refresh
+        if: ${{ !cancelled() && steps.cache_setup.outcome == 'success' && !inputs.cold_build && matrix.ccache == '1' }}
+        continue-on-error: true
+        run: python3 scripts/refresh_ci_cache.py check
+      - name: Save refreshed compiler cache
+        id: cache_save
+        if: ${{ !cancelled() && steps.cache_refresh.outputs.refresh == 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}/.sccache
+          key: ${{ env.CACHE_FAMILY }}-snapshot-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Retain one compiler cache snapshot
+        if: ${{ !cancelled() && steps.cache_refresh.outputs.refresh == 'true' && steps.cache_save.outcome == 'success' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/refresh_ci_cache.py prune
       - name: Collect metadata and summarize available reports
         if: ${{ always() }}
         continue-on-error: true

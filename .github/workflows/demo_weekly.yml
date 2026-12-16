@@ -32,6 +32,12 @@ on:
 #     - main
 jobs:
   demo:
+    permissions:
+      contents: read
+      actions: write
+    concurrency:
+      group: compiler-cache-${{ github.ref }}-${{ matrix.os }}-${{ matrix.script }}-${{ matrix.llvm-ref }}-${{ matrix.build_config }}-warm
+      cancel-in-progress: false
     strategy:
       fail-fast: false
       matrix:
@@ -73,6 +79,7 @@ jobs:
       TEST_THREADS: auto
       REDUCED: 1
       INSTALL_STRIP: 1
+      CACHE_FAMILY: sccache-${{ matrix.os }}-${{ matrix.script }}-${{ matrix.llvm-ref }}-${{ matrix.build_config }}
       REPORT_DIR: reports
       DEPLOY: 0
       EXPORT: 0
@@ -88,18 +95,17 @@ jobs:
         with:
           submodules: recursive
       - name: Setup ccache
+        id: cache_setup
         if: ${{ env.CCACHE == '1' }}
         uses: hendrikmuhs/ccache-action@v1
         with:
           max-size: 512M
           append-timestamp: false
-          key: ${{ matrix.os }}-${{ matrix.script }}-${{ matrix.llvm-ref }}-${{ matrix.build_config
-            }}
+          save: false
+          key: ${{ matrix.os }}-${{ matrix.script }}-${{ matrix.llvm-ref }}-${{ matrix.build_config }}-snapshot-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            ${{ matrix.os }}-${{ matrix.script }}-${{ matrix.llvm-ref }}-${{ matrix.build_config
-            }}
-            ${{ matrix.os }}-${{ matrix.script }}-${{ github.event.inputs.build_config
-            }}
+            ${{ matrix.os }}-${{ matrix.script }}-${{ matrix.llvm-ref }}-${{ matrix.build_config }}-snapshot-
+            ${{ matrix.os }}-${{ matrix.script }}-${{ matrix.llvm-ref }}-${{ matrix.build_config }}
           variant: sccache
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5
@@ -179,6 +185,25 @@ jobs:
         run: |
           source .venv/bin/activate
           VERBOSE=${{ env.VERBOSE }} PROGRESS=${{ env.PROGRESS }} LLVM_REF=${{ matrix.llvm-ref }} CCACHE=${{ env.CCACHE }} CLONE_DEPTH=${{ matrix.clone_depth }} BUILD_CONFIG=${{ matrix.build_config }} IGNORE_ERROR=${{ matrix.ignore_error }} TEST=${{ env.TEST }} INSTALL=${{ env.INSTALL }} DEPLOY=${{ env.DEPLOY }} EXPORT=${{ env.EXPORT }} BUILD_CACHE=${{ matrix.build_cache }} DEST=/tmp/seal5_llvm ${{ steps.ctx.outputs.program }} examples/${{ matrix.script }}
+      - name: Check compiler cache refresh
+        id: cache_refresh
+        if: ${{ !cancelled() && steps.cache_setup.outcome == 'success' && env.CCACHE == '1' }}
+        continue-on-error: true
+        run: python3 scripts/refresh_ci_cache.py check
+      - name: Save refreshed compiler cache
+        id: cache_save
+        if: ${{ !cancelled() && steps.cache_refresh.outputs.refresh == 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}/.sccache
+          key: ${{ env.CACHE_FAMILY }}-snapshot-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Retain one compiler cache snapshot
+        if: ${{ !cancelled() && steps.cache_refresh.outputs.refresh == 'true' && steps.cache_save.outcome == 'success' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/refresh_ci_cache.py prune
       - name: Collect metadata and summarize available reports
         if: ${{ always() }}
         continue-on-error: true
