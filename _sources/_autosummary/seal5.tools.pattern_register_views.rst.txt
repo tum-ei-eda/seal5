@@ -1,0 +1,12 @@
+seal5.tools.pattern\_register\_views
+====================================
+
+.. automodule:: seal5.tools.pattern_register_views
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      normalize_mixed_register_views
+   

@@ -22,3 +22,4 @@ seal5.tools
    packed_checks
    pattern_metrics
    pattern_profiles
+   pattern_register_views
