@@ -50,7 +50,10 @@ def strip_c_comments(text):
     """Preserve strings and newlines while removing C/TableGen/CoreDSL comments."""
     pattern = r'R"([^\s()\\]{0,16})\(.*?\)\1"|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\\n])\'|//[^\n]*|/\*.*?\*/'
     return re.sub(
-        pattern, lambda m: re.sub(r"[^\n]", " ", m[0]) if m[0].startswith(("//", "/*")) else m[0], text, flags=re.S
+        pattern,
+        lambda m: re.sub(r"[^\n\r\v\f\x1c-\x1e\x85\u2028\u2029]", " ", m[0]) if m[0].startswith(("//", "/*")) else m[0],
+        text,
+        flags=re.S,
     )
 
 
@@ -70,7 +73,7 @@ def code_lines(text, kind):
         text = strip_c_comments(text)
     else:
         marker = ";" if kind == ".ll" else "#"
-        text = "\n".join("" if line.lstrip().startswith(marker) else line for line in text.splitlines())
+        return [bool(line.strip()) and not line.lstrip().startswith(marker) for line in text.splitlines()]
     return [bool(line.strip()) for line in text.splitlines()]
 
 

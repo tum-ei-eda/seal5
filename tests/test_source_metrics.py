@@ -14,6 +14,15 @@ from seal5.flow import Seal5Flow
 
 
 class SourceMetricsTests(unittest.TestCase):
+    def test_comment_flags_preserve_line_positions(self):
+        for kind, marker in ((".ll", ";"), (".s", "#"), (".py", "#"), (".cpp", "//")):
+            for ending in ("", "\n", "\n\n"):
+                text = "code\n" + marker + " trailing comment" + ending
+                flags = code_lines(text, kind)
+                self.assertEqual(len(flags), len(text.splitlines()))
+                self.assertEqual(flags, [True] + [False] * (len(text.splitlines()) - 1))
+        self.assertEqual(code_lines("// comment\fint x;\n", ".cpp"), [False, False])
+
     def test_yaml_formatting_and_aliases(self):
         self.assertEqual(yaml_values("a: [1, 2]\nb: {x: 3}\n"), yaml_values("a:\n - 1\n - 2\nb:\n x: 3\n"))
         self.assertEqual(yaml_values("a: &a [1, 2]\nb: *a\n"), 4)
@@ -51,14 +60,18 @@ class SourceMetricsTests(unittest.TestCase):
             git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "base")
             (root / "a.cpp").write_text("/*\nnew comment\n*/\nint y;\n")
             (root / "test").mkdir()
-            (root / "test/a.ll").write_text("; RUN: tool\ndefine void @f() {\n ret void\n}\n")
+            (root / "test/a.ll").write_text("; RUN: tool\ndefine void @f() {\n ret void\n}\n; trailing comment\n")
             git("add", ".")
             _, rows = compiler_changes(root, "HEAD")
             self.assertEqual(rows[0]["added_loc"], 1)
             self.assertEqual(rows[0]["removed_loc"], 1)
             self.assertEqual(rows[1]["group"], "tests")
-            self.assertEqual(rows[1]["added_nonblank"], 4)
+            self.assertEqual(rows[1]["added_nonblank"], 5)
             self.assertEqual(rows[1]["added_loc"], 3)
+            git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "with comments")
+            (root / "test/a.ll").unlink()
+            _, deleted = compiler_changes(root, "HEAD")
+            self.assertEqual(deleted[0]["removed_loc"], 3)
 
     def test_effective_exports_and_legacy_missing_provenance(self):
         with tempfile.TemporaryDirectory() as tmp:
