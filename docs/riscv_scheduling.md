@@ -190,11 +190,10 @@ For nonzero acquisitions the LLVM 22 adapter also generates a small
 accounting only accepts repeated uses that start at zero. Multi-result
 instructions (for example compressed stack pops) can repeat a delayed load
 write even when the calibrated program uses only scalar RV32IM instructions.
-The patch extends this accounting to equal delayed starts: two `[2,3)` uses
-produce `[2,4)`, adding durations rather than absolute release cycles. A single
-reservation and existing zero-start accounting are unchanged. Incompatible
-delayed starts remain rejected; this does not add general support for disjoint
-intervals or characterize multi-register extension timings. The patch is
+The patch adds durations for equal delayed starts, so two `[2,3)` uses produce
+`[2,4)`. Single reservations and repeated zero-start uses are unchanged.
+Different acquisition cycles are rejected in either order, even when one use
+starts at zero. Disjoint intervals remain unsupported. The patch is
 version-checked, idempotent and only generated when delayed acquisitions are
 configured. Validate both `-gen-riscv-target-def` and `-gen-subtarget` using an
 assertions-enabled TableGen executable; a bootstrap `NATIVE` helper can have

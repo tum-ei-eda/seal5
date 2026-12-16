@@ -25,12 +25,11 @@ INTERVAL_MERGE_OLD = '''              assert(WPREntry.AcquireAtCycle == 0 &&
               WriteProcResources[WPRIdx].ReleaseAtCycle +=
                   WPREntry.ReleaseAtCycle;'''
 INTERVAL_MERGE_NEW = '''              // SEAL5_EQUAL_START_RESOURCE_INTERVALS
-              if (WPREntry.AcquireAtCycle != 0 &&
-                  WPREntry.AcquireAtCycle !=
-                      WriteProcResources[WPRIdx].AcquireAtCycle)
+              if (WPREntry.AcquireAtCycle !=
+                  WriteProcResources[WPRIdx].AcquireAtCycle)
                 PrintFatalError(WriteRes->getLoc(),
                                 "Cannot combine repeated resource uses with "
-                                "different delayed acquisition cycles");
+                                "different acquisition cycles");
               WriteProcResources[WPRIdx].ReleaseAtCycle +=
                   WPREntry.ReleaseAtCycle - WPREntry.AcquireAtCycle;'''
 

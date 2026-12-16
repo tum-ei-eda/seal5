@@ -2,6 +2,8 @@
 """Custom-only scheduling generation: legality, baseline reuse and opt-in scope."""
 import copy
 from pathlib import Path
+import shutil
+import subprocess
 import tempfile
 import unittest
 
@@ -56,12 +58,45 @@ class SchedulingTests(unittest.TestCase):
             changes = interval_compatibility_files(root)
             self.assertEqual(changes[path], '// LLVM 22\n' + INTERVAL_MERGE_NEW + '\n')
             self.assertIn('WPREntry.ReleaseAtCycle - WPREntry.AcquireAtCycle', changes[path])
-            self.assertIn('different delayed acquisition cycles', changes[path])
+            self.assertIn('different acquisition cycles', changes[path])
             source.write_text(changes[path])
             self.assertEqual(interval_compatibility_files(root), {})
             source.write_text('// Unknown LLVM layout\n')
             with self.assertRaisesRegex(ValueError, 'merge layout'):
                 interval_compatibility_files(root)
+
+    @unittest.skipUnless(shutil.which("c++"), "C++ compiler required for the LLVM adapter")
+    def test_repeated_resource_intervals_require_equal_starts_in_both_orders(self):
+        # Exercise the generated C++ directly without building TableGen.
+        source = '''
+#include <cassert>
+struct Use { int AcquireAtCycle, ReleaseAtCycle; };
+struct Resource { int getLoc() { return 0; } };
+void PrintFatalError(int, const char *) { throw 1; }
+
+int merge(Use first, Use WPREntry) {
+    Resource resource, *WriteRes = &resource;
+    Use WriteProcResources[] = {first};
+    const int WPRIdx = 0;
+    try {
+''' + INTERVAL_MERGE_NEW + '''
+    } catch (int) { return -1; }
+    return WriteProcResources[0].ReleaseAtCycle;
+}
+
+int main() {
+    assert(merge({2, 3}, {0, 1}) == -1);
+    assert(merge({0, 1}, {2, 3}) == -1);
+    assert(merge({2, 3}, {1, 2}) == -1);
+    assert(merge({2, 3}, {2, 4}) == 5);
+    assert(merge({0, 1}, {0, 2}) == 3);
+}
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            executable = Path(tmp) / "merge"
+            subprocess.run(["c++", "-std=c++11", "-x", "c++", "-", "-o", executable],
+                           input=source, text=True, check=True)
+            subprocess.run([executable], check=True)
 
     def test_delayed_profiles_generate_emitter_compatibility_patch(self):
         from seal5.settings import SchedulingCPU, SchedulingCPUWrite, SchedulingResource
