@@ -1,0 +1,21 @@
+seal5.monitoring
+================
+
+.. automodule:: seal5.monitoring
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      active_pass
+      current_stage
+      detail
+      stage
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Stage
+   

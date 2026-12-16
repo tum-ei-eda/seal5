@@ -25,6 +25,7 @@
    metrics
    model
    model_utils
+   monitoring
    operations
    pass_list
    passes
