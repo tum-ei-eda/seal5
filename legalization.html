@@ -54,6 +54,7 @@
 <li class="toctree-l1 current"><a class="current reference internal" href="#">Shared instruction legalization</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="#selector-specific-overrides">Selector-specific overrides</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#optional-word-operations">Optional word operations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#risc-v-register-intrinsics">RISC-V register intrinsics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#explicit-semantic-mappings">Explicit semantic mappings</a></li>
 </ul>
 </li>
@@ -202,6 +203,19 @@ implement an eight-bit reversal with a word reversal and a shift. This option
 requires a legal integer operation with one type index, one scalar width and
 an LLVM widening implementation. SelectionDAG keeps its normal type
 legalization. A shared rule can use the option, as can a GlobalISel override.</p>
+</section>
+<section id="risc-v-register-intrinsics">
+<h2>RISC-V register intrinsics<a class="headerlink" href="#risc-v-register-intrinsics" title="Link to this heading"></a></h2>
+<p>On LLVM 21 through 23, Seal5 emits GlobalISel legalization cases alongside
+direct TableGen intrinsic patterns with a single XLEN-sized GPR result and
+zero or more XLEN-sized GPR inputs. The cases check the intrinsic ID, the
+target XLEN and the extension predicate. This also covers side-effecting
+intrinsics, which reach the legalizer as <code class="docutils literal notranslate"><span class="pre">G_INTRINSIC_W_SIDE_EFFECTS</span></code>.
+Immediate operands, register pairs and other signatures are excluded.
+Disabling intrinsic pattern generation also disables these cases.</p>
+<p>The insertion site is in <code class="docutils literal notranslate"><span class="pre">RISCVLegalizerInfo::legalizeIntrinsic</span></code>. When
+reusing a prepatched source tree from before this change, refresh phase
+zero with <code class="docutils literal notranslate"><span class="pre">PREPATCHED=0</span></code> to install the <code class="docutils literal notranslate"><span class="pre">riscv_legal_intrinsics</span></code> marker.</p>
 </section>
 <section id="explicit-semantic-mappings">
 <h2>Explicit semantic mappings<a class="headerlink" href="#explicit-semantic-mappings" title="Link to this heading"></a></h2>

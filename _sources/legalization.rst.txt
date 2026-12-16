@@ -116,6 +116,21 @@ requires a legal integer operation with one type index, one scalar width and
 an LLVM widening implementation. SelectionDAG keeps its normal type
 legalization. A shared rule can use the option, as can a GlobalISel override.
 
+RISC-V register intrinsics
+--------------------------
+
+On LLVM 21 through 23, Seal5 emits GlobalISel legalization cases alongside
+direct TableGen intrinsic patterns with a single XLEN-sized GPR result and
+zero or more XLEN-sized GPR inputs. The cases check the intrinsic ID, the
+target XLEN and the extension predicate. This also covers side-effecting
+intrinsics, which reach the legalizer as ``G_INTRINSIC_W_SIDE_EFFECTS``.
+Immediate operands, register pairs and other signatures are excluded.
+Disabling intrinsic pattern generation also disables these cases.
+
+The insertion site is in ``RISCVLegalizerInfo::legalizeIntrinsic``. When
+reusing a prepatched source tree from before this change, refresh phase
+zero with ``PREPATCHED=0`` to install the ``riscv_legal_intrinsics`` marker.
+
 Explicit semantic mappings
 --------------------------
 

@@ -10,6 +10,7 @@ seal5.backends.riscv\_instr\_info.writer
    
       gen_intrinsic_pattern
       gen_riscv_instr_info_str
+      gisel_intrinsic_case
       main
       process_encoding
       write_riscv_instruction_info
