@@ -1,7 +1,7 @@
 Generated packed-dot selection
 ==============================
 
-Modern LLVM 22/23 builds can opt into a semantic dot contract. The following
+Modern LLVM 21/22/23 builds can opt into a semantic dot contract. The following
 example maps an extension's plain and accumulating signed byte dots::
 
   models:
@@ -46,7 +46,7 @@ accumulating instruction. The outer addition can have either operand order.
 
 The lowering uses GPR32V, RV32 and extension guards, and defers to the existing
 path when RVV is active. It does not mark every vector reduction legal or
-change vectorization costs. Narrow-wrapping products followed by widening
+change vectorization costs unless ``vectorize`` is enabled (see below). Narrow-wrapping products followed by widening
 are excluded: they are different arithmetic. An accumulating pattern requires
 a single-use dot, so sharing the dot result does not duplicate its work or
 lose the unaccumulated value. A live accumulator remains protected by the
@@ -92,3 +92,46 @@ arithmetic checks are not an ISS run or whole-benchmark performance evaluation.
 For optional TableGen validation in the Python tests, set
 ``SEAL5_TEST_LLVM_TBLGEN`` and ``SEAL5_TEST_LLVM_INCLUDE`` to an existing
 LLVM installation. These tests never download or rebuild LLVM.
+
+Opt-in loop vectorization policy
+-------------------------------
+
+Set ``vectorize: true`` on an operation contract to generate reduction
+placement, legality and cost hooks. The CORE-V demo enables this for its
+signed/unsigned byte and halfword dot contracts. The default is ``false``;
+turn it off on all contracts to retain the previous vectorizer policy while
+keeping packed-dot instruction selection.
+
+The policy requires both selectors and matching operand signedness. Mixed
+signedness contracts still support explicit packed-dot selection, but cannot
+opt into this policy because LLVM's multiply-accumulate cost hook exposes only
+one signedness flag. No CORE-V names are built into the implementation.
+
+On RV32 with GPR32V, the configured extension enabled, and RVV disabled, it
+prefers in-loop i32 ADD reductions. A descriptor-aware check accepts only a
+single-use widening multiply directly added to the recurrence PHI, at exactly
+one packed word (four bytes or two halfwords). It excludes narrow-wrapping
+products, mixed signedness, shared products and other i32 ADD recurrences.
+Those unsupported ADD reductions remain scalar under this conservative policy;
+other recurrence kinds retain their existing legality. In particular this is
+not a general-purpose profitability model for arbitrary vector reductions.
+
+A supported reduction receives a conservative cost of two instructions: a
+packed dot and scalar accumulation. Accumulating instruction fusion may reduce
+that further, but the estimate does not assume fusion or represent measured
+hardware latency. Alignment, memory costs and trip counts still affect LLVM's
+profitability decision. This option does not force unaligned memory accesses
+or vectorize every loop.
+
+The generated patch also checks fixed-width reduction legality when constructing
+VPlans, keeping the candidate widths consistent with the TTI hook. This avoids
+the legacy/VPlan cost-model disagreement encountered with a broad in-loop
+preference. LLVM 21's older cost-hook signature and LLVM 23's renamed planner
+entry point are handled when materializing the patch. Unknown source layouts
+fail explicitly instead of silently omitting the legality check.
+
+``packed-dot-vectorize.ll`` starts with scalar loops and checks ordinary O3
+vectorization followed by SelectionDAG and strict GlobalISel instruction
+selection. Negative cases cover plain sums, mixed signedness, narrow-wrapping
+products and shared products. Existing
+packed-dot tests cover pre-vectorized positive and negative selection cases.

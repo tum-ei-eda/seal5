@@ -1,0 +1,14 @@
+seal5.dot\_tti
+==============
+
+.. automodule:: seal5.dot_tti
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      block
+      generate
+      patched_files
+   
