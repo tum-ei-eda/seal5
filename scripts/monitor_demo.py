@@ -10,6 +10,7 @@ import math
 import os
 from pathlib import Path
 import signal
+import shutil
 import stat
 import subprocess
 import sys
@@ -25,6 +26,88 @@ def command_output(command, tail=False):
         return {"exit": result.returncode, "output": output[-16000:] if tail else output[:16000]}
     except (OSError, subprocess.TimeoutExpired) as exc:
         return {"error": str(exc)}
+
+
+class CacheStats:
+    """Read cache statistics without clearing counters or modifying cached entries."""
+
+    def __init__(self, backend):
+        if backend == "auto":
+            backend = next((name for name in ("sccache", "ccache") if shutil.which(name)), "auto")
+        self.backend = backend
+        self.previous = None
+        self.hits = self.misses = self.resets = 0
+
+    def sample(self):
+        record = {"backend": self.backend}
+        command = (
+            ["ccache", "--print-stats"]
+            if self.backend == "ccache"
+            else ["sccache", "--show-stats", "--stats-format", "json"]
+        )
+        try:
+            if self.backend == "auto":
+                raise ValueError("neither ccache nor sccache found")
+            result = subprocess.run(command, capture_output=True, text=True, timeout=5)
+            if result.returncode:
+                raise ValueError(f"statistics command exited {result.returncode}")
+            if self.backend == "ccache":
+                stats = dict(line.split() for line in result.stdout.splitlines() if line.strip())
+                hits = int(stats["direct_cache_hit"]) + int(stats["preprocessed_cache_hit"])
+                misses = int(stats["cache_miss"])
+                epoch = stats.get("stats_zeroed_timestamp")
+                size = int(stats["cache_size_kibibyte"]) * 1024 if "cache_size_kibibyte" in stats else None
+            else:
+                info = json.loads(result.stdout)
+                stats = info["stats"]
+
+                def count(value):
+                    # adv_counts repeats the same events by compiler: do not sum it.
+                    return sum(value["counts"].values()) if isinstance(value, dict) else int(value)
+
+                hits = count(stats["cache_hits"])
+                misses = count(stats["cache_misses"])
+                epoch = None
+                size = info.get("cache_size")
+            if hits < 0 or misses < 0:
+                raise ValueError("negative counters")
+            if self.previous is not None:
+                old_hits, old_misses, old_epoch = self.previous
+                if hits < old_hits or misses < old_misses or epoch != old_epoch:
+                    self.resets += 1
+                    # Restart the measurement window rather than invent lost events.
+                    self.hits = self.misses = 0
+                else:
+                    self.hits += hits - old_hits
+                    self.misses += misses - old_misses
+            self.previous = hits, misses, epoch
+            total = self.hits + self.misses
+            record.update(
+                hits=self.hits,
+                misses=self.misses,
+                hit_rate_percent=100 * self.hits / total if total else None,
+                total_hits=hits,
+                total_misses=misses,
+                resets=self.resets,
+            )
+            if size is not None:
+                record["size_bytes"] = int(size)
+        except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError, AttributeError) as exc:
+            record["error"] = str(exc)[:240]
+        return record
+
+
+def cache_details(cache):
+    if "error" in cache:
+        return "unavailable: " + cache["error"]
+    rate = cache["hit_rate_percent"]
+    text = f"{cache['hits']} hits / {cache['misses']} misses"
+    text += f" ({rate:.1f}% hit rate)" if rate is not None else " (no activity)"
+    if "size_bytes" in cache:
+        text += " | size " + format_bytes(cache["size_bytes"])
+    if cache["resets"]:
+        text += " | counters reset; since latest baseline"
+    return text
 
 
 def cgroup_stats():
@@ -259,6 +342,8 @@ def compact_record(record):
             percent = disk.get("used_percent")
             usage = f"{percent:.1f}% used " if percent is not None else ""
             parts.append(f"disk {disk['paths'][0]} {usage}{disk_details(disk)}")
+        if "cache" in record:
+            parts.append(record["cache"]["backend"] + " " + cache_details(record["cache"]))
         return prefix + " | ".join(parts)
     if event == "stage-progress":
         stage = record["stage"]
@@ -368,6 +453,18 @@ class Dashboard:
             panels.append(self.host_panel())
             if self.host.get("disks"):
                 panels.append(self.storage_panel())
+        if self.host and "cache" in self.host:
+            from rich.text import Text
+
+            cache = self.host["cache"]
+            panels.append(
+                self.panel(
+                    self.host["time"],
+                    "Compiler cache (since baseline)",
+                    "green",
+                    [(cache["backend"], cache.get("hit_rate_percent"), Text(cache_details(cache)), "green")],
+                )
+            )
         self.live.update(Group(*panels), refresh=True)
 
     def stage_panel(self):
@@ -531,6 +628,12 @@ def main():
         metavar="DIR",
         help="Track space and change in used bytes on the filesystem containing DIR (repeatable)",
     )
+    parser.add_argument(
+        "--cache-stats",
+        choices=("off", "auto", "ccache", "sccache"),
+        default="off",
+        help="Monitor compiler cache counters (auto prefers sccache); never clears statistics",
+    )
     parser.add_argument("--build-progress", action="store_true", help="Show quiet LLVM build progress")
     parser.add_argument("--stage-progress", action="store_true", help="Show Seal5 stages and active passes")
     parser.add_argument("--progress-interval", type=float, default=5, help="Build progress polling interval")
@@ -582,6 +685,9 @@ def main():
 def supervise(args, command, show, dashboard, disks):
     summary = ResourceSummary()
     summary.sample()
+    cache = CacheStats(args.cache_stats) if args.cache_stats != "off" else None
+    if cache:
+        cache.sample()  # Baseline before launching the child.
     progress_directory = None
     if args.build_progress or args.stage_progress:
         progress_directory = tempfile.TemporaryDirectory(prefix="seal5-monitor-")
@@ -617,6 +723,8 @@ def supervise(args, command, show, dashboard, disks):
 
     def snapshot(event):
         storage = {"disks": disks.sample()} if args.disk_path else {}
+        if cache:
+            storage["cache"] = cache.sample()
         emit(
             event,
             summary=summary.sample(),

@@ -173,3 +173,21 @@ Use `--display rich` to force resource bars and `--display compact` to opt out.
 capabilities and `NO_COLOR`. Override with `--color always` or `--color never`.
 The append-only `rich` mode colors resource lines cyan, status lines green
 and failures red. JSONL files never contain styling.
+
+### Compiler cache monitoring
+
+Add `--cache-stats auto` (prefers sccache), `--cache-stats ccache`, or
+`--cache-stats sccache` to monitor compiler-cache hits, misses, hit rate and size.
+It is off by default. Counters are sampled before launching the command and at
+`--interval` (including a final sample). Compact/rich output and the live dashboard
+show deltas from that baseline; JSONL also retains cumulative counters. Follow mode
+replays those recorded values without querying a local cache.
+
+The monitor reads `ccache --print-stats` or
+`sccache --show-stats --stats-format json`; it never clears statistics or cache
+entries. Query failures/timeouts are nonfatal. A detected counter reset starts a
+new measurement window and is reported. Resets that overtake the previous counters
+between samples cannot be detected for sccache. If the initial probe fails, the
+first successful sample establishes the baseline. Hit rate uses hits plus misses,
+excluding uncacheable requests. Shared-cache/server activity from other builds may
+also be counted. Querying sccache may start its server.

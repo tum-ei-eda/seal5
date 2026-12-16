@@ -22,7 +22,7 @@ def test_exit_status(tmp_path):
     assert records[-1]["child_returncode"] == 7
     assert records[-1]["event"] == "exit"
     assert not any(record["event"] == "stage-progress" for record in records)
-    assert all(not {"disk", "inodes", "disks"}.intersection(record) for record in records)
+    assert all(not {"disk", "inodes", "disks", "cache"}.intersection(record) for record in records)
     assert b"available" not in result.stdout
 
 
@@ -534,3 +534,78 @@ def test_stage_progress_is_optional_and_preserves_failures(tmp_path, monkeypatch
     assert monitoring.current_stage() is None
     failure = json.loads(output.read_text().splitlines()[-1])
     assert failure["detail"] == "PHASE_2 · example" and failure["state"] == "failed"
+
+
+def test_cache_stats_backends_and_resets(monkeypatch):
+    import runpy
+    from types import SimpleNamespace
+
+    module = runpy.run_path(str(SCRIPT))
+    for backend in ("ccache", "sccache"):
+        calls = []
+        samples = iter([(100, 40), (106, 42), (1, 0), (3, 1)])
+
+        def run(command, **kwargs):
+            calls.append(command)
+            assert kwargs["timeout"] == 5
+            hits, misses = next(samples)
+            if backend == "ccache":
+                output = (
+                    f"direct_cache_hit\t{hits}\npreprocessed_cache_hit\t0\n"
+                    f"cache_miss\t{misses}\ncache_size_kibibyte\t2\n"
+                )
+            else:
+                output = json.dumps(
+                    {
+                        "stats": {
+                            "cache_hits": {"counts": {"C/C++": hits}, "adv_counts": {"clang": hits}},
+                            "cache_misses": {"counts": {"C/C++": misses}, "adv_counts": {"clang": misses}},
+                        },
+                        "cache_size": 2048,
+                    }
+                )
+            return SimpleNamespace(returncode=0, stdout=output)
+
+        monkeypatch.setattr(subprocess, "run", run)
+        cache = module["CacheStats"](backend)
+        assert cache.sample()["hit_rate_percent"] is None
+        record = cache.sample()
+        assert (record["hits"], record["misses"], record["hit_rate_percent"]) == (6, 2, 75)
+        assert record["size_bytes"] == 2048
+        assert "75.0%" in module["cache_details"](record)
+        assert cache.sample()["resets"] == 1
+        record = cache.sample()
+        assert (record["hits"], record["misses"]) == (2, 1)
+        assert all("--zero-stats" not in call for call in calls)
+
+
+def test_cache_stats_failures_are_nonfatal(monkeypatch):
+    import runpy
+    from types import SimpleNamespace
+
+    module = runpy.run_path(str(SCRIPT))
+    for result in (SimpleNamespace(returncode=1, stdout=""), SimpleNamespace(returncode=0, stdout="bad stats")):
+        monkeypatch.setattr(subprocess, "run", lambda *a, **kw: result)
+        for backend in ("ccache", "sccache"):
+            record = module["CacheStats"](backend).sample()
+            assert "error" in record
+            assert "unavailable" in module["cache_details"](record)
+
+    def timeout(*args, **kwargs):
+        raise subprocess.TimeoutExpired(args[0], 5)
+
+    monkeypatch.setattr(subprocess, "run", timeout)
+    assert "error" in module["CacheStats"]("sccache").sample()
+
+
+def test_cache_stats_compact_rendering():
+    import runpy
+
+    module = runpy.run_path(str(SCRIPT))
+    record = {
+        "time": "2026-12-16T00:00:00",
+        "event": "resources",
+        "summary": {},
+        "cache": {"backend": "sccache", "hits": 3, "misses": 1, "hit_rate_percent": 75.0, "resets": 0},
+    }
+    assert "sccache 3 hits / 1 misses (75.0% hit rate)" in module["compact_record"](record)
