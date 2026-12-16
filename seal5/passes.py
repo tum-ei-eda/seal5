@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Callable, Optional, List
 from concurrent.futures import ThreadPoolExecutor
 
+from seal5 import monitoring
 from seal5.patch_provenance import run_with_provenance
 from seal5.logging import Logger
 from seal5.settings import Seal5Settings, PassesSettings
@@ -265,6 +266,8 @@ class PassManager:
         self.metrics: dict = {}
         self.open: bool = False
         self.has_parent = parent is not None
+        # Nested PatternGen managers can run in multiple model worker threads.
+        self.activity = parent.activity if parent else monitoring.current_stage()
 
     @property
     def size(self):
@@ -358,7 +361,8 @@ class PassManager:
                     progress.advance(task)
                 continue
             assert pass_.is_pending, f"Pass {pass_.name} is not pending"
-            result = pass_.run(input_models, settings=settings, env=env, verbose=verbose, parent=self)
+            with monitoring.active_pass(self.activity, pass_.name, input_models if self.has_parent else ()):
+                result = pass_.run(input_models, settings=settings, env=env, verbose=verbose, parent=self)
             if result:
                 metrics = result.metrics
                 if metrics:

@@ -44,7 +44,7 @@ from seal5.settings import Seal5Settings, PatchSettings, DEFAULT_SETTINGS, LLVMC
 
 from seal5.dependencies import CDSL2LLVMDependency
 from seal5.source_metrics import snapshot_input
-from seal5 import utils
+from seal5 import monitoring, utils
 from seal5.tools import llvm, cdsl2llvm, inject_patches
 from seal5.resources.resources import get_patches, get_test_cfg
 from seal5.passes import Seal5Pass, PassType, PassScope, PassManager, filter_passes, get_progress_mode
@@ -347,6 +347,7 @@ class Seal5Flow:
     def check(self):
         """Check/validate Seal5 flow."""
 
+    @monitoring.stage("init")
     def initialize(
         self,
         interactive: bool = False,
@@ -442,6 +443,7 @@ class Seal5Flow:
         self.settings.save()
         self.logger.info("Completed initialization of Seal5")
 
+    @monitoring.stage("setup")
     def setup(
         self,
         interactive: bool = False,
@@ -644,6 +646,7 @@ class Seal5Flow:
         snapshot_input(self.settings.inputs_dir, file, "coredsl", lookup_paths=extra_includes or [])
         self.settings.save()
 
+    @monitoring.stage("load")
     def load(
         self, files: List[Path], verbose: bool = False, overwrite: bool = False, lookup_paths: Optional[List] = None
     ):
@@ -671,6 +674,7 @@ class Seal5Flow:
         # TODO: only allow single instr set for now and track inputs in settings
         self.logger.info("Completed load of Seal5 inputs")
 
+    @monitoring.stage("build")
     def build(
         self,
         config=None,
@@ -683,6 +687,7 @@ class Seal5Flow:
     ):
         """Build Seal5 LLVM."""
         target_label = "reduced tools" if reduced and target in (None, "all") else (target or "all")
+        monitoring.detail(target_label)
         self.logger.info("Building Seal5 LLVM (%s)", target_label)
         start = time.time()
         metrics = {}
@@ -731,6 +736,7 @@ class Seal5Flow:
         self.settings.save()
         self.logger.info("Completed build of Seal5 LLVM (%s)", target_label)
 
+    @monitoring.stage("install")
     def install(
         self,
         dest: Optional[Union[str, Path]] = None,
@@ -783,6 +789,7 @@ class Seal5Flow:
         self.settings.save()
         self.logger.info("Completed install of Seal5 LLVM")
 
+    @monitoring.stage("transform")
     def transform(self, verbose: bool = False, skip: Optional[List[str]] = None, only: Optional[List[str]] = None):
         """Transform Seal5 models."""
         self.logger.info("Tranforming Seal5 models")
@@ -818,6 +825,7 @@ class Seal5Flow:
         self.settings.save()
         self.logger.info("Completed tranformation of Seal5 models")
 
+    @monitoring.stage("generate")
     def generate(self, verbose: bool = False, skip: Optional[List[str]] = None, only: Optional[List[str]] = None):
         """Generate Seal5 patches."""
         self.logger.info("Generating Seal5 patches")
@@ -1029,6 +1037,7 @@ class Seal5Flow:
         return file
         # TODO: commit
 
+    @monitoring.stage("patch")
     def patch(
         self,
         verbose: bool = False,
@@ -1050,6 +1059,7 @@ class Seal5Flow:
         for stage in stages:
             # patch_files = []
             stage_name = PatchStage(stage).name
+            monitoring.detail(stage_name)
             self.logger.info("Current stage: %s", stage_name)
             patches = patches_per_stage.get(stage, [])
             pending_patches = [
@@ -1094,7 +1104,10 @@ class Seal5Flow:
                 else:
                     logger.warning("No combined patch found for stage %s.", stage_name)
             for patch in pending_patches:
+                monitoring.detail(f"{stage_name} · {patch.name}")
                 _ = self.apply_patch(patch, force=force)
+            if pending_patches:
+                monitoring.detail(stage_name)
                 # patch_file = self.apply_patch(patch, force=force)
                 # print("patch_file", patch_file)
                 # patch_files.append(patch_file)
@@ -1155,6 +1168,7 @@ class Seal5Flow:
         self.settings.save()
         self.logger.info("Completed application of Seal5 patches")
 
+    @monitoring.stage("test")
     def test(
         self,
         debug: bool = False,
@@ -1212,6 +1226,7 @@ class Seal5Flow:
         self.settings.save()
         self.logger.info("Completed test of Seal5 LLVM")
 
+    @monitoring.stage("report")
     def report(self, dest: Optional[Union[str, Path]] = None, verbose: bool = False, keep_going: bool = False):
         """Generate Seal5 reports."""
         self.logger.info("Generating Seal5 reports")
@@ -1310,6 +1325,7 @@ class Seal5Flow:
             raise RuntimeError(f"Some reports could not be generated: {sorted(set(failures))}")
         self.logger.info("Completed generation of Seal5 reports")
 
+    @monitoring.stage("deploy")
     def deploy(self, dest: Path, verbose: bool = False, stage: PatchStage = PatchStage.PHASE_5):
         """Deploy Seal5 LLVM."""
         del verbose  # unused
@@ -1335,6 +1351,7 @@ class Seal5Flow:
         self.settings.save()
         self.logger.info("Completed deployment of Seal5 LLVM")
 
+    @monitoring.stage("export")
     def export(self, dest: Path, verbose: bool = False, temp: bool = False):
         """Export Seal5 artifacts."""
         del verbose  # unused
@@ -1377,6 +1394,7 @@ class Seal5Flow:
         self.settings.save()
         self.logger.info("Completed export of Seal5 artifacts")
 
+    @monitoring.stage("reset")
     def reset(self, settings: bool = True, verbose: bool = False, interactive: bool = False):
         """Reset Seal5 flow."""
         del verbose  # unused
@@ -1397,6 +1415,7 @@ class Seal5Flow:
             self.settings.save()
         self.logger.info("Completed clean of Seal5 settings")
 
+    @monitoring.stage("clean")
     def clean(
         self,
         temp: bool = False,

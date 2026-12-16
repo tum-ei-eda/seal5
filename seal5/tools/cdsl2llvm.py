@@ -23,6 +23,7 @@ import json
 import shlex
 import re
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 from typing import Optional, Union
@@ -297,6 +298,39 @@ let TargetPrefix = "riscv" in {
     return patch_settings
 
 
+def _llvm_release_base(llvm_dir: Path):
+    """Find the release tag when the selected LLVM input contains backports."""
+    if not (llvm_dir / ".git").exists():
+        return None
+    result = subprocess.run(
+        ["git", "describe", "--tags", "--match", "llvmorg-[0-9]*.[0-9]*.[0-9]*"],
+        cwd=llvm_dir,
+        capture_output=True,
+        text=True,
+    )
+    match = re.fullmatch(r"(llvmorg-\d+\.\d+\.\d+)-\d+-g[0-9a-f]+", result.stdout.strip())
+    return match[1] if match else None
+
+
+def _merge_backend_file(src: Path, llvm_dir: Path, path: Path, original: str, release: Optional[str]):
+    """Apply the dependency's changes relative to the common LLVM release."""
+    updated = (src / path).read_text()
+    if not release or original == updated:
+        return updated
+    base = subprocess.check_output(["git", "show", f"{release}:{path}"], cwd=llvm_dir, text=True)
+    if base == original:
+        return updated
+    with tempfile.TemporaryDirectory() as directory:
+        ancestor = Path(directory) / "base"
+        ancestor.write_text(base)
+        merged = subprocess.run(
+            ["git", "merge-file", "-p", llvm_dir / path, ancestor, src / path], capture_output=True, text=True
+        )
+    if merged.returncode:
+        raise RuntimeError(f"PatternGen import conflicts with LLVM changes since {release} in {path}")
+    return merged.stdout
+
+
 def get_pattern_gen_backend_patch(src: Path, llvm_dir: Path, temp_dir: Path):
     """Import backend support from the matching CoreDSL2LLVM release branch.
 
@@ -375,6 +409,7 @@ def get_pattern_gen_backend_patch(src: Path, llvm_dir: Path, temp_dir: Path):
     dag_patterns = Path("llvm/utils/TableGen/Common/CodeGenDAGPatterns.cpp")
     if (src / dag_patterns).is_file() and "variantShapeHash" in (src / dag_patterns).read_text():
         paths.append((dag_patterns, None))
+    release = _llvm_release_base(llvm_dir)
     for path, name in paths:
         original = (llvm_dir / path).read_text()
         if name == "GISel/RISCVLegalizerInfo.cpp" and not has_packed_simd:
@@ -425,7 +460,7 @@ def get_pattern_gen_backend_patch(src: Path, llvm_dir: Path, temp_dir: Path):
             assert original.count(anchor) == 1, "Missing packed-feature import anchor"
             updated = original.replace(anchor, "\n\n".join(features) + "\n\n" + anchor, 1)
         else:
-            updated = (src / path).read_text()
+            updated = _merge_backend_file(src, llvm_dir, path, original, release)
         if name == "GISel/RISCVLegalizerInfo.cpp" and has_packed_simd:
             # Removing validation-only markers can leave an extra blank line in
             # the source branch. Keep the native marker insertion context.

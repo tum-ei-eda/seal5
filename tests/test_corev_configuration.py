@@ -141,9 +141,17 @@ class CoreVConfigurationTests(unittest.TestCase):
                 )
                 for entry in data["patches"]:
                     self.assertTrue((overlay.parent / entry["file"]).is_file(), entry)
-                tests = {p for p in files if p.suffix in (".c", ".s", ".ll")}
+                tests = set(wrapper.group_files(files)[2])
                 self.assertIn(ROOT / "tests/simd/*.c", tests)
                 self.assertIn(ROOT / "tests/compat/*.ll", tests)
+                # Seal5 stages all test inputs in one directory by basename.
+                staged = {}
+                for pattern in sorted(tests):
+                    for source in pattern.parent.glob(pattern.name):
+                        previous = staged.setdefault(source.name, source)
+                        self.assertEqual(previous, source, f"Test filename collision: {previous} and {source}")
+                for group in ("alu", "mac"):
+                    self.assertIn(f"cv-{group}-aliases.test-mc.s", staged)
                 inventories.append(tests)
         for inventory in inventories[1:]:
             self.assertEqual(inventories[0], inventory)
