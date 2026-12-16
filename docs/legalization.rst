@@ -80,18 +80,34 @@ Seal5's version-aware legalizer-split transformation.
 Optional word operations
 ------------------------
 
-Feature predicates and XLEN follow the legalization rule. Scalar widening
-is disabled by default::
+Use the following options when optimized IR and the selector need a common
+representation for a pattern. Both default to false. The feature predicates
+and XLEN come from the corresponding legalization rule::
 
   riscv:
     legalization:
       common:
         ops:
+        - name: [ROTL, ROTR]
+          types: i32
+          xlen: 32
+          onlyif: HasVendorExample
+          canonicalize_rotates: true
         - name: BITREVERSE
           types: i32
           xlen: 32
           onlyif: HasVendorExample
           gisel_min_scalar: true
+
+``canonicalize_rotates`` requires a legal pair of word rotates in a single
+rule with explicit XLEN (``i32`` on RV32 or ``i64`` on RV64). Seal5
+generates a SelectionDAG preprocessing step and a GlobalISel post-legalizer
+combine. Constant right rotations become left rotations by the complementary
+count modulo XLEN. This preserves matches for expressions such as XORs of
+rotations even if the input IR uses the other direction. Variable counts
+keep their direction. A selector-specific override that replaces one member
+of the pair disables the combine for that key. The generated source targets
+the LLVM 22 RISC-V combiner layout and requires the expected insertion points.
 
 ``gisel_min_scalar`` appends ``minScalar(0, Ty)`` to the guarded GlobalISel
 legality rule. It applies to all narrower scalars. For example, LLVM can

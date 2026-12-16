@@ -8,6 +8,7 @@ import argparse
 import re
 from typing import NamedTuple
 
+from seal5.backends.riscv_legalizer import rotates
 from seal5.index import NamedPatch, write_index_yaml
 from seal5.settings import Seal5Settings
 
@@ -43,6 +44,7 @@ ACTIONS = {
 class Policy(NamedTuple):
     action: str
     min_scalar: bool
+    canonicalize: bool
 
 
 def items(value, what):
@@ -101,6 +103,13 @@ def normalized(rules, selector, shared=False):
         guards = tuple(sorted(set(identifier(v) for v in guards)))
         ops = [opcode(name, selector, shared) for name in items(rule.name, "name")]
         types = items(rule.types, "types")
+        if rule.canonicalize_rotates and (
+            set(ops) != {opcode(op, selector) for op in ROTATES}
+            or rule.action != "legal"
+            or rule.xlen is None
+            or types != [f"i{rule.xlen}"]
+        ):
+            raise ValueError("canonicalize_rotates requires legal ROTL and ROTR together at the explicit XLEN")
         if rule.gisel_min_scalar and (
             (selector == "dagisel" and not shared)
             or rule.action != "legal"
@@ -118,10 +127,19 @@ def normalized(rules, selector, shared=False):
                     type_expr(ty, "dagisel")
                     type_expr(ty, "gisel")
                 expr = type_expr(ty, selector)
-                yield (op, expr, guards, rule.xlen), Policy(rule.action, selector == "gisel" and rule.gisel_min_scalar)
+                yield (op, expr, guards, rule.xlen), Policy(
+                    rule.action, selector == "gisel" and rule.gisel_min_scalar, rule.canonicalize_rotates
+                )
 
 
-def generate(settings, selector, defaults=None):
+def guard(target, guards, xlen):
+    conditions = [f"{target}{g[0].lower() + g[1:]}()" for g in guards]
+    if xlen is not None:
+        conditions.append(("!" if xlen == 32 else "") + target + "is64Bit()")
+    return " && ".join(conditions)
+
+
+def effective_rules(settings, selector, defaults=None):
     """Selector-specific entries replace shared entries for the same guarded key."""
     if selector not in ACTIONS:
         raise ValueError(selector)
@@ -139,15 +157,16 @@ def generate(settings, selector, defaults=None):
         for rule, action in seen.items():
             merged.pop(rule, None)
             merged[rule] = action
+    return merged
+
+
+def render(merged, selector):
     lines = []
     ordered = list(merged.items())
     if selector == "gisel":
         ordered.reverse()  # First-match GISel implements the same last-rule-wins policy as DAG.
     for (op, ty, guards, xlen), policy in ordered:
-        target = "Subtarget" if selector == "dagisel" else "ST"
-        conditions = [f"{target}.{g[0].lower() + g[1:]}()" for g in guards]
-        if xlen is not None:
-            conditions.append(("!" if xlen == 32 else "") + target + ".is64Bit()")
+        condition = guard("Subtarget." if selector == "dagisel" else "ST.", guards, xlen)
         action = ACTIONS[selector][policy.action]
         if selector == "dagisel":
             line = f"setOperationAction(ISD::{op}, {ty}, {action});"
@@ -155,10 +174,33 @@ def generate(settings, selector, defaults=None):
             types = f"{{{ty}, {ty}}}" if op.removeprefix("G_") in ROTATES else ty
             minimum = f".minScalar(0, {ty})" if policy.min_scalar else ""
             line = f"getActionDefinitionsBuilder(TargetOpcode::{op}).{action}({{{types}}}){minimum};"
-        if conditions:
-            line = f'if ({" && ".join(conditions)})\n  ' + line
+        if condition:
+            line = f"if ({condition})\n  " + line
         lines.append(line)
     return "\n".join(lines) + ("\n" if lines else "")
+
+
+def generate(settings, selector, defaults=None):
+    return render(effective_rules(settings, selector, defaults), selector)
+
+
+def rotate_guards(merged, selector):
+    """Only combine where both directions retain the opt-in after overrides."""
+    target = "Subtarget->" if selector == "dagisel" else "STI."
+    left, right = (opcode(op, selector) for op in ROTATES)
+    # Inspect higher priority entries first. A more specific lowering rule
+    # must also exclude its subtarget from the post-legalization combine.
+    exclusions = {}
+    for (op, ty, guards, xlen), policy in reversed(merged.items()):
+        if op not in (left, right):
+            continue
+        condition = guard(target, guards, xlen)
+        if policy.action != "legal":
+            exclusions.setdefault(ty, []).append(condition or "true")
+        if op == left and policy.canonicalize:
+            other = merged.get((right, ty, guards, xlen))
+            if other and other.canonicalize:
+                yield condition + "".join(f" && !({cond})" for cond in exclusions.get(ty, []))
 
 
 def main():
@@ -179,9 +221,10 @@ def main():
     # Global rules only: model-specific instruction mappings contribute their own guarded rules.
     from seal5.operations import legalization_defaults
 
-    content = generate(
+    rules = effective_rules(
         settings.riscv.legalization if settings.riscv else None, a.selector, legalization_defaults(settings, a.selector)
     )
+    content = render(rules, a.selector)
     from pathlib import Path
 
     out = Path(a.output)
@@ -194,7 +237,11 @@ def main():
                 if a.selector == "dagisel"
                 else ("llvm/lib/Target/RISCV/GISel/RISCVLegalizerInfo.cpp", "riscv_legalizer_info")
             )
-            write_index_yaml(index, [NamedPatch(dest, key=key, content=content)], {}, content=True)
+            artifacts = [NamedPatch(dest, key=key, content=content)]
+            conditions = list(rotate_guards(rules, a.selector))
+            if conditions:
+                artifacts.append(rotates.artifact(a.selector, conditions))
+            write_index_yaml(index, artifacts, {}, content=True)
         elif index.exists():
             index.unlink()  # Do not reuse stale generation output after disabling all rules.
 

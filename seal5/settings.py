@@ -541,6 +541,7 @@ class RISCVLegalizerSetting(YAMLSettings):
     action: str = "legal"
     xlen: Optional[int] = None
     gisel_min_scalar: bool = False
+    canonicalize_rotates: bool = False
 
 
 @dataclass

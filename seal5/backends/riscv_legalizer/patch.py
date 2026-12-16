@@ -93,21 +93,25 @@ def materialize(index, llvm_dir, output, selector):
     """Read the generated artifact, preserving its exact configuration snapshot."""
     import yaml
     from pathlib import Path
+    from . import rotates
 
     data = yaml.safe_load(Path(index).read_text())
     # Index serialization is shared with the normal patch injector.
     artifacts = data["artifacts"]
-    if len(artifacts) != 1:
-        raise ValueError("Expected a single legalization artifact")
-    artifact = artifacts[0]
-    path = artifact["dest_path"]
-    original = (llvm_dir / path).read_text()
-    updated = install(original, artifact["content"], selector)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(
-        "".join(
+    if len(artifacts) not in (1, 2):
+        raise ValueError("Expected one legalization artifact and an optional rotate combine")
+    diffs = []
+    for i, artifact in enumerate(artifacts):
+        path = artifact["dest_path"]
+        if i and (artifact["key"] != rotates.KEY or path != rotates.PATHS[selector]):
+            raise ValueError("Unexpected legalization artifact")
+        original = (llvm_dir / path).read_text()
+        transform = rotates.install if i else install
+        updated = transform(original, artifact["content"], selector)
+        diffs.extend(
             difflib.unified_diff(
                 original.splitlines(True), updated.splitlines(True), fromfile="a/" + path, tofile="b/" + path
             )
         )
-    )
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text("".join(diffs))
