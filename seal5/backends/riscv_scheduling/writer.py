@@ -76,13 +76,17 @@ def validate(config, intrinsics):
     if not config.profiles:
         raise ValueError("At least one scheduling profile is required")
     resources = set()
+    reserved_resources = {
+        "Issue", "UnitALU", "UnitIMul", "UnitMem", "UnitB", "UnitFPALU",
+        "UnitIDiv", "UnitFPDivSqrt",
+    }
     for resource in config.resources:
         identifier(resource.name)
         positive(resource.units, "resource units")
         if type(resource.buffer_size) is not int or resource.buffer_size < 0:
             raise ValueError("Resource buffer_size must be a nonnegative integer")
-        if resource.name in resources:
-            raise ValueError("Duplicate resource name")
+        if resource.name in reserved_resources or resource.name in resources:
+            raise ValueError("Duplicate or reserved resource name")
         resources.add(resource.name)
     names = {i.instr_name: i for i in intrinsics}
     if len(names) != len(intrinsics) or (not names and any(not p.cpu_only for p in config.profiles)):
