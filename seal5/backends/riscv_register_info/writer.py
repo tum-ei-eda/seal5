@@ -193,8 +193,7 @@ def main():
     if not args.splitted:
         state_registers = _state_registers(model_obj)
         content = "\n".join(
-            f'let Namespace = "RISCV" in def {name} : Register<"{name.lower()}">;'
-            for name in state_registers
+            f'let Namespace = "RISCV" in def {name} : Register<"{name.lower()}">;' for name in state_registers
         ) + ("\n" if state_registers else "")
         for _, set_def in model_obj.sets.items():
             content_ = gen_riscv_register_info_str(set_def)

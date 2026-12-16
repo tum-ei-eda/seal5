@@ -6,6 +6,7 @@ Rocket definitions, renaming records and adding a common issue resource.
 Optional CPU overlays provide explicit measured latency/resource overrides. This is intentionally a
 small, version-checked adapter, not general TableGen inheritance.
 """
+
 import argparse
 import difflib
 import fnmatch
@@ -14,24 +15,24 @@ import json
 from pathlib import Path
 import re
 
-from seal5.settings import Seal5Settings, SchedulingSettings
+from seal5.settings import Seal5Settings
 
 TARGET = Path("llvm/lib/Target/RISCV")
 
 # LLVM 22 already adds durations for repeated zero-start resource uses. Extend
 # that policy to repeated equal delayed starts; do not merge arbitrary intervals.
-INTERVAL_MERGE_OLD = '''              assert(WPREntry.AcquireAtCycle == 0 &&
+INTERVAL_MERGE_OLD = """              assert(WPREntry.AcquireAtCycle == 0 &&
                      "multiple use ofthe same resource is not yet handled");
               WriteProcResources[WPRIdx].ReleaseAtCycle +=
-                  WPREntry.ReleaseAtCycle;'''
-INTERVAL_MERGE_NEW = '''              // SEAL5_EQUAL_START_RESOURCE_INTERVALS
+                  WPREntry.ReleaseAtCycle;"""
+INTERVAL_MERGE_NEW = """              // SEAL5_EQUAL_START_RESOURCE_INTERVALS
               if (WPREntry.AcquireAtCycle !=
                   WriteProcResources[WPRIdx].AcquireAtCycle)
                 PrintFatalError(WriteRes->getLoc(),
                                 "Cannot combine repeated resource uses with "
                                 "different acquisition cycles");
               WriteProcResources[WPRIdx].ReleaseAtCycle +=
-                  WPREntry.ReleaseAtCycle - WPREntry.AcquireAtCycle;'''
+                  WPREntry.ReleaseAtCycle - WPREntry.AcquireAtCycle;"""
 
 
 def interval_compatibility_files(llvm):
@@ -76,8 +77,14 @@ def validate(config, intrinsics):
         raise ValueError("At least one scheduling profile is required")
     resources = set()
     reserved_resources = {
-        "Issue", "UnitALU", "UnitIMul", "UnitMem", "UnitB", "UnitFPALU",
-        "UnitIDiv", "UnitFPDivSqrt",
+        "Issue",
+        "UnitALU",
+        "UnitIMul",
+        "UnitMem",
+        "UnitB",
+        "UnitFPALU",
+        "UnitIDiv",
+        "UnitFPDivSqrt",
     }
     for resource in config.resources:
         identifier(resource.name)
@@ -111,7 +118,16 @@ def validate(config, intrinsics):
         profiles.add(profile.name)
         tunes.add(profile.tune)
         if profile.cpu:
-            cpu_resources = {"Issue", "UnitALU", "UnitIMul", "UnitMem", "UnitB", "UnitFPALU", "UnitIDiv", "UnitFPDivSqrt"}
+            cpu_resources = {
+                "Issue",
+                "UnitALU",
+                "UnitIMul",
+                "UnitMem",
+                "UnitB",
+                "UnitFPALU",
+                "UnitIDiv",
+                "UnitFPDivSqrt",
+            }
             for resource in profile.cpu.resources:
                 identifier(resource.name)
                 positive(resource.units, "CPU resource units")
@@ -133,8 +149,7 @@ def validate(config, intrinsics):
                         raise ValueError("CPU write must use Issue and declared resources")
                     for cycles in write.resource_cycles.values():
                         positive(cycles, "CPU resource occupancy")
-                acquire_intervals(write.resource_acquire_cycles, write.resource_cycles,
-                                  profile.enable_intervals)
+                acquire_intervals(write.resource_acquire_cycles, write.resource_cycles, profile.enable_intervals)
             for name, advance in profile.cpu.read_advances.items():
                 identifier(name)
                 if type(advance) is not int or advance < 0:
@@ -158,11 +173,13 @@ def validate(config, intrinsics):
                 raise ValueError("Class must reference declared resources")
             for cycles in cls.resource_cycles.values():
                 positive(cycles, "resource occupancy")
-            acquire_intervals(cls.resource_acquire_cycles, cls.resource_cycles,
-                              profile.enable_intervals)
-            matched = [name for name in names if
-                       any(fnmatch.fnmatchcase(name, pattern) for pattern in cls.matches)
-                       and not any(fnmatch.fnmatchcase(name, pattern) for pattern in cls.exclude)]
+            acquire_intervals(cls.resource_acquire_cycles, cls.resource_cycles, profile.enable_intervals)
+            matched = [
+                name
+                for name in names
+                if any(fnmatch.fnmatchcase(name, pattern) for pattern in cls.matches)
+                and not any(fnmatch.fnmatchcase(name, pattern) for pattern in cls.exclude)
+            ]
             if not matched:
                 raise ValueError(f"Class {cls.name} matches no instructions")
             for name in matched:
@@ -176,8 +193,12 @@ def validate(config, intrinsics):
 
 
 def rocket_adapter(source, prefix):
-    required = ["def RocketModel : SchedMachineModel", "let IssueWidth = 1;",
-                "let MicroOpBufferSize = 0;", "let SchedModel = RocketModel in {"]
+    required = [
+        "def RocketModel : SchedMachineModel",
+        "let IssueWidth = 1;",
+        "let MicroOpBufferSize = 0;",
+        "let SchedModel = RocketModel in {",
+    ]
     if any(token not in source for token in required):
         raise ValueError("Unsupported Rocket TableGen layout; update the LLVM baseline adapter")
     renamed = re.sub(r"\bRocket(?=[A-Za-z0-9_])", prefix, source)
@@ -188,11 +209,13 @@ def rocket_adapter(source, prefix):
     # would inherit the *entire* divide/FP resource occupancy and accidentally
     # block independent CPU instructions for that interval.
     pattern = r"(WriteRes<\w+,\s*\[)([^]]*)(\]>)"
+
     def add_issue(match):
         resources = match[2].strip()
         if "," in resources:
             raise ValueError("Rocket adapter expects at most one pipeline resource per write")
         return match[1] + resources + (", " if resources else "") + prefix + "Issue" + match[3]
+
     renamed, count = re.subn(pattern, add_issue, renamed)
     if count != renamed.count("WriteRes<"):
         raise ValueError("Unsupported Rocket WriteRes layout")
@@ -200,8 +223,7 @@ def rocket_adapter(source, prefix):
     renamed, count = re.subn(release_pattern, r"\1\2, 1\3", renamed)
     if count != renamed.count("ReleaseAtCycles"):
         raise ValueError("Unsupported Rocket occupancy layout")
-    return (f"def {prefix}Issue : ProcResource<1> {{ let BufferSize = 0; }}\n" + renamed)
-
+    return f"def {prefix}Issue : ProcResource<1> {{ let BufferSize = 0; }}\n" + renamed
 
 
 def cpu_overlay(text, cpu, prefix):
@@ -210,17 +232,20 @@ def cpu_overlay(text, cpu, prefix):
         return text
     definitions = []
     for resource in cpu.resources:
-        definitions.append(f"def {prefix}{resource.name} : ProcResource<{resource.units}> "
-                           f"{{ let BufferSize = {resource.buffer_size}; }}")
+        definitions.append(
+            f"def {prefix}{resource.name} : ProcResource<{resource.units}> "
+            f"{{ let BufferSize = {resource.buffer_size}; }}"
+        )
     if definitions:
         marker = "// Define each kind of processor resource"
         if text.count(marker) != 1:
             raise ValueError("Unsupported CPU resource insertion layout")
-        text = text.replace(marker, f"let SchedModel = {prefix}Model in {{\n" +
-                            "\n".join(definitions) + "\n}\n\n" + marker, 1)
+        text = text.replace(
+            marker, f"let SchedModel = {prefix}Model in {{\n" + "\n".join(definitions) + "\n}\n\n" + marker, 1
+        )
     for write in cpu.writes:
-        pattern = (r"(def\s*:\s*WriteRes<" + re.escape(write.name) +
-                   r",\s*\[([^]]*)\]>)\s*(;|\{([^{}]*)\})")
+        pattern = r"(def\s*:\s*WriteRes<" + re.escape(write.name) + r",\s*\[([^]]*)\]>)\s*(;|\{([^{}]*)\})"
+
         def replace(match):
             head, body = match[1], match[4] or ""
             if re.search(r"let\s+Latency\s*=", body):
@@ -234,16 +259,15 @@ def cpu_overlay(text, cpu, prefix):
                 body = re.sub(r"let\s+ReleaseAtCycles\s*=\s*\[[^]]*\];", "", body)
                 body += f" let ReleaseAtCycles = [{cycles}];"
                 if write.resource_acquire_cycles:
-                    cycles = ", ".join(str(write.resource_acquire_cycles.get(n, 0))
-                                       for n in write.resource_cycles)
+                    cycles = ", ".join(str(write.resource_acquire_cycles.get(n, 0)) for n in write.resource_cycles)
                     body += f" let AcquireAtCycles = [{cycles}];"
             return head + " {" + body + " }"
+
         text, count = re.subn(pattern, replace, text)
         if count != 1:
             raise ValueError(f"Unknown/unsupported CPU write layout: {write.name}")
     for name, advance in cpu.read_advances.items():
-        text, count = re.subn(r"ReadAdvance<" + re.escape(name) + r",\s*\d+>",
-                              f"ReadAdvance<{name}, {advance}>", text)
+        text, count = re.subn(r"ReadAdvance<" + re.escape(name) + r",\s*\d+>", f"ReadAdvance<{name}, {advance}>", text)
         if count != 1:
             raise ValueError(f"Unknown/unsupported CPU read layout: {name}")
     return text
@@ -251,43 +275,57 @@ def cpu_overlay(text, cpu, prefix):
 
 def tablegen(config, intrinsics, rocket):
     mapping = validate(config, intrinsics)
-    lines = ["// Generated by Seal5 riscv_scheduling; do not edit.",
-             "// Baseline Rocket SHA256: " + hashlib.sha256(rocket.encode()).hexdigest()]
+    lines = [
+        "// Generated by Seal5 riscv_scheduling; do not edit.",
+        "// Baseline Rocket SHA256: " + hashlib.sha256(rocket.encode()).hexdigest(),
+    ]
     for profile in config.profiles:
         prefix = config.namespace + profile.name
         baseline = cpu_overlay(rocket_adapter(rocket, prefix), profile.cpu, prefix)
         if profile.enable_intervals:
-            baseline = baseline.replace("let MicroOpBufferSize = 0;",
-                                        "let MicroOpBufferSize = 0;\n  let EnableIntervals = true;")
+            baseline = baseline.replace(
+                "let MicroOpBufferSize = 0;", "let MicroOpBufferSize = 0;\n  let EnableIntervals = true;"
+            )
         lines.append(baseline)
         lines.append(f"let SchedModel = {prefix}Model in {{")
         for resource in ([] if profile.cpu_only else config.resources):
-            lines.append(f"def {prefix}{resource.name} : ProcResource<{resource.units}> "
-                         f"{{ let BufferSize = {resource.buffer_size}; }}")
+            lines.append(
+                f"def {prefix}{resource.name} : ProcResource<{resource.units}> "
+                f"{{ let BufferSize = {resource.buffer_size}; }}"
+            )
         for cls in profile.classes:
             name = prefix + cls.name
             issue_cycles = cls.response_latency if cls.cpu_blocking else 1
             result_latency = cls.result_latency if cls.result_latency is not None else cls.response_latency
-            lines.append(f"def {name}Result : SchedWriteRes<[{prefix}Issue]> {{ "
-                         f"let Latency = {result_latency}; let NumMicroOps = 1; "
-                         f"let ReleaseAtCycles = [{issue_cycles}]; }}")
+            lines.append(
+                f"def {name}Result : SchedWriteRes<[{prefix}Issue]> {{ "
+                f"let Latency = {result_latency}; let NumMicroOps = 1; "
+                f"let ReleaseAtCycles = [{issue_cycles}]; }}"
+            )
             resources = ", ".join(prefix + key for key in cls.resource_cycles)
             cycles = ", ".join(str(v) for v in cls.resource_cycles.values())
             acquire = ""
             if cls.resource_acquire_cycles:
-                values = ", ".join(str(cls.resource_acquire_cycles.get(n, 0))
-                                   for n in cls.resource_cycles)
+                values = ", ".join(str(cls.resource_acquire_cycles.get(n, 0)) for n in cls.resource_cycles)
                 acquire = f" let AcquireAtCycles = [{values}];"
-            lines.append(f"def {name}State : SchedWriteRes<[{resources}]> {{ "
-                         f"let Latency = {cls.state_latency}; let NumMicroOps = 0; "
-                         f"let ReleaseAtCycles = [{cycles}];{acquire} }}")
+            lines.append(
+                f"def {name}State : SchedWriteRes<[{resources}]> {{ "
+                f"let Latency = {cls.state_latency}; let NumMicroOps = 0; "
+                f"let ReleaseAtCycles = [{cycles}];{acquire} }}"
+            )
             instructions = ", ".join(sorted(n for n, c in mapping[profile.name].items() if c == cls.name))
             lines.append(f"def : InstRW<[{name}Result, {name}State], (instrs {instructions})>;")
         lines.append("}")
         features = ["TunePostRAScheduler"] if config.post_ra else []
         if profile.disable_memory_clustering:
-            features.extend(["TuneDisableMISchedLoadClustering", "TuneDisableMISchedStoreClustering",
-                             "TuneDisablePostMISchedLoadClustering", "TuneDisablePostMISchedStoreClustering"])
+            features.extend(
+                [
+                    "TuneDisableMISchedLoadClustering",
+                    "TuneDisableMISchedStoreClustering",
+                    "TuneDisablePostMISchedLoadClustering",
+                    "TuneDisablePostMISchedStoreClustering",
+                ]
+            )
         tune_features = "[" + ", ".join(features) + "]"
         lines.append(f'def : RISCVTuneProcessorModel<"{profile.tune}", {prefix}Model, {tune_features}>;')
     return "\n".join(lines) + "\n"
@@ -300,9 +338,10 @@ def memory_hook(config, intrinsics):
     state_pairs = " || ".join(
         f"(Other.readsRegister(RISCV::{state}, &getRegisterInfo()) && "
         f"Other.definesRegister(RISCV::{state}, &getRegisterInfo()))"
-        for state in sorted({i.state_register for i in intrinsics}))
+        for state in sorted({i.state_register for i in intrinsics})
+    )
     cases = "\n".join(f"    case RISCV::{name}:" for name in names)
-    return f'''  // SEAL5_SCHEDULING_MEMORY_BEGIN
+    return f"""  // SEAL5_SCHEDULING_MEMORY_BEGIN
   {{
     auto Tune = MI->getMF()->getFunction().getFnAttribute("tune-cpu");
     if (Tune.isStringAttribute() && ({tunes})) {{
@@ -324,7 +363,7 @@ def memory_hook(config, intrinsics):
     }}
   }}
   // SEAL5_SCHEDULING_MEMORY_END
-'''
+"""
 
 
 def integration_files(llvm, config, intrinsics):
@@ -332,8 +371,11 @@ def integration_files(llvm, config, intrinsics):
     register = TARGET / "RISCVRegisterInfo.cpp"
     text = (llvm / register).read_text()
     states = sorted({i.state_register for i in intrinsics if i.state_register})
-    missing = [state for state in states if not re.search(
-        r"markSuperRegs\(Reserved,\s*RISCV::" + re.escape(state) + r"\);", text)]
+    missing = [
+        state
+        for state in states
+        if not re.search(r"markSuperRegs\(Reserved,\s*RISCV::" + re.escape(state) + r"\);", text)
+    ]
     if missing:
         anchor = "  // Floating point environment registers."
         if text.count(anchor) != 1:
@@ -391,13 +433,18 @@ def generate(llvm, config, intrinsics):
     if include not in text:
         files[TARGET / "RISCV.td"] = text + "\n" + include + "\n"
     files.update(integration_files(llvm, config, intrinsics))
-    if any(any(write.resource_acquire_cycles.values()) for profile in config.profiles
-           if profile.cpu for write in profile.cpu.writes) or any(
-               any(cls.resource_acquire_cycles.values()) for profile in config.profiles
-               for cls in profile.classes):
+    if any(
+        any(write.resource_acquire_cycles.values())
+        for profile in config.profiles
+        if profile.cpu
+        for write in profile.cpu.writes
+    ) or any(any(cls.resource_acquire_cycles.values()) for profile in config.profiles for cls in profile.classes):
         files.update(interval_compatibility_files(llvm))
-    return {path: content for path, content in files.items()
-            if not (llvm / path).exists() or (llvm / path).read_text() != content}
+    return {
+        path: content
+        for path, content in files.items()
+        if not (llvm / path).exists() or (llvm / path).read_text() != content
+    }
 
 
 def write_patch(llvm, files, output):
@@ -405,9 +452,14 @@ def write_patch(llvm, files, output):
     for path, content in sorted(files.items()):
         source = llvm / path
         before = source.read_text() if source.exists() else ""
-        chunks.extend(difflib.unified_diff(before.splitlines(True), content.splitlines(True),
-                                         fromfile="a/" + str(path) if source.exists() else "/dev/null",
-                                         tofile="b/" + str(path)))
+        chunks.extend(
+            difflib.unified_diff(
+                before.splitlines(True),
+                content.splitlines(True),
+                fromfile="a/" + str(path) if source.exists() else "/dev/null",
+                tofile="b/" + str(path),
+            )
+        )
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text("".join(chunks))
 
@@ -427,9 +479,12 @@ def main():
     intrinsics = Seal5Settings.from_yaml_file(args.intrinsics).intrinsics.intrinsics if args.intrinsics else []
     files = generate(args.llvm, config, intrinsics)
     write_patch(args.llvm, files, args.output)
-    manifest = {"schema_version": 1, "baseline": config.baseline,
-                "configuration_sha256": hashlib.sha256(args.config.read_bytes()).hexdigest(),
-                "files": {str(path): hashlib.sha256(content.encode()).hexdigest() for path, content in files.items()}}
+    manifest = {
+        "schema_version": 1,
+        "baseline": config.baseline,
+        "configuration_sha256": hashlib.sha256(args.config.read_bytes()).hexdigest(),
+        "files": {str(path): hashlib.sha256(content.encode()).hexdigest() for path, content in files.items()},
+    }
     args.output.with_suffix(".json").write_text(json.dumps(manifest, indent=2) + "\n")
     if args.apply:
         for path, content in files.items():

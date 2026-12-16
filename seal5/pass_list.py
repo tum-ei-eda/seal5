@@ -1645,17 +1645,31 @@ def gen_riscv_scheduling_patch(_input_model, settings=None, **_kwargs):
     if artifacts:
         index = out / "riscv_scheduling_index.yml"
         write_index_yaml(index, artifacts, {}, content=True)
-        settings.add_patch(PatchSettings(
-            name="riscv_scheduling", target="llvm", stage=int(PatchStage.PHASE_2),
-            index=str(index), generated=True, priority=0,
-            comment="Generate custom instruction scheduling on existing Rocket model"))
+        settings.add_patch(
+            PatchSettings(
+                name="riscv_scheduling",
+                target="llvm",
+                stage=int(PatchStage.PHASE_2),
+                index=str(index),
+                generated=True,
+                priority=0,
+                comment="Generate custom instruction scheduling on existing Rocket model",
+            )
+        )
     if files:
         patch = out / "riscv_scheduling_hooks.patch"
         write_patch(settings.source_dir, files, patch)
-        settings.add_patch(PatchSettings(
-            name="riscv_scheduling_hooks", target="llvm", stage=int(PatchStage.PHASE_2),
-            file=str(patch), generated=True, priority=-1,
-            comment="Generate opaque state reservation and register-only scheduling hooks"))
+        settings.add_patch(
+            PatchSettings(
+                name="riscv_scheduling_hooks",
+                target="llvm",
+                stage=int(PatchStage.PHASE_2),
+                file=str(patch),
+                generated=True,
+                priority=-1,
+                comment="Generate opaque state reservation and register-only scheduling hooks",
+            )
+        )
     settings.to_yaml_file(settings.settings_file)
     return PassResult(metrics={"profiles": len(config.profiles)})
 

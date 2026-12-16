@@ -19,8 +19,10 @@ class InstructionInfoTests(unittest.TestCase):
         model = SimpleNamespace(settings=settings, sets={"Test": extension})
         with tempfile.TemporaryDirectory() as output:
             argv = ["writer", "test.seal5model", "-o", output, *options]
-            with patch("sys.argv", argv), patch.object(writer, "load_model", return_value=model), patch.object(
-                writer, "gen_riscv_instr_info_str", return_value="def MAC;"
+            with (
+                patch("sys.argv", argv),
+                patch.object(writer, "load_model", return_value=model),
+                patch.object(writer, "gen_riscv_instr_info_str", return_value="def MAC;"),
             ):
                 writer.main()
             filename = "Test/MACInstrInfo.td" if "--splitted" in options else "TestInstrInfo.td"
