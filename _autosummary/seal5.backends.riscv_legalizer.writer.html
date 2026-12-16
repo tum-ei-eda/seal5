@@ -20,7 +20,7 @@
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="seal5.backends.riscv_register_info" href="seal5.backends.riscv_register_info.html" />
-    <link rel="prev" title="seal5.backends.riscv_legalizer.patch" href="seal5.backends.riscv_legalizer.patch.html" /> 
+    <link rel="prev" title="seal5.backends.riscv_legalizer.rotates" href="seal5.backends.riscv_legalizer.rotates.html" /> 
 </head>
 
 <body class="wy-body-for-nav"> 
@@ -61,6 +61,7 @@
 <li class="toctree-l3"><a class="reference internal" href="seal5.backends.riscv_isa_info.html">seal5.backends.riscv_isa_info</a></li>
 <li class="toctree-l3 current"><a class="reference internal" href="seal5.backends.riscv_legalizer.html">seal5.backends.riscv_legalizer</a><ul class="current">
 <li class="toctree-l4"><a class="reference internal" href="seal5.backends.riscv_legalizer.patch.html">seal5.backends.riscv_legalizer.patch</a></li>
+<li class="toctree-l4"><a class="reference internal" href="seal5.backends.riscv_legalizer.rotates.html">seal5.backends.riscv_legalizer.rotates</a></li>
 <li class="toctree-l4 current"><a class="current reference internal" href="#">seal5.backends.riscv_legalizer.writer</a></li>
 </ul>
 </li>
@@ -154,8 +155,14 @@
 <p class="rubric">Functions</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">generate</span></code>(settings, selector[, defaults])</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">effective_rules</span></code>(settings, selector[, defaults])</p></td>
 <td><p>Selector-specific entries replace shared entries for the same guarded key.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">generate</span></code>(settings, selector[, defaults])</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">guard</span></code>(target, guards, xlen)</p></td>
+<td><p></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">identifier</span></code>(value)</p></td>
 <td><p></p></td>
@@ -172,7 +179,21 @@
 <tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">opcode</span></code>(name, selector[, shared])</p></td>
 <td><p></p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">render</span></code>(merged, selector)</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">rotate_guards</span></code>(merged, selector)</p></td>
+<td><p>Only combine where both directions retain the opt-in after overrides.</p></td>
+</tr>
 <tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">type_expr</span></code>(ty, selector)</p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+<p class="rubric">Classes</p>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">Policy</span></code>(action, min_scalar, canonicalize)</p></td>
 <td><p></p></td>
 </tr>
 </tbody>
@@ -183,7 +204,7 @@
            </div>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
-        <a href="seal5.backends.riscv_legalizer.patch.html" class="btn btn-neutral float-left" title="seal5.backends.riscv_legalizer.patch" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="seal5.backends.riscv_legalizer.rotates.html" class="btn btn-neutral float-left" title="seal5.backends.riscv_legalizer.rotates" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
         <a href="seal5.backends.riscv_register_info.html" class="btn btn-neutral float-right" title="seal5.backends.riscv_register_info" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 

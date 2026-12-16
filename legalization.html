@@ -53,6 +53,7 @@
 <li class="toctree-l1"><a class="reference internal" href="packed-dot.html">Generated packed-dot selection</a></li>
 <li class="toctree-l1 current"><a class="current reference internal" href="#">Shared instruction legalization</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="#selector-specific-overrides">Selector-specific overrides</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#optional-word-operations">Optional word operations</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#explicit-semantic-mappings">Explicit semantic mappings</a></li>
 </ul>
 </li>
@@ -118,9 +119,13 @@ restricts a rule to RV32 or RV64. The default action is <code class="docutils li
 each selector’s expansion machinery; they do not promise identical lowered
 code. <code class="docutils literal notranslate"><span class="pre">custom</span></code> requires an implemented handler in each affected selector.</p>
 <p>Supported common operation names are <code class="docutils literal notranslate"><span class="pre">ADD</span></code>, <code class="docutils literal notranslate"><span class="pre">SUB</span></code>, <code class="docutils literal notranslate"><span class="pre">MUL</span></code>, <code class="docutils literal notranslate"><span class="pre">AND</span></code>,
-<code class="docutils literal notranslate"><span class="pre">OR</span></code>, <code class="docutils literal notranslate"><span class="pre">XOR</span></code>, <code class="docutils literal notranslate"><span class="pre">SMIN</span></code>, <code class="docutils literal notranslate"><span class="pre">SMAX</span></code>, <code class="docutils literal notranslate"><span class="pre">UMIN</span></code>, <code class="docutils literal notranslate"><span class="pre">UMAX</span></code>, <code class="docutils literal notranslate"><span class="pre">CTPOP</span></code>, <code class="docutils literal notranslate"><span class="pre">BSWAP</span></code>
-and <code class="docutils literal notranslate"><span class="pre">BITREVERSE</span></code>. Common rules currently cover integer operations with one
-GISel type index. Shifts, conversions, memory operations, and zero-count
+<code class="docutils literal notranslate"><span class="pre">OR</span></code>, <code class="docutils literal notranslate"><span class="pre">XOR</span></code>, <code class="docutils literal notranslate"><span class="pre">SMIN</span></code>, <code class="docutils literal notranslate"><span class="pre">SMAX</span></code>, <code class="docutils literal notranslate"><span class="pre">UMIN</span></code>, <code class="docutils literal notranslate"><span class="pre">UMAX</span></code>, <code class="docutils literal notranslate"><span class="pre">CTPOP</span></code>, <code class="docutils literal notranslate"><span class="pre">BSWAP</span></code>,
+<code class="docutils literal notranslate"><span class="pre">BITREVERSE</span></code>, <code class="docutils literal notranslate"><span class="pre">ROTL</span></code> and <code class="docutils literal notranslate"><span class="pre">ROTR</span></code>. For rotates, each configured type
+applies to both the value and the amount in GlobalISel. For example,
+<code class="docutils literal notranslate"><span class="pre">types:</span> <span class="pre">i32</span></code> matches the pair <code class="docutils literal notranslate"><span class="pre">(s32,</span> <span class="pre">s32)</span></code>. This also applies to
+selector-specific <code class="docutils literal notranslate"><span class="pre">G_ROTL</span></code> and <code class="docutils literal notranslate"><span class="pre">G_ROTR</span></code> rules. SelectionDAG uses the
+value type. The other shared operations have one GlobalISel type index.
+Shifts, conversions, memory operations, and zero-count
 operations are not yet supported by the common schema. Unknown common
 operations are errors, never silently skipped. Types use LLVM spelling,
 for example <code class="docutils literal notranslate"><span class="pre">i32</span></code>, <code class="docutils literal notranslate"><span class="pre">v2i16</span></code>, <code class="docutils literal notranslate"><span class="pre">v4i8</span></code>; legacy <code class="docutils literal notranslate"><span class="pre">s32</span></code> means <code class="docutils literal notranslate"><span class="pre">i32</span></code>.</p>
@@ -159,6 +164,43 @@ GISel builders touched by user rules are split into per-opcode builders,
 preserving their original chains. Unrecognized named shared builders fail
 explicitly instead of aliasing user rules; older min/max builders reuse
 Seal5’s version-aware legalizer-split transformation.</p>
+</section>
+<section id="optional-word-operations">
+<h2>Optional word operations<a class="headerlink" href="#optional-word-operations" title="Link to this heading"></a></h2>
+<p>Use the following options when optimized IR and the selector need a common
+representation for a pattern. Both default to false. The feature predicates
+and XLEN come from the corresponding legalization rule:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">riscv</span><span class="p">:</span>
+  <span class="n">legalization</span><span class="p">:</span>
+    <span class="n">common</span><span class="p">:</span>
+      <span class="n">ops</span><span class="p">:</span>
+      <span class="o">-</span> <span class="n">name</span><span class="p">:</span> <span class="p">[</span><span class="n">ROTL</span><span class="p">,</span> <span class="n">ROTR</span><span class="p">]</span>
+        <span class="n">types</span><span class="p">:</span> <span class="n">i32</span>
+        <span class="n">xlen</span><span class="p">:</span> <span class="mi">32</span>
+        <span class="n">onlyif</span><span class="p">:</span> <span class="n">HasVendorExample</span>
+        <span class="n">canonicalize_rotates</span><span class="p">:</span> <span class="n">true</span>
+      <span class="o">-</span> <span class="n">name</span><span class="p">:</span> <span class="n">BITREVERSE</span>
+        <span class="n">types</span><span class="p">:</span> <span class="n">i32</span>
+        <span class="n">xlen</span><span class="p">:</span> <span class="mi">32</span>
+        <span class="n">onlyif</span><span class="p">:</span> <span class="n">HasVendorExample</span>
+        <span class="n">gisel_min_scalar</span><span class="p">:</span> <span class="n">true</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">canonicalize_rotates</span></code> requires a legal pair of word rotates in a single
+rule with explicit XLEN (<code class="docutils literal notranslate"><span class="pre">i32</span></code> on RV32 or <code class="docutils literal notranslate"><span class="pre">i64</span></code> on RV64). Seal5
+generates a SelectionDAG preprocessing step and a GlobalISel post-legalizer
+combine. Constant right rotations become left rotations by the complementary
+count modulo XLEN. This preserves matches for expressions such as XORs of
+rotations even if the input IR uses the other direction. Variable counts
+keep their direction. A selector-specific override that replaces one member
+of the pair disables the combine for that key. The generated source targets
+the LLVM 22 RISC-V combiner layout and requires the expected insertion points.</p>
+<p><code class="docutils literal notranslate"><span class="pre">gisel_min_scalar</span></code> appends <code class="docutils literal notranslate"><span class="pre">minScalar(0,</span> <span class="pre">Ty)</span></code> to the guarded GlobalISel
+legality rule. It applies to all narrower scalars. For example, LLVM can
+implement an eight-bit reversal with a word reversal and a shift. This option
+requires a legal integer operation with one type index, one scalar width and
+an LLVM widening implementation. SelectionDAG keeps its normal type
+legalization. A shared rule can use the option, as can a GlobalISel override.</p>
 </section>
 <section id="explicit-semantic-mappings">
 <h2>Explicit semantic mappings<a class="headerlink" href="#explicit-semantic-mappings" title="Link to this heading"></a></h2>

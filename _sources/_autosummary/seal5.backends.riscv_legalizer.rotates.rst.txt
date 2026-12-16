@@ -1,0 +1,13 @@
+seal5.backends.riscv\_legalizer.rotates
+=======================================
+
+.. automodule:: seal5.backends.riscv_legalizer.rotates
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      artifact
+      install
+   

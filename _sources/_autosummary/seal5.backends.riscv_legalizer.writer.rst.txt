@@ -8,11 +8,21 @@ seal5.backends.riscv\_legalizer.writer
 
    .. autosummary::
    
+      effective_rules
       generate
+      guard
       identifier
       items
       main
       normalized
       opcode
+      render
+      rotate_guards
       type_expr
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Policy
    

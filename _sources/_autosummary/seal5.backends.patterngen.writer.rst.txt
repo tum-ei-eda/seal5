@@ -8,7 +8,7 @@ seal5.backends.patterngen.writer
 
    .. autosummary::
    
-      allow_equivalent_zero_specializations
+      allow_equivalent_encodings
       generated_test_artifact
       main
       require_packed_simd_feature
