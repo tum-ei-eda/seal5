@@ -1,0 +1,2439 @@
+import "rv_base/RVI.core_desc"
+
+InstructionSet XCFU0Multilane extends RV32I {
+
+    // ISA contract and compatibility notes: weight_clustering_multilane_isa.md
+    architectural_state {
+        register unsigned<5> last_cluster_num = 4;
+        register signed<8> clusters_2[2];
+        register signed<8> clusters_4[4];
+        register signed<8> clusters_16[16];
+        register signed<8> active_clusters_lane0[32];
+        register signed<8> active_clusters_lane1[32];
+        register signed<8> active_clusters_lane2[32];
+        register signed<8> active_clusters_lane3[32];
+        register signed<8> acts[8];
+        register signed<8> ws_lane0[8];
+        register signed<8> ws_lane1[8];
+        register signed<8> ws_lane2[8];
+        register signed<8> ws_lane3[8];
+        register signed<32> prod_lane0[8];
+        register signed<32> prod_lane1[8];
+        register signed<32> prod_lane2[8];
+        register signed<32> prod_lane3[8];
+        register signed<32> sum_lane0[8];
+        register signed<32> sum_lane1[8];
+        register signed<32> sum_lane2[8];
+        register signed<32> sum_lane3[8];
+        register unsigned<2> alu_mac_count_lane0 = 0;
+        register unsigned<2> alu_mac_count_lane1 = 0;
+        register unsigned<2> alu_mac_count_lane2 = 0;
+        register unsigned<2> alu_mac_count_lane3 = 0;
+    }
+
+    instructions {
+        CFU0_PUSH_WEIGHTS_LANE0 {
+            encoding: 7'b0010000 :: rs2[4:0] :: rs1[4:0] :: 3'b000 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.push_weights_lane0", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                if (last_cluster_num == 2) {
+                    active_clusters_lane0[ 0] = clusters_2[(X[rs1][ 0])];
+                    active_clusters_lane0[ 1] = clusters_2[(X[rs1][ 1])];
+                    active_clusters_lane0[ 2] = clusters_2[(X[rs1][ 2])];
+                    active_clusters_lane0[ 3] = clusters_2[(X[rs1][ 3])];
+                    active_clusters_lane0[ 4] = clusters_2[(X[rs1][ 4])];
+                    active_clusters_lane0[ 5] = clusters_2[(X[rs1][ 5])];
+                    active_clusters_lane0[ 6] = clusters_2[(X[rs1][ 6])];
+                    active_clusters_lane0[ 7] = clusters_2[(X[rs1][ 7])];
+                    active_clusters_lane0[ 8] = clusters_2[(X[rs1][ 8])];
+                    active_clusters_lane0[ 9] = clusters_2[(X[rs1][ 9])];
+                    active_clusters_lane0[10] = clusters_2[(X[rs1][10])];
+                    active_clusters_lane0[11] = clusters_2[(X[rs1][11])];
+                    active_clusters_lane0[12] = clusters_2[(X[rs1][12])];
+                    active_clusters_lane0[13] = clusters_2[(X[rs1][13])];
+                    active_clusters_lane0[14] = clusters_2[(X[rs1][14])];
+                    active_clusters_lane0[15] = clusters_2[(X[rs1][15])];
+                    active_clusters_lane0[16] = clusters_2[(X[rs1][16])];
+                    active_clusters_lane0[17] = clusters_2[(X[rs1][17])];
+                    active_clusters_lane0[18] = clusters_2[(X[rs1][18])];
+                    active_clusters_lane0[19] = clusters_2[(X[rs1][19])];
+                    active_clusters_lane0[20] = clusters_2[(X[rs1][20])];
+                    active_clusters_lane0[21] = clusters_2[(X[rs1][21])];
+                    active_clusters_lane0[22] = clusters_2[(X[rs1][22])];
+                    active_clusters_lane0[23] = clusters_2[(X[rs1][23])];
+                    active_clusters_lane0[24] = clusters_2[(X[rs1][24])];
+                    active_clusters_lane0[25] = clusters_2[(X[rs1][25])];
+                    active_clusters_lane0[26] = clusters_2[(X[rs1][26])];
+                    active_clusters_lane0[27] = clusters_2[(X[rs1][27])];
+                    active_clusters_lane0[28] = clusters_2[(X[rs1][28])];
+                    active_clusters_lane0[29] = clusters_2[(X[rs1][29])];
+                    active_clusters_lane0[30] = clusters_2[(X[rs1][30])];
+                    active_clusters_lane0[31] = clusters_2[(X[rs1][31])];
+                } else if (last_cluster_num == 4) {
+                    active_clusters_lane0[ 0] = clusters_4[(X[rs1][ 1: 0])];
+                    active_clusters_lane0[ 1] = clusters_4[(X[rs1][ 3: 2])];
+                    active_clusters_lane0[ 2] = clusters_4[(X[rs1][ 5: 4])];
+                    active_clusters_lane0[ 3] = clusters_4[(X[rs1][ 7: 6])];
+                    active_clusters_lane0[ 4] = clusters_4[(X[rs1][ 9: 8])];
+                    active_clusters_lane0[ 5] = clusters_4[(X[rs1][11:10])];
+                    active_clusters_lane0[ 6] = clusters_4[(X[rs1][13:12])];
+                    active_clusters_lane0[ 7] = clusters_4[(X[rs1][15:14])];
+                    active_clusters_lane0[ 8] = clusters_4[(X[rs1][17:16])];
+                    active_clusters_lane0[ 9] = clusters_4[(X[rs1][19:18])];
+                    active_clusters_lane0[10] = clusters_4[(X[rs1][21:20])];
+                    active_clusters_lane0[11] = clusters_4[(X[rs1][23:22])];
+                    active_clusters_lane0[12] = clusters_4[(X[rs1][25:24])];
+                    active_clusters_lane0[13] = clusters_4[(X[rs1][27:26])];
+                    active_clusters_lane0[14] = clusters_4[(X[rs1][29:28])];
+                    active_clusters_lane0[15] = clusters_4[(X[rs1][31:30])];
+                    active_clusters_lane0[16] = clusters_4[(X[rs2][ 1: 0])];
+                    active_clusters_lane0[17] = clusters_4[(X[rs2][ 3: 2])];
+                    active_clusters_lane0[18] = clusters_4[(X[rs2][ 5: 4])];
+                    active_clusters_lane0[19] = clusters_4[(X[rs2][ 7: 6])];
+                    active_clusters_lane0[20] = clusters_4[(X[rs2][ 9: 8])];
+                    active_clusters_lane0[21] = clusters_4[(X[rs2][11:10])];
+                    active_clusters_lane0[22] = clusters_4[(X[rs2][13:12])];
+                    active_clusters_lane0[23] = clusters_4[(X[rs2][15:14])];
+                    active_clusters_lane0[24] = clusters_4[(X[rs2][17:16])];
+                    active_clusters_lane0[25] = clusters_4[(X[rs2][19:18])];
+                    active_clusters_lane0[26] = clusters_4[(X[rs2][21:20])];
+                    active_clusters_lane0[27] = clusters_4[(X[rs2][23:22])];
+                    active_clusters_lane0[28] = clusters_4[(X[rs2][25:24])];
+                    active_clusters_lane0[29] = clusters_4[(X[rs2][27:26])];
+                    active_clusters_lane0[30] = clusters_4[(X[rs2][29:28])];
+                    active_clusters_lane0[31] = clusters_4[(X[rs2][31:30])];
+                } else if (last_cluster_num == 16) {
+                    active_clusters_lane0[16] = 0;
+                    active_clusters_lane0[17] = 0;
+                    active_clusters_lane0[18] = 0;
+                    active_clusters_lane0[19] = 0;
+                    active_clusters_lane0[20] = 0;
+                    active_clusters_lane0[21] = 0;
+                    active_clusters_lane0[22] = 0;
+                    active_clusters_lane0[23] = 0;
+                    active_clusters_lane0[24] = 0;
+                    active_clusters_lane0[25] = 0;
+                    active_clusters_lane0[26] = 0;
+                    active_clusters_lane0[27] = 0;
+                    active_clusters_lane0[28] = 0;
+                    active_clusters_lane0[29] = 0;
+                    active_clusters_lane0[30] = 0;
+                    active_clusters_lane0[31] = 0;
+                    active_clusters_lane0[ 0] = clusters_16[(X[rs1][ 3: 0])];
+                    active_clusters_lane0[ 1] = clusters_16[(X[rs1][ 7: 4])];
+                    active_clusters_lane0[ 2] = clusters_16[(X[rs1][11: 8])];
+                    active_clusters_lane0[ 3] = clusters_16[(X[rs1][15:12])];
+                    active_clusters_lane0[ 4] = clusters_16[(X[rs1][19:16])];
+                    active_clusters_lane0[ 5] = clusters_16[(X[rs1][23:20])];
+                    active_clusters_lane0[ 6] = clusters_16[(X[rs1][27:24])];
+                    active_clusters_lane0[ 7] = clusters_16[(X[rs1][31:28])];
+                    active_clusters_lane0[ 8] = clusters_16[(X[rs2][ 3: 0])];
+                    active_clusters_lane0[ 9] = clusters_16[(X[rs2][ 7: 4])];
+                    active_clusters_lane0[10] = clusters_16[(X[rs2][11: 8])];
+                    active_clusters_lane0[11] = clusters_16[(X[rs2][15:12])];
+                    active_clusters_lane0[12] = clusters_16[(X[rs2][19:16])];
+                    active_clusters_lane0[13] = clusters_16[(X[rs2][23:20])];
+                    active_clusters_lane0[14] = clusters_16[(X[rs2][27:24])];
+                    active_clusters_lane0[15] = clusters_16[(X[rs2][31:28])];
+                }
+                alu_mac_count_lane0 = 0;
+                if (rd != 0) {
+                    X[rd] = 32'hDEAD0000;
+                }
+            }
+        }
+        CFU0_PUSH_WEIGHTS_LANE1 {
+            encoding: 7'b0010000 :: rs2[4:0] :: rs1[4:0] :: 3'b001 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.push_weights_lane1", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                if (last_cluster_num == 2) {
+                    active_clusters_lane1[ 0] = clusters_2[(X[rs1][ 0])];
+                    active_clusters_lane1[ 1] = clusters_2[(X[rs1][ 1])];
+                    active_clusters_lane1[ 2] = clusters_2[(X[rs1][ 2])];
+                    active_clusters_lane1[ 3] = clusters_2[(X[rs1][ 3])];
+                    active_clusters_lane1[ 4] = clusters_2[(X[rs1][ 4])];
+                    active_clusters_lane1[ 5] = clusters_2[(X[rs1][ 5])];
+                    active_clusters_lane1[ 6] = clusters_2[(X[rs1][ 6])];
+                    active_clusters_lane1[ 7] = clusters_2[(X[rs1][ 7])];
+                    active_clusters_lane1[ 8] = clusters_2[(X[rs1][ 8])];
+                    active_clusters_lane1[ 9] = clusters_2[(X[rs1][ 9])];
+                    active_clusters_lane1[10] = clusters_2[(X[rs1][10])];
+                    active_clusters_lane1[11] = clusters_2[(X[rs1][11])];
+                    active_clusters_lane1[12] = clusters_2[(X[rs1][12])];
+                    active_clusters_lane1[13] = clusters_2[(X[rs1][13])];
+                    active_clusters_lane1[14] = clusters_2[(X[rs1][14])];
+                    active_clusters_lane1[15] = clusters_2[(X[rs1][15])];
+                    active_clusters_lane1[16] = clusters_2[(X[rs1][16])];
+                    active_clusters_lane1[17] = clusters_2[(X[rs1][17])];
+                    active_clusters_lane1[18] = clusters_2[(X[rs1][18])];
+                    active_clusters_lane1[19] = clusters_2[(X[rs1][19])];
+                    active_clusters_lane1[20] = clusters_2[(X[rs1][20])];
+                    active_clusters_lane1[21] = clusters_2[(X[rs1][21])];
+                    active_clusters_lane1[22] = clusters_2[(X[rs1][22])];
+                    active_clusters_lane1[23] = clusters_2[(X[rs1][23])];
+                    active_clusters_lane1[24] = clusters_2[(X[rs1][24])];
+                    active_clusters_lane1[25] = clusters_2[(X[rs1][25])];
+                    active_clusters_lane1[26] = clusters_2[(X[rs1][26])];
+                    active_clusters_lane1[27] = clusters_2[(X[rs1][27])];
+                    active_clusters_lane1[28] = clusters_2[(X[rs1][28])];
+                    active_clusters_lane1[29] = clusters_2[(X[rs1][29])];
+                    active_clusters_lane1[30] = clusters_2[(X[rs1][30])];
+                    active_clusters_lane1[31] = clusters_2[(X[rs1][31])];
+                } else if (last_cluster_num == 4) {
+                    active_clusters_lane1[ 0] = clusters_4[(X[rs1][ 1: 0])];
+                    active_clusters_lane1[ 1] = clusters_4[(X[rs1][ 3: 2])];
+                    active_clusters_lane1[ 2] = clusters_4[(X[rs1][ 5: 4])];
+                    active_clusters_lane1[ 3] = clusters_4[(X[rs1][ 7: 6])];
+                    active_clusters_lane1[ 4] = clusters_4[(X[rs1][ 9: 8])];
+                    active_clusters_lane1[ 5] = clusters_4[(X[rs1][11:10])];
+                    active_clusters_lane1[ 6] = clusters_4[(X[rs1][13:12])];
+                    active_clusters_lane1[ 7] = clusters_4[(X[rs1][15:14])];
+                    active_clusters_lane1[ 8] = clusters_4[(X[rs1][17:16])];
+                    active_clusters_lane1[ 9] = clusters_4[(X[rs1][19:18])];
+                    active_clusters_lane1[10] = clusters_4[(X[rs1][21:20])];
+                    active_clusters_lane1[11] = clusters_4[(X[rs1][23:22])];
+                    active_clusters_lane1[12] = clusters_4[(X[rs1][25:24])];
+                    active_clusters_lane1[13] = clusters_4[(X[rs1][27:26])];
+                    active_clusters_lane1[14] = clusters_4[(X[rs1][29:28])];
+                    active_clusters_lane1[15] = clusters_4[(X[rs1][31:30])];
+                    active_clusters_lane1[16] = clusters_4[(X[rs2][ 1: 0])];
+                    active_clusters_lane1[17] = clusters_4[(X[rs2][ 3: 2])];
+                    active_clusters_lane1[18] = clusters_4[(X[rs2][ 5: 4])];
+                    active_clusters_lane1[19] = clusters_4[(X[rs2][ 7: 6])];
+                    active_clusters_lane1[20] = clusters_4[(X[rs2][ 9: 8])];
+                    active_clusters_lane1[21] = clusters_4[(X[rs2][11:10])];
+                    active_clusters_lane1[22] = clusters_4[(X[rs2][13:12])];
+                    active_clusters_lane1[23] = clusters_4[(X[rs2][15:14])];
+                    active_clusters_lane1[24] = clusters_4[(X[rs2][17:16])];
+                    active_clusters_lane1[25] = clusters_4[(X[rs2][19:18])];
+                    active_clusters_lane1[26] = clusters_4[(X[rs2][21:20])];
+                    active_clusters_lane1[27] = clusters_4[(X[rs2][23:22])];
+                    active_clusters_lane1[28] = clusters_4[(X[rs2][25:24])];
+                    active_clusters_lane1[29] = clusters_4[(X[rs2][27:26])];
+                    active_clusters_lane1[30] = clusters_4[(X[rs2][29:28])];
+                    active_clusters_lane1[31] = clusters_4[(X[rs2][31:30])];
+                } else if (last_cluster_num == 16) {
+                    active_clusters_lane1[16] = 0;
+                    active_clusters_lane1[17] = 0;
+                    active_clusters_lane1[18] = 0;
+                    active_clusters_lane1[19] = 0;
+                    active_clusters_lane1[20] = 0;
+                    active_clusters_lane1[21] = 0;
+                    active_clusters_lane1[22] = 0;
+                    active_clusters_lane1[23] = 0;
+                    active_clusters_lane1[24] = 0;
+                    active_clusters_lane1[25] = 0;
+                    active_clusters_lane1[26] = 0;
+                    active_clusters_lane1[27] = 0;
+                    active_clusters_lane1[28] = 0;
+                    active_clusters_lane1[29] = 0;
+                    active_clusters_lane1[30] = 0;
+                    active_clusters_lane1[31] = 0;
+                    active_clusters_lane1[ 0] = clusters_16[(X[rs1][ 3: 0])];
+                    active_clusters_lane1[ 1] = clusters_16[(X[rs1][ 7: 4])];
+                    active_clusters_lane1[ 2] = clusters_16[(X[rs1][11: 8])];
+                    active_clusters_lane1[ 3] = clusters_16[(X[rs1][15:12])];
+                    active_clusters_lane1[ 4] = clusters_16[(X[rs1][19:16])];
+                    active_clusters_lane1[ 5] = clusters_16[(X[rs1][23:20])];
+                    active_clusters_lane1[ 6] = clusters_16[(X[rs1][27:24])];
+                    active_clusters_lane1[ 7] = clusters_16[(X[rs1][31:28])];
+                    active_clusters_lane1[ 8] = clusters_16[(X[rs2][ 3: 0])];
+                    active_clusters_lane1[ 9] = clusters_16[(X[rs2][ 7: 4])];
+                    active_clusters_lane1[10] = clusters_16[(X[rs2][11: 8])];
+                    active_clusters_lane1[11] = clusters_16[(X[rs2][15:12])];
+                    active_clusters_lane1[12] = clusters_16[(X[rs2][19:16])];
+                    active_clusters_lane1[13] = clusters_16[(X[rs2][23:20])];
+                    active_clusters_lane1[14] = clusters_16[(X[rs2][27:24])];
+                    active_clusters_lane1[15] = clusters_16[(X[rs2][31:28])];
+                }
+                alu_mac_count_lane1 = 0;
+                if (rd != 0) {
+                    X[rd] = 32'hDEAD0000;
+                }
+            }
+        }
+        CFU0_PUSH_WEIGHTS_LANE2 {
+            encoding: 7'b0010000 :: rs2[4:0] :: rs1[4:0] :: 3'b010 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.push_weights_lane2", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                if (last_cluster_num == 2) {
+                    active_clusters_lane2[ 0] = clusters_2[(X[rs1][ 0])];
+                    active_clusters_lane2[ 1] = clusters_2[(X[rs1][ 1])];
+                    active_clusters_lane2[ 2] = clusters_2[(X[rs1][ 2])];
+                    active_clusters_lane2[ 3] = clusters_2[(X[rs1][ 3])];
+                    active_clusters_lane2[ 4] = clusters_2[(X[rs1][ 4])];
+                    active_clusters_lane2[ 5] = clusters_2[(X[rs1][ 5])];
+                    active_clusters_lane2[ 6] = clusters_2[(X[rs1][ 6])];
+                    active_clusters_lane2[ 7] = clusters_2[(X[rs1][ 7])];
+                    active_clusters_lane2[ 8] = clusters_2[(X[rs1][ 8])];
+                    active_clusters_lane2[ 9] = clusters_2[(X[rs1][ 9])];
+                    active_clusters_lane2[10] = clusters_2[(X[rs1][10])];
+                    active_clusters_lane2[11] = clusters_2[(X[rs1][11])];
+                    active_clusters_lane2[12] = clusters_2[(X[rs1][12])];
+                    active_clusters_lane2[13] = clusters_2[(X[rs1][13])];
+                    active_clusters_lane2[14] = clusters_2[(X[rs1][14])];
+                    active_clusters_lane2[15] = clusters_2[(X[rs1][15])];
+                    active_clusters_lane2[16] = clusters_2[(X[rs1][16])];
+                    active_clusters_lane2[17] = clusters_2[(X[rs1][17])];
+                    active_clusters_lane2[18] = clusters_2[(X[rs1][18])];
+                    active_clusters_lane2[19] = clusters_2[(X[rs1][19])];
+                    active_clusters_lane2[20] = clusters_2[(X[rs1][20])];
+                    active_clusters_lane2[21] = clusters_2[(X[rs1][21])];
+                    active_clusters_lane2[22] = clusters_2[(X[rs1][22])];
+                    active_clusters_lane2[23] = clusters_2[(X[rs1][23])];
+                    active_clusters_lane2[24] = clusters_2[(X[rs1][24])];
+                    active_clusters_lane2[25] = clusters_2[(X[rs1][25])];
+                    active_clusters_lane2[26] = clusters_2[(X[rs1][26])];
+                    active_clusters_lane2[27] = clusters_2[(X[rs1][27])];
+                    active_clusters_lane2[28] = clusters_2[(X[rs1][28])];
+                    active_clusters_lane2[29] = clusters_2[(X[rs1][29])];
+                    active_clusters_lane2[30] = clusters_2[(X[rs1][30])];
+                    active_clusters_lane2[31] = clusters_2[(X[rs1][31])];
+                } else if (last_cluster_num == 4) {
+                    active_clusters_lane2[ 0] = clusters_4[(X[rs1][ 1: 0])];
+                    active_clusters_lane2[ 1] = clusters_4[(X[rs1][ 3: 2])];
+                    active_clusters_lane2[ 2] = clusters_4[(X[rs1][ 5: 4])];
+                    active_clusters_lane2[ 3] = clusters_4[(X[rs1][ 7: 6])];
+                    active_clusters_lane2[ 4] = clusters_4[(X[rs1][ 9: 8])];
+                    active_clusters_lane2[ 5] = clusters_4[(X[rs1][11:10])];
+                    active_clusters_lane2[ 6] = clusters_4[(X[rs1][13:12])];
+                    active_clusters_lane2[ 7] = clusters_4[(X[rs1][15:14])];
+                    active_clusters_lane2[ 8] = clusters_4[(X[rs1][17:16])];
+                    active_clusters_lane2[ 9] = clusters_4[(X[rs1][19:18])];
+                    active_clusters_lane2[10] = clusters_4[(X[rs1][21:20])];
+                    active_clusters_lane2[11] = clusters_4[(X[rs1][23:22])];
+                    active_clusters_lane2[12] = clusters_4[(X[rs1][25:24])];
+                    active_clusters_lane2[13] = clusters_4[(X[rs1][27:26])];
+                    active_clusters_lane2[14] = clusters_4[(X[rs1][29:28])];
+                    active_clusters_lane2[15] = clusters_4[(X[rs1][31:30])];
+                    active_clusters_lane2[16] = clusters_4[(X[rs2][ 1: 0])];
+                    active_clusters_lane2[17] = clusters_4[(X[rs2][ 3: 2])];
+                    active_clusters_lane2[18] = clusters_4[(X[rs2][ 5: 4])];
+                    active_clusters_lane2[19] = clusters_4[(X[rs2][ 7: 6])];
+                    active_clusters_lane2[20] = clusters_4[(X[rs2][ 9: 8])];
+                    active_clusters_lane2[21] = clusters_4[(X[rs2][11:10])];
+                    active_clusters_lane2[22] = clusters_4[(X[rs2][13:12])];
+                    active_clusters_lane2[23] = clusters_4[(X[rs2][15:14])];
+                    active_clusters_lane2[24] = clusters_4[(X[rs2][17:16])];
+                    active_clusters_lane2[25] = clusters_4[(X[rs2][19:18])];
+                    active_clusters_lane2[26] = clusters_4[(X[rs2][21:20])];
+                    active_clusters_lane2[27] = clusters_4[(X[rs2][23:22])];
+                    active_clusters_lane2[28] = clusters_4[(X[rs2][25:24])];
+                    active_clusters_lane2[29] = clusters_4[(X[rs2][27:26])];
+                    active_clusters_lane2[30] = clusters_4[(X[rs2][29:28])];
+                    active_clusters_lane2[31] = clusters_4[(X[rs2][31:30])];
+                } else if (last_cluster_num == 16) {
+                    active_clusters_lane2[16] = 0;
+                    active_clusters_lane2[17] = 0;
+                    active_clusters_lane2[18] = 0;
+                    active_clusters_lane2[19] = 0;
+                    active_clusters_lane2[20] = 0;
+                    active_clusters_lane2[21] = 0;
+                    active_clusters_lane2[22] = 0;
+                    active_clusters_lane2[23] = 0;
+                    active_clusters_lane2[24] = 0;
+                    active_clusters_lane2[25] = 0;
+                    active_clusters_lane2[26] = 0;
+                    active_clusters_lane2[27] = 0;
+                    active_clusters_lane2[28] = 0;
+                    active_clusters_lane2[29] = 0;
+                    active_clusters_lane2[30] = 0;
+                    active_clusters_lane2[31] = 0;
+                    active_clusters_lane2[ 0] = clusters_16[(X[rs1][ 3: 0])];
+                    active_clusters_lane2[ 1] = clusters_16[(X[rs1][ 7: 4])];
+                    active_clusters_lane2[ 2] = clusters_16[(X[rs1][11: 8])];
+                    active_clusters_lane2[ 3] = clusters_16[(X[rs1][15:12])];
+                    active_clusters_lane2[ 4] = clusters_16[(X[rs1][19:16])];
+                    active_clusters_lane2[ 5] = clusters_16[(X[rs1][23:20])];
+                    active_clusters_lane2[ 6] = clusters_16[(X[rs1][27:24])];
+                    active_clusters_lane2[ 7] = clusters_16[(X[rs1][31:28])];
+                    active_clusters_lane2[ 8] = clusters_16[(X[rs2][ 3: 0])];
+                    active_clusters_lane2[ 9] = clusters_16[(X[rs2][ 7: 4])];
+                    active_clusters_lane2[10] = clusters_16[(X[rs2][11: 8])];
+                    active_clusters_lane2[11] = clusters_16[(X[rs2][15:12])];
+                    active_clusters_lane2[12] = clusters_16[(X[rs2][19:16])];
+                    active_clusters_lane2[13] = clusters_16[(X[rs2][23:20])];
+                    active_clusters_lane2[14] = clusters_16[(X[rs2][27:24])];
+                    active_clusters_lane2[15] = clusters_16[(X[rs2][31:28])];
+                }
+                alu_mac_count_lane2 = 0;
+                if (rd != 0) {
+                    X[rd] = 32'hDEAD0000;
+                }
+            }
+        }
+        CFU0_PUSH_WEIGHTS_LANE3 {
+            encoding: 7'b0010000 :: rs2[4:0] :: rs1[4:0] :: 3'b011 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.push_weights_lane3", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                if (last_cluster_num == 2) {
+                    active_clusters_lane3[ 0] = clusters_2[(X[rs1][ 0])];
+                    active_clusters_lane3[ 1] = clusters_2[(X[rs1][ 1])];
+                    active_clusters_lane3[ 2] = clusters_2[(X[rs1][ 2])];
+                    active_clusters_lane3[ 3] = clusters_2[(X[rs1][ 3])];
+                    active_clusters_lane3[ 4] = clusters_2[(X[rs1][ 4])];
+                    active_clusters_lane3[ 5] = clusters_2[(X[rs1][ 5])];
+                    active_clusters_lane3[ 6] = clusters_2[(X[rs1][ 6])];
+                    active_clusters_lane3[ 7] = clusters_2[(X[rs1][ 7])];
+                    active_clusters_lane3[ 8] = clusters_2[(X[rs1][ 8])];
+                    active_clusters_lane3[ 9] = clusters_2[(X[rs1][ 9])];
+                    active_clusters_lane3[10] = clusters_2[(X[rs1][10])];
+                    active_clusters_lane3[11] = clusters_2[(X[rs1][11])];
+                    active_clusters_lane3[12] = clusters_2[(X[rs1][12])];
+                    active_clusters_lane3[13] = clusters_2[(X[rs1][13])];
+                    active_clusters_lane3[14] = clusters_2[(X[rs1][14])];
+                    active_clusters_lane3[15] = clusters_2[(X[rs1][15])];
+                    active_clusters_lane3[16] = clusters_2[(X[rs1][16])];
+                    active_clusters_lane3[17] = clusters_2[(X[rs1][17])];
+                    active_clusters_lane3[18] = clusters_2[(X[rs1][18])];
+                    active_clusters_lane3[19] = clusters_2[(X[rs1][19])];
+                    active_clusters_lane3[20] = clusters_2[(X[rs1][20])];
+                    active_clusters_lane3[21] = clusters_2[(X[rs1][21])];
+                    active_clusters_lane3[22] = clusters_2[(X[rs1][22])];
+                    active_clusters_lane3[23] = clusters_2[(X[rs1][23])];
+                    active_clusters_lane3[24] = clusters_2[(X[rs1][24])];
+                    active_clusters_lane3[25] = clusters_2[(X[rs1][25])];
+                    active_clusters_lane3[26] = clusters_2[(X[rs1][26])];
+                    active_clusters_lane3[27] = clusters_2[(X[rs1][27])];
+                    active_clusters_lane3[28] = clusters_2[(X[rs1][28])];
+                    active_clusters_lane3[29] = clusters_2[(X[rs1][29])];
+                    active_clusters_lane3[30] = clusters_2[(X[rs1][30])];
+                    active_clusters_lane3[31] = clusters_2[(X[rs1][31])];
+                } else if (last_cluster_num == 4) {
+                    active_clusters_lane3[ 0] = clusters_4[(X[rs1][ 1: 0])];
+                    active_clusters_lane3[ 1] = clusters_4[(X[rs1][ 3: 2])];
+                    active_clusters_lane3[ 2] = clusters_4[(X[rs1][ 5: 4])];
+                    active_clusters_lane3[ 3] = clusters_4[(X[rs1][ 7: 6])];
+                    active_clusters_lane3[ 4] = clusters_4[(X[rs1][ 9: 8])];
+                    active_clusters_lane3[ 5] = clusters_4[(X[rs1][11:10])];
+                    active_clusters_lane3[ 6] = clusters_4[(X[rs1][13:12])];
+                    active_clusters_lane3[ 7] = clusters_4[(X[rs1][15:14])];
+                    active_clusters_lane3[ 8] = clusters_4[(X[rs1][17:16])];
+                    active_clusters_lane3[ 9] = clusters_4[(X[rs1][19:18])];
+                    active_clusters_lane3[10] = clusters_4[(X[rs1][21:20])];
+                    active_clusters_lane3[11] = clusters_4[(X[rs1][23:22])];
+                    active_clusters_lane3[12] = clusters_4[(X[rs1][25:24])];
+                    active_clusters_lane3[13] = clusters_4[(X[rs1][27:26])];
+                    active_clusters_lane3[14] = clusters_4[(X[rs1][29:28])];
+                    active_clusters_lane3[15] = clusters_4[(X[rs1][31:30])];
+                    active_clusters_lane3[16] = clusters_4[(X[rs2][ 1: 0])];
+                    active_clusters_lane3[17] = clusters_4[(X[rs2][ 3: 2])];
+                    active_clusters_lane3[18] = clusters_4[(X[rs2][ 5: 4])];
+                    active_clusters_lane3[19] = clusters_4[(X[rs2][ 7: 6])];
+                    active_clusters_lane3[20] = clusters_4[(X[rs2][ 9: 8])];
+                    active_clusters_lane3[21] = clusters_4[(X[rs2][11:10])];
+                    active_clusters_lane3[22] = clusters_4[(X[rs2][13:12])];
+                    active_clusters_lane3[23] = clusters_4[(X[rs2][15:14])];
+                    active_clusters_lane3[24] = clusters_4[(X[rs2][17:16])];
+                    active_clusters_lane3[25] = clusters_4[(X[rs2][19:18])];
+                    active_clusters_lane3[26] = clusters_4[(X[rs2][21:20])];
+                    active_clusters_lane3[27] = clusters_4[(X[rs2][23:22])];
+                    active_clusters_lane3[28] = clusters_4[(X[rs2][25:24])];
+                    active_clusters_lane3[29] = clusters_4[(X[rs2][27:26])];
+                    active_clusters_lane3[30] = clusters_4[(X[rs2][29:28])];
+                    active_clusters_lane3[31] = clusters_4[(X[rs2][31:30])];
+                } else if (last_cluster_num == 16) {
+                    active_clusters_lane3[16] = 0;
+                    active_clusters_lane3[17] = 0;
+                    active_clusters_lane3[18] = 0;
+                    active_clusters_lane3[19] = 0;
+                    active_clusters_lane3[20] = 0;
+                    active_clusters_lane3[21] = 0;
+                    active_clusters_lane3[22] = 0;
+                    active_clusters_lane3[23] = 0;
+                    active_clusters_lane3[24] = 0;
+                    active_clusters_lane3[25] = 0;
+                    active_clusters_lane3[26] = 0;
+                    active_clusters_lane3[27] = 0;
+                    active_clusters_lane3[28] = 0;
+                    active_clusters_lane3[29] = 0;
+                    active_clusters_lane3[30] = 0;
+                    active_clusters_lane3[31] = 0;
+                    active_clusters_lane3[ 0] = clusters_16[(X[rs1][ 3: 0])];
+                    active_clusters_lane3[ 1] = clusters_16[(X[rs1][ 7: 4])];
+                    active_clusters_lane3[ 2] = clusters_16[(X[rs1][11: 8])];
+                    active_clusters_lane3[ 3] = clusters_16[(X[rs1][15:12])];
+                    active_clusters_lane3[ 4] = clusters_16[(X[rs1][19:16])];
+                    active_clusters_lane3[ 5] = clusters_16[(X[rs1][23:20])];
+                    active_clusters_lane3[ 6] = clusters_16[(X[rs1][27:24])];
+                    active_clusters_lane3[ 7] = clusters_16[(X[rs1][31:28])];
+                    active_clusters_lane3[ 8] = clusters_16[(X[rs2][ 3: 0])];
+                    active_clusters_lane3[ 9] = clusters_16[(X[rs2][ 7: 4])];
+                    active_clusters_lane3[10] = clusters_16[(X[rs2][11: 8])];
+                    active_clusters_lane3[11] = clusters_16[(X[rs2][15:12])];
+                    active_clusters_lane3[12] = clusters_16[(X[rs2][19:16])];
+                    active_clusters_lane3[13] = clusters_16[(X[rs2][23:20])];
+                    active_clusters_lane3[14] = clusters_16[(X[rs2][27:24])];
+                    active_clusters_lane3[15] = clusters_16[(X[rs2][31:28])];
+                }
+                alu_mac_count_lane3 = 0;
+                if (rd != 0) {
+                    X[rd] = 32'hDEAD0000;
+                }
+            }
+        }
+        CFU0_SET_CODEBOOK_2B {
+            encoding: 7'b0100000 :: rs2[4:0] :: rs1[4:0] :: 3'b000 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.set_codebook_2b", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                clusters_2[0] = (signed)X[rs1][7:0];
+                clusters_2[1] = (signed)X[rs1][15:8];
+                last_cluster_num = 2;
+                if (rd != 0) {
+                    X[rd] = 32'hAABB2202;
+                }
+            }
+        }
+        CFU0_SET_CODEBOOK_4B {
+            encoding: 7'b0101000 :: rs2[4:0] :: rs1[4:0] :: 3'b000 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.set_codebook_4b", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                clusters_4[0] = (signed)X[rs1][7:0];
+                clusters_4[1] = (signed)X[rs1][15:8];
+                clusters_4[2] = (signed)X[rs1][23:16];
+                clusters_4[3] = (signed)X[rs1][31:24];
+                last_cluster_num = 4;
+                if (rd != 0) {
+                    X[rd] = 32'hAABB4404;
+                }
+            }
+        }
+        CFU0_SET_CODEBOOK_16B_LO {
+            encoding: 7'b0111000 :: rs2[4:0] :: rs1[4:0] :: 3'b000 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.set_codebook_16b_lo", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                clusters_16[0] = (signed)X[rs1][7:0];
+                clusters_16[1] = (signed)X[rs1][15:8];
+                clusters_16[2] = (signed)X[rs1][23:16];
+                clusters_16[3] = (signed)X[rs1][31:24];
+                clusters_16[4] = (signed)X[rs2][7:0];
+                clusters_16[5] = (signed)X[rs2][15:8];
+                clusters_16[6] = (signed)X[rs2][23:16];
+                clusters_16[7] = (signed)X[rs2][31:24];
+                last_cluster_num = 16;
+                if (rd != 0) {
+                    X[rd] = 32'hAABB16A0;
+                }
+            }
+        }
+        CFU0_SET_CODEBOOK_16B_HI {
+            encoding: 7'b0111000 :: rs2[4:0] :: rs1[4:0] :: 3'b001 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.set_codebook_16b_hi", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                clusters_16[8] = (signed)X[rs1][7:0];
+                clusters_16[9] = (signed)X[rs1][15:8];
+                clusters_16[10] = (signed)X[rs1][23:16];
+                clusters_16[11] = (signed)X[rs1][31:24];
+                clusters_16[12] = (signed)X[rs2][7:0];
+                clusters_16[13] = (signed)X[rs2][15:8];
+                clusters_16[14] = (signed)X[rs2][23:16];
+                clusters_16[15] = (signed)X[rs2][31:24];
+                last_cluster_num = 16;
+                if (rd != 0) {
+                    X[rd] = 32'hAABB16B1;
+                }
+            }
+        }
+        CFU0_ALU_MAC_LANE0 {
+            encoding: 7'b1000000 :: rs2[4:0] :: rs1[4:0] :: 3'b000 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.alu_mac_lane0", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                acts[0] = (signed)(X[rs1][ 7: 0]);
+                acts[1] = (signed)(X[rs1][15: 8]);
+                acts[2] = (signed)(X[rs1][23:16]);
+                acts[3] = (signed)(X[rs1][31:24]);
+                acts[4] = (signed)(X[rs2][ 7: 0]);
+                acts[5] = (signed)(X[rs2][15: 8]);
+                acts[6] = (signed)(X[rs2][23:16]);
+                acts[7] = (signed)(X[rs2][31:24]);
+                if (last_cluster_num == 2) {
+                    if (alu_mac_count_lane0 == 0) {
+                        ws_lane0[0] = active_clusters_lane0[0];
+                        ws_lane0[1] = active_clusters_lane0[1];
+                        ws_lane0[2] = active_clusters_lane0[2];
+                        ws_lane0[3] = active_clusters_lane0[3];
+                        ws_lane0[4] = active_clusters_lane0[4];
+                        ws_lane0[5] = active_clusters_lane0[5];
+                        ws_lane0[6] = active_clusters_lane0[6];
+                        ws_lane0[7] = active_clusters_lane0[7];
+                        alu_mac_count_lane0 = 1;
+                    } else if (alu_mac_count_lane0 == 1) {
+                        ws_lane0[0] = active_clusters_lane0[8];
+                        ws_lane0[1] = active_clusters_lane0[9];
+                        ws_lane0[2] = active_clusters_lane0[10];
+                        ws_lane0[3] = active_clusters_lane0[11];
+                        ws_lane0[4] = active_clusters_lane0[12];
+                        ws_lane0[5] = active_clusters_lane0[13];
+                        ws_lane0[6] = active_clusters_lane0[14];
+                        ws_lane0[7] = active_clusters_lane0[15];
+                        alu_mac_count_lane0 = 2;
+                    } else if (alu_mac_count_lane0 == 2) {
+                        ws_lane0[0] = active_clusters_lane0[16];
+                        ws_lane0[1] = active_clusters_lane0[17];
+                        ws_lane0[2] = active_clusters_lane0[18];
+                        ws_lane0[3] = active_clusters_lane0[19];
+                        ws_lane0[4] = active_clusters_lane0[20];
+                        ws_lane0[5] = active_clusters_lane0[21];
+                        ws_lane0[6] = active_clusters_lane0[22];
+                        ws_lane0[7] = active_clusters_lane0[23];
+                        alu_mac_count_lane0 = 3;
+                    } else {
+                        ws_lane0[0] = active_clusters_lane0[24];
+                        ws_lane0[1] = active_clusters_lane0[25];
+                        ws_lane0[2] = active_clusters_lane0[26];
+                        ws_lane0[3] = active_clusters_lane0[27];
+                        ws_lane0[4] = active_clusters_lane0[28];
+                        ws_lane0[5] = active_clusters_lane0[29];
+                        ws_lane0[6] = active_clusters_lane0[30];
+                        ws_lane0[7] = active_clusters_lane0[31];
+                        alu_mac_count_lane0 = 0;
+                    }
+                } else if (last_cluster_num == 4) {
+                    if (alu_mac_count_lane0 == 0) {
+                        ws_lane0[0] = active_clusters_lane0[0];
+                        ws_lane0[1] = active_clusters_lane0[1];
+                        ws_lane0[2] = active_clusters_lane0[2];
+                        ws_lane0[3] = active_clusters_lane0[3];
+                        ws_lane0[4] = active_clusters_lane0[4];
+                        ws_lane0[5] = active_clusters_lane0[5];
+                        ws_lane0[6] = active_clusters_lane0[6];
+                        ws_lane0[7] = active_clusters_lane0[7];
+                        alu_mac_count_lane0 = 1;
+                    } else if (alu_mac_count_lane0 == 1) {
+                        ws_lane0[0] = active_clusters_lane0[8];
+                        ws_lane0[1] = active_clusters_lane0[9];
+                        ws_lane0[2] = active_clusters_lane0[10];
+                        ws_lane0[3] = active_clusters_lane0[11];
+                        ws_lane0[4] = active_clusters_lane0[12];
+                        ws_lane0[5] = active_clusters_lane0[13];
+                        ws_lane0[6] = active_clusters_lane0[14];
+                        ws_lane0[7] = active_clusters_lane0[15];
+                        alu_mac_count_lane0 = 2;
+                    } else if (alu_mac_count_lane0 == 2) {
+                        ws_lane0[0] = active_clusters_lane0[16];
+                        ws_lane0[1] = active_clusters_lane0[17];
+                        ws_lane0[2] = active_clusters_lane0[18];
+                        ws_lane0[3] = active_clusters_lane0[19];
+                        ws_lane0[4] = active_clusters_lane0[20];
+                        ws_lane0[5] = active_clusters_lane0[21];
+                        ws_lane0[6] = active_clusters_lane0[22];
+                        ws_lane0[7] = active_clusters_lane0[23];
+                        alu_mac_count_lane0 = 3;
+                    } else {
+                        ws_lane0[0] = active_clusters_lane0[24];
+                        ws_lane0[1] = active_clusters_lane0[25];
+                        ws_lane0[2] = active_clusters_lane0[26];
+                        ws_lane0[3] = active_clusters_lane0[27];
+                        ws_lane0[4] = active_clusters_lane0[28];
+                        ws_lane0[5] = active_clusters_lane0[29];
+                        ws_lane0[6] = active_clusters_lane0[30];
+                        ws_lane0[7] = active_clusters_lane0[31];
+                        alu_mac_count_lane0 = 0;
+                    }
+                } else if (last_cluster_num == 16) {
+                    if (alu_mac_count_lane0 == 0) {
+                        ws_lane0[0] = active_clusters_lane0[0];
+                        ws_lane0[1] = active_clusters_lane0[1];
+                        ws_lane0[2] = active_clusters_lane0[2];
+                        ws_lane0[3] = active_clusters_lane0[3];
+                        ws_lane0[4] = active_clusters_lane0[4];
+                        ws_lane0[5] = active_clusters_lane0[5];
+                        ws_lane0[6] = active_clusters_lane0[6];
+                        ws_lane0[7] = active_clusters_lane0[7];
+                        alu_mac_count_lane0 = 1;
+                    } else if (alu_mac_count_lane0 == 1) {
+                        ws_lane0[0] = active_clusters_lane0[8];
+                        ws_lane0[1] = active_clusters_lane0[9];
+                        ws_lane0[2] = active_clusters_lane0[10];
+                        ws_lane0[3] = active_clusters_lane0[11];
+                        ws_lane0[4] = active_clusters_lane0[12];
+                        ws_lane0[5] = active_clusters_lane0[13];
+                        ws_lane0[6] = active_clusters_lane0[14];
+                        ws_lane0[7] = active_clusters_lane0[15];
+                        alu_mac_count_lane0 = 0;
+                    } else {
+                        // never reached
+                    }
+                }
+
+                prod_lane0[0] = (signed<8>)ws_lane0[0] * (signed<8>)acts[0];
+                prod_lane0[1] = (signed<8>)ws_lane0[1] * (signed<8>)acts[1];
+                prod_lane0[2] = (signed<8>)ws_lane0[2] * (signed<8>)acts[2];
+                prod_lane0[3] = (signed<8>)ws_lane0[3] * (signed<8>)acts[3];
+                prod_lane0[4] = (signed<8>)ws_lane0[4] * (signed<8>)acts[4];
+                prod_lane0[5] = (signed<8>)ws_lane0[5] * (signed<8>)acts[5];
+                prod_lane0[6] = (signed<8>)ws_lane0[6] * (signed<8>)acts[6];
+                prod_lane0[7] = (signed<8>)ws_lane0[7] * (signed<8>)acts[7];
+                sum_lane0[0] = sum_lane0[0] + prod_lane0[0];
+                sum_lane0[1] = sum_lane0[1] + prod_lane0[1];
+                sum_lane0[2] = sum_lane0[2] + prod_lane0[2];
+                sum_lane0[3] = sum_lane0[3] + prod_lane0[3];
+                sum_lane0[4] = sum_lane0[4] + prod_lane0[4];
+                sum_lane0[5] = sum_lane0[5] + prod_lane0[5];
+                sum_lane0[6] = sum_lane0[6] + prod_lane0[6];
+                sum_lane0[7] = sum_lane0[7] + prod_lane0[7];
+
+                if (rd != 0) {
+                    X[rd] = 32'hABCD0001;
+                }
+            }
+        }
+        CFU0_ALU_MAC_LANE1 {
+            encoding: 7'b1000000 :: rs2[4:0] :: rs1[4:0] :: 3'b001 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.alu_mac_lane1", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                acts[0] = (signed)(X[rs1][ 7: 0]);
+                acts[1] = (signed)(X[rs1][15: 8]);
+                acts[2] = (signed)(X[rs1][23:16]);
+                acts[3] = (signed)(X[rs1][31:24]);
+                acts[4] = (signed)(X[rs2][ 7: 0]);
+                acts[5] = (signed)(X[rs2][15: 8]);
+                acts[6] = (signed)(X[rs2][23:16]);
+                acts[7] = (signed)(X[rs2][31:24]);
+                if (last_cluster_num == 2) {
+                    if (alu_mac_count_lane1 == 0) {
+                        ws_lane1[0] = active_clusters_lane1[0];
+                        ws_lane1[1] = active_clusters_lane1[1];
+                        ws_lane1[2] = active_clusters_lane1[2];
+                        ws_lane1[3] = active_clusters_lane1[3];
+                        ws_lane1[4] = active_clusters_lane1[4];
+                        ws_lane1[5] = active_clusters_lane1[5];
+                        ws_lane1[6] = active_clusters_lane1[6];
+                        ws_lane1[7] = active_clusters_lane1[7];
+                        alu_mac_count_lane1 = 1;
+                    } else if (alu_mac_count_lane1 == 1) {
+                        ws_lane1[0] = active_clusters_lane1[8];
+                        ws_lane1[1] = active_clusters_lane1[9];
+                        ws_lane1[2] = active_clusters_lane1[10];
+                        ws_lane1[3] = active_clusters_lane1[11];
+                        ws_lane1[4] = active_clusters_lane1[12];
+                        ws_lane1[5] = active_clusters_lane1[13];
+                        ws_lane1[6] = active_clusters_lane1[14];
+                        ws_lane1[7] = active_clusters_lane1[15];
+                        alu_mac_count_lane1 = 2;
+                    } else if (alu_mac_count_lane1 == 2) {
+                        ws_lane1[0] = active_clusters_lane1[16];
+                        ws_lane1[1] = active_clusters_lane1[17];
+                        ws_lane1[2] = active_clusters_lane1[18];
+                        ws_lane1[3] = active_clusters_lane1[19];
+                        ws_lane1[4] = active_clusters_lane1[20];
+                        ws_lane1[5] = active_clusters_lane1[21];
+                        ws_lane1[6] = active_clusters_lane1[22];
+                        ws_lane1[7] = active_clusters_lane1[23];
+                        alu_mac_count_lane1 = 3;
+                    } else {
+                        ws_lane1[0] = active_clusters_lane1[24];
+                        ws_lane1[1] = active_clusters_lane1[25];
+                        ws_lane1[2] = active_clusters_lane1[26];
+                        ws_lane1[3] = active_clusters_lane1[27];
+                        ws_lane1[4] = active_clusters_lane1[28];
+                        ws_lane1[5] = active_clusters_lane1[29];
+                        ws_lane1[6] = active_clusters_lane1[30];
+                        ws_lane1[7] = active_clusters_lane1[31];
+                        alu_mac_count_lane1 = 0;
+                    }
+                } else if (last_cluster_num == 4) {
+                    if (alu_mac_count_lane1 == 0) {
+                        ws_lane1[0] = active_clusters_lane1[0];
+                        ws_lane1[1] = active_clusters_lane1[1];
+                        ws_lane1[2] = active_clusters_lane1[2];
+                        ws_lane1[3] = active_clusters_lane1[3];
+                        ws_lane1[4] = active_clusters_lane1[4];
+                        ws_lane1[5] = active_clusters_lane1[5];
+                        ws_lane1[6] = active_clusters_lane1[6];
+                        ws_lane1[7] = active_clusters_lane1[7];
+                        alu_mac_count_lane1 = 1;
+                    } else if (alu_mac_count_lane1 == 1) {
+                        ws_lane1[0] = active_clusters_lane1[8];
+                        ws_lane1[1] = active_clusters_lane1[9];
+                        ws_lane1[2] = active_clusters_lane1[10];
+                        ws_lane1[3] = active_clusters_lane1[11];
+                        ws_lane1[4] = active_clusters_lane1[12];
+                        ws_lane1[5] = active_clusters_lane1[13];
+                        ws_lane1[6] = active_clusters_lane1[14];
+                        ws_lane1[7] = active_clusters_lane1[15];
+                        alu_mac_count_lane1 = 2;
+                    } else if (alu_mac_count_lane1 == 2) {
+                        ws_lane1[0] = active_clusters_lane1[16];
+                        ws_lane1[1] = active_clusters_lane1[17];
+                        ws_lane1[2] = active_clusters_lane1[18];
+                        ws_lane1[3] = active_clusters_lane1[19];
+                        ws_lane1[4] = active_clusters_lane1[20];
+                        ws_lane1[5] = active_clusters_lane1[21];
+                        ws_lane1[6] = active_clusters_lane1[22];
+                        ws_lane1[7] = active_clusters_lane1[23];
+                        alu_mac_count_lane1 = 3;
+                    } else {
+                        ws_lane1[0] = active_clusters_lane1[24];
+                        ws_lane1[1] = active_clusters_lane1[25];
+                        ws_lane1[2] = active_clusters_lane1[26];
+                        ws_lane1[3] = active_clusters_lane1[27];
+                        ws_lane1[4] = active_clusters_lane1[28];
+                        ws_lane1[5] = active_clusters_lane1[29];
+                        ws_lane1[6] = active_clusters_lane1[30];
+                        ws_lane1[7] = active_clusters_lane1[31];
+                        alu_mac_count_lane1 = 0;
+                    }
+                } else if (last_cluster_num == 16) {
+                    if (alu_mac_count_lane1 == 0) {
+                        ws_lane1[0] = active_clusters_lane1[0];
+                        ws_lane1[1] = active_clusters_lane1[1];
+                        ws_lane1[2] = active_clusters_lane1[2];
+                        ws_lane1[3] = active_clusters_lane1[3];
+                        ws_lane1[4] = active_clusters_lane1[4];
+                        ws_lane1[5] = active_clusters_lane1[5];
+                        ws_lane1[6] = active_clusters_lane1[6];
+                        ws_lane1[7] = active_clusters_lane1[7];
+                        alu_mac_count_lane1 = 1;
+                    } else if (alu_mac_count_lane1 == 1) {
+                        ws_lane1[0] = active_clusters_lane1[8];
+                        ws_lane1[1] = active_clusters_lane1[9];
+                        ws_lane1[2] = active_clusters_lane1[10];
+                        ws_lane1[3] = active_clusters_lane1[11];
+                        ws_lane1[4] = active_clusters_lane1[12];
+                        ws_lane1[5] = active_clusters_lane1[13];
+                        ws_lane1[6] = active_clusters_lane1[14];
+                        ws_lane1[7] = active_clusters_lane1[15];
+                        alu_mac_count_lane1 = 0;
+                    } else {
+                        // never reached
+                    }
+                }
+
+                prod_lane1[0] = (signed<8>)ws_lane1[0] * (signed<8>)acts[0];
+                prod_lane1[1] = (signed<8>)ws_lane1[1] * (signed<8>)acts[1];
+                prod_lane1[2] = (signed<8>)ws_lane1[2] * (signed<8>)acts[2];
+                prod_lane1[3] = (signed<8>)ws_lane1[3] * (signed<8>)acts[3];
+                prod_lane1[4] = (signed<8>)ws_lane1[4] * (signed<8>)acts[4];
+                prod_lane1[5] = (signed<8>)ws_lane1[5] * (signed<8>)acts[5];
+                prod_lane1[6] = (signed<8>)ws_lane1[6] * (signed<8>)acts[6];
+                prod_lane1[7] = (signed<8>)ws_lane1[7] * (signed<8>)acts[7];
+                sum_lane1[0] = sum_lane1[0] + prod_lane1[0];
+                sum_lane1[1] = sum_lane1[1] + prod_lane1[1];
+                sum_lane1[2] = sum_lane1[2] + prod_lane1[2];
+                sum_lane1[3] = sum_lane1[3] + prod_lane1[3];
+                sum_lane1[4] = sum_lane1[4] + prod_lane1[4];
+                sum_lane1[5] = sum_lane1[5] + prod_lane1[5];
+                sum_lane1[6] = sum_lane1[6] + prod_lane1[6];
+                sum_lane1[7] = sum_lane1[7] + prod_lane1[7];
+
+                if (rd != 0) {
+                    X[rd] = 32'hABCD0001;
+                }
+            }
+        }
+        CFU0_ALU_MAC_LANE2 {
+            encoding: 7'b1000000 :: rs2[4:0] :: rs1[4:0] :: 3'b010 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.alu_mac_lane2", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                acts[0] = (signed)(X[rs1][ 7: 0]);
+                acts[1] = (signed)(X[rs1][15: 8]);
+                acts[2] = (signed)(X[rs1][23:16]);
+                acts[3] = (signed)(X[rs1][31:24]);
+                acts[4] = (signed)(X[rs2][ 7: 0]);
+                acts[5] = (signed)(X[rs2][15: 8]);
+                acts[6] = (signed)(X[rs2][23:16]);
+                acts[7] = (signed)(X[rs2][31:24]);
+                if (last_cluster_num == 2) {
+                    if (alu_mac_count_lane2 == 0) {
+                        ws_lane2[0] = active_clusters_lane2[0];
+                        ws_lane2[1] = active_clusters_lane2[1];
+                        ws_lane2[2] = active_clusters_lane2[2];
+                        ws_lane2[3] = active_clusters_lane2[3];
+                        ws_lane2[4] = active_clusters_lane2[4];
+                        ws_lane2[5] = active_clusters_lane2[5];
+                        ws_lane2[6] = active_clusters_lane2[6];
+                        ws_lane2[7] = active_clusters_lane2[7];
+                        alu_mac_count_lane2 = 1;
+                    } else if (alu_mac_count_lane2 == 1) {
+                        ws_lane2[0] = active_clusters_lane2[8];
+                        ws_lane2[1] = active_clusters_lane2[9];
+                        ws_lane2[2] = active_clusters_lane2[10];
+                        ws_lane2[3] = active_clusters_lane2[11];
+                        ws_lane2[4] = active_clusters_lane2[12];
+                        ws_lane2[5] = active_clusters_lane2[13];
+                        ws_lane2[6] = active_clusters_lane2[14];
+                        ws_lane2[7] = active_clusters_lane2[15];
+                        alu_mac_count_lane2 = 2;
+                    } else if (alu_mac_count_lane2 == 2) {
+                        ws_lane2[0] = active_clusters_lane2[16];
+                        ws_lane2[1] = active_clusters_lane2[17];
+                        ws_lane2[2] = active_clusters_lane2[18];
+                        ws_lane2[3] = active_clusters_lane2[19];
+                        ws_lane2[4] = active_clusters_lane2[20];
+                        ws_lane2[5] = active_clusters_lane2[21];
+                        ws_lane2[6] = active_clusters_lane2[22];
+                        ws_lane2[7] = active_clusters_lane2[23];
+                        alu_mac_count_lane2 = 3;
+                    } else {
+                        ws_lane2[0] = active_clusters_lane2[24];
+                        ws_lane2[1] = active_clusters_lane2[25];
+                        ws_lane2[2] = active_clusters_lane2[26];
+                        ws_lane2[3] = active_clusters_lane2[27];
+                        ws_lane2[4] = active_clusters_lane2[28];
+                        ws_lane2[5] = active_clusters_lane2[29];
+                        ws_lane2[6] = active_clusters_lane2[30];
+                        ws_lane2[7] = active_clusters_lane2[31];
+                        alu_mac_count_lane2 = 0;
+                    }
+                } else if (last_cluster_num == 4) {
+                    if (alu_mac_count_lane2 == 0) {
+                        ws_lane2[0] = active_clusters_lane2[0];
+                        ws_lane2[1] = active_clusters_lane2[1];
+                        ws_lane2[2] = active_clusters_lane2[2];
+                        ws_lane2[3] = active_clusters_lane2[3];
+                        ws_lane2[4] = active_clusters_lane2[4];
+                        ws_lane2[5] = active_clusters_lane2[5];
+                        ws_lane2[6] = active_clusters_lane2[6];
+                        ws_lane2[7] = active_clusters_lane2[7];
+                        alu_mac_count_lane2 = 1;
+                    } else if (alu_mac_count_lane2 == 1) {
+                        ws_lane2[0] = active_clusters_lane2[8];
+                        ws_lane2[1] = active_clusters_lane2[9];
+                        ws_lane2[2] = active_clusters_lane2[10];
+                        ws_lane2[3] = active_clusters_lane2[11];
+                        ws_lane2[4] = active_clusters_lane2[12];
+                        ws_lane2[5] = active_clusters_lane2[13];
+                        ws_lane2[6] = active_clusters_lane2[14];
+                        ws_lane2[7] = active_clusters_lane2[15];
+                        alu_mac_count_lane2 = 2;
+                    } else if (alu_mac_count_lane2 == 2) {
+                        ws_lane2[0] = active_clusters_lane2[16];
+                        ws_lane2[1] = active_clusters_lane2[17];
+                        ws_lane2[2] = active_clusters_lane2[18];
+                        ws_lane2[3] = active_clusters_lane2[19];
+                        ws_lane2[4] = active_clusters_lane2[20];
+                        ws_lane2[5] = active_clusters_lane2[21];
+                        ws_lane2[6] = active_clusters_lane2[22];
+                        ws_lane2[7] = active_clusters_lane2[23];
+                        alu_mac_count_lane2 = 3;
+                    } else {
+                        ws_lane2[0] = active_clusters_lane2[24];
+                        ws_lane2[1] = active_clusters_lane2[25];
+                        ws_lane2[2] = active_clusters_lane2[26];
+                        ws_lane2[3] = active_clusters_lane2[27];
+                        ws_lane2[4] = active_clusters_lane2[28];
+                        ws_lane2[5] = active_clusters_lane2[29];
+                        ws_lane2[6] = active_clusters_lane2[30];
+                        ws_lane2[7] = active_clusters_lane2[31];
+                        alu_mac_count_lane2 = 0;
+                    }
+                } else if (last_cluster_num == 16) {
+                    if (alu_mac_count_lane2 == 0) {
+                        ws_lane2[0] = active_clusters_lane2[0];
+                        ws_lane2[1] = active_clusters_lane2[1];
+                        ws_lane2[2] = active_clusters_lane2[2];
+                        ws_lane2[3] = active_clusters_lane2[3];
+                        ws_lane2[4] = active_clusters_lane2[4];
+                        ws_lane2[5] = active_clusters_lane2[5];
+                        ws_lane2[6] = active_clusters_lane2[6];
+                        ws_lane2[7] = active_clusters_lane2[7];
+                        alu_mac_count_lane2 = 1;
+                    } else if (alu_mac_count_lane2 == 1) {
+                        ws_lane2[0] = active_clusters_lane2[8];
+                        ws_lane2[1] = active_clusters_lane2[9];
+                        ws_lane2[2] = active_clusters_lane2[10];
+                        ws_lane2[3] = active_clusters_lane2[11];
+                        ws_lane2[4] = active_clusters_lane2[12];
+                        ws_lane2[5] = active_clusters_lane2[13];
+                        ws_lane2[6] = active_clusters_lane2[14];
+                        ws_lane2[7] = active_clusters_lane2[15];
+                        alu_mac_count_lane2 = 0;
+                    } else {
+                        // never reached
+                    }
+                }
+
+                prod_lane2[0] = (signed<8>)ws_lane2[0] * (signed<8>)acts[0];
+                prod_lane2[1] = (signed<8>)ws_lane2[1] * (signed<8>)acts[1];
+                prod_lane2[2] = (signed<8>)ws_lane2[2] * (signed<8>)acts[2];
+                prod_lane2[3] = (signed<8>)ws_lane2[3] * (signed<8>)acts[3];
+                prod_lane2[4] = (signed<8>)ws_lane2[4] * (signed<8>)acts[4];
+                prod_lane2[5] = (signed<8>)ws_lane2[5] * (signed<8>)acts[5];
+                prod_lane2[6] = (signed<8>)ws_lane2[6] * (signed<8>)acts[6];
+                prod_lane2[7] = (signed<8>)ws_lane2[7] * (signed<8>)acts[7];
+                sum_lane2[0] = sum_lane2[0] + prod_lane2[0];
+                sum_lane2[1] = sum_lane2[1] + prod_lane2[1];
+                sum_lane2[2] = sum_lane2[2] + prod_lane2[2];
+                sum_lane2[3] = sum_lane2[3] + prod_lane2[3];
+                sum_lane2[4] = sum_lane2[4] + prod_lane2[4];
+                sum_lane2[5] = sum_lane2[5] + prod_lane2[5];
+                sum_lane2[6] = sum_lane2[6] + prod_lane2[6];
+                sum_lane2[7] = sum_lane2[7] + prod_lane2[7];
+
+                if (rd != 0) {
+                    X[rd] = 32'hABCD0001;
+                }
+            }
+        }
+        CFU0_ALU_MAC_LANE3 {
+            encoding: 7'b1000000 :: rs2[4:0] :: rs1[4:0] :: 3'b011 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.alu_mac_lane3", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                acts[0] = (signed)(X[rs1][ 7: 0]);
+                acts[1] = (signed)(X[rs1][15: 8]);
+                acts[2] = (signed)(X[rs1][23:16]);
+                acts[3] = (signed)(X[rs1][31:24]);
+                acts[4] = (signed)(X[rs2][ 7: 0]);
+                acts[5] = (signed)(X[rs2][15: 8]);
+                acts[6] = (signed)(X[rs2][23:16]);
+                acts[7] = (signed)(X[rs2][31:24]);
+                if (last_cluster_num == 2) {
+                    if (alu_mac_count_lane3 == 0) {
+                        ws_lane3[0] = active_clusters_lane3[0];
+                        ws_lane3[1] = active_clusters_lane3[1];
+                        ws_lane3[2] = active_clusters_lane3[2];
+                        ws_lane3[3] = active_clusters_lane3[3];
+                        ws_lane3[4] = active_clusters_lane3[4];
+                        ws_lane3[5] = active_clusters_lane3[5];
+                        ws_lane3[6] = active_clusters_lane3[6];
+                        ws_lane3[7] = active_clusters_lane3[7];
+                        alu_mac_count_lane3 = 1;
+                    } else if (alu_mac_count_lane3 == 1) {
+                        ws_lane3[0] = active_clusters_lane3[8];
+                        ws_lane3[1] = active_clusters_lane3[9];
+                        ws_lane3[2] = active_clusters_lane3[10];
+                        ws_lane3[3] = active_clusters_lane3[11];
+                        ws_lane3[4] = active_clusters_lane3[12];
+                        ws_lane3[5] = active_clusters_lane3[13];
+                        ws_lane3[6] = active_clusters_lane3[14];
+                        ws_lane3[7] = active_clusters_lane3[15];
+                        alu_mac_count_lane3 = 2;
+                    } else if (alu_mac_count_lane3 == 2) {
+                        ws_lane3[0] = active_clusters_lane3[16];
+                        ws_lane3[1] = active_clusters_lane3[17];
+                        ws_lane3[2] = active_clusters_lane3[18];
+                        ws_lane3[3] = active_clusters_lane3[19];
+                        ws_lane3[4] = active_clusters_lane3[20];
+                        ws_lane3[5] = active_clusters_lane3[21];
+                        ws_lane3[6] = active_clusters_lane3[22];
+                        ws_lane3[7] = active_clusters_lane3[23];
+                        alu_mac_count_lane3 = 3;
+                    } else {
+                        ws_lane3[0] = active_clusters_lane3[24];
+                        ws_lane3[1] = active_clusters_lane3[25];
+                        ws_lane3[2] = active_clusters_lane3[26];
+                        ws_lane3[3] = active_clusters_lane3[27];
+                        ws_lane3[4] = active_clusters_lane3[28];
+                        ws_lane3[5] = active_clusters_lane3[29];
+                        ws_lane3[6] = active_clusters_lane3[30];
+                        ws_lane3[7] = active_clusters_lane3[31];
+                        alu_mac_count_lane3 = 0;
+                    }
+                } else if (last_cluster_num == 4) {
+                    if (alu_mac_count_lane3 == 0) {
+                        ws_lane3[0] = active_clusters_lane3[0];
+                        ws_lane3[1] = active_clusters_lane3[1];
+                        ws_lane3[2] = active_clusters_lane3[2];
+                        ws_lane3[3] = active_clusters_lane3[3];
+                        ws_lane3[4] = active_clusters_lane3[4];
+                        ws_lane3[5] = active_clusters_lane3[5];
+                        ws_lane3[6] = active_clusters_lane3[6];
+                        ws_lane3[7] = active_clusters_lane3[7];
+                        alu_mac_count_lane3 = 1;
+                    } else if (alu_mac_count_lane3 == 1) {
+                        ws_lane3[0] = active_clusters_lane3[8];
+                        ws_lane3[1] = active_clusters_lane3[9];
+                        ws_lane3[2] = active_clusters_lane3[10];
+                        ws_lane3[3] = active_clusters_lane3[11];
+                        ws_lane3[4] = active_clusters_lane3[12];
+                        ws_lane3[5] = active_clusters_lane3[13];
+                        ws_lane3[6] = active_clusters_lane3[14];
+                        ws_lane3[7] = active_clusters_lane3[15];
+                        alu_mac_count_lane3 = 2;
+                    } else if (alu_mac_count_lane3 == 2) {
+                        ws_lane3[0] = active_clusters_lane3[16];
+                        ws_lane3[1] = active_clusters_lane3[17];
+                        ws_lane3[2] = active_clusters_lane3[18];
+                        ws_lane3[3] = active_clusters_lane3[19];
+                        ws_lane3[4] = active_clusters_lane3[20];
+                        ws_lane3[5] = active_clusters_lane3[21];
+                        ws_lane3[6] = active_clusters_lane3[22];
+                        ws_lane3[7] = active_clusters_lane3[23];
+                        alu_mac_count_lane3 = 3;
+                    } else {
+                        ws_lane3[0] = active_clusters_lane3[24];
+                        ws_lane3[1] = active_clusters_lane3[25];
+                        ws_lane3[2] = active_clusters_lane3[26];
+                        ws_lane3[3] = active_clusters_lane3[27];
+                        ws_lane3[4] = active_clusters_lane3[28];
+                        ws_lane3[5] = active_clusters_lane3[29];
+                        ws_lane3[6] = active_clusters_lane3[30];
+                        ws_lane3[7] = active_clusters_lane3[31];
+                        alu_mac_count_lane3 = 0;
+                    }
+                } else if (last_cluster_num == 16) {
+                    if (alu_mac_count_lane3 == 0) {
+                        ws_lane3[0] = active_clusters_lane3[0];
+                        ws_lane3[1] = active_clusters_lane3[1];
+                        ws_lane3[2] = active_clusters_lane3[2];
+                        ws_lane3[3] = active_clusters_lane3[3];
+                        ws_lane3[4] = active_clusters_lane3[4];
+                        ws_lane3[5] = active_clusters_lane3[5];
+                        ws_lane3[6] = active_clusters_lane3[6];
+                        ws_lane3[7] = active_clusters_lane3[7];
+                        alu_mac_count_lane3 = 1;
+                    } else if (alu_mac_count_lane3 == 1) {
+                        ws_lane3[0] = active_clusters_lane3[8];
+                        ws_lane3[1] = active_clusters_lane3[9];
+                        ws_lane3[2] = active_clusters_lane3[10];
+                        ws_lane3[3] = active_clusters_lane3[11];
+                        ws_lane3[4] = active_clusters_lane3[12];
+                        ws_lane3[5] = active_clusters_lane3[13];
+                        ws_lane3[6] = active_clusters_lane3[14];
+                        ws_lane3[7] = active_clusters_lane3[15];
+                        alu_mac_count_lane3 = 0;
+                    } else {
+                        // never reached
+                    }
+                }
+
+                prod_lane3[0] = (signed<8>)ws_lane3[0] * (signed<8>)acts[0];
+                prod_lane3[1] = (signed<8>)ws_lane3[1] * (signed<8>)acts[1];
+                prod_lane3[2] = (signed<8>)ws_lane3[2] * (signed<8>)acts[2];
+                prod_lane3[3] = (signed<8>)ws_lane3[3] * (signed<8>)acts[3];
+                prod_lane3[4] = (signed<8>)ws_lane3[4] * (signed<8>)acts[4];
+                prod_lane3[5] = (signed<8>)ws_lane3[5] * (signed<8>)acts[5];
+                prod_lane3[6] = (signed<8>)ws_lane3[6] * (signed<8>)acts[6];
+                prod_lane3[7] = (signed<8>)ws_lane3[7] * (signed<8>)acts[7];
+                sum_lane3[0] = sum_lane3[0] + prod_lane3[0];
+                sum_lane3[1] = sum_lane3[1] + prod_lane3[1];
+                sum_lane3[2] = sum_lane3[2] + prod_lane3[2];
+                sum_lane3[3] = sum_lane3[3] + prod_lane3[3];
+                sum_lane3[4] = sum_lane3[4] + prod_lane3[4];
+                sum_lane3[5] = sum_lane3[5] + prod_lane3[5];
+                sum_lane3[6] = sum_lane3[6] + prod_lane3[6];
+                sum_lane3[7] = sum_lane3[7] + prod_lane3[7];
+
+                if (rd != 0) {
+                    X[rd] = 32'hABCD0001;
+                }
+            }
+        }
+        CFU0_ALU_MAC_LANE01 {
+            encoding: 7'b1000000 :: rs2[4:0] :: rs1[4:0] :: 3'b100 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.alu_mac_lane01", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                acts[0] = (signed)(X[rs1][ 7: 0]);
+                acts[1] = (signed)(X[rs1][15: 8]);
+                acts[2] = (signed)(X[rs1][23:16]);
+                acts[3] = (signed)(X[rs1][31:24]);
+                acts[4] = (signed)(X[rs2][ 7: 0]);
+                acts[5] = (signed)(X[rs2][15: 8]);
+                acts[6] = (signed)(X[rs2][23:16]);
+                acts[7] = (signed)(X[rs2][31:24]);
+                if (last_cluster_num == 2) {
+                    if (alu_mac_count_lane0 == 0) {
+                        ws_lane0[0] = active_clusters_lane0[0];
+                        ws_lane0[1] = active_clusters_lane0[1];
+                        ws_lane0[2] = active_clusters_lane0[2];
+                        ws_lane0[3] = active_clusters_lane0[3];
+                        ws_lane0[4] = active_clusters_lane0[4];
+                        ws_lane0[5] = active_clusters_lane0[5];
+                        ws_lane0[6] = active_clusters_lane0[6];
+                        ws_lane0[7] = active_clusters_lane0[7];
+                        alu_mac_count_lane0 = 1;
+                    } else if (alu_mac_count_lane0 == 1) {
+                        ws_lane0[0] = active_clusters_lane0[8];
+                        ws_lane0[1] = active_clusters_lane0[9];
+                        ws_lane0[2] = active_clusters_lane0[10];
+                        ws_lane0[3] = active_clusters_lane0[11];
+                        ws_lane0[4] = active_clusters_lane0[12];
+                        ws_lane0[5] = active_clusters_lane0[13];
+                        ws_lane0[6] = active_clusters_lane0[14];
+                        ws_lane0[7] = active_clusters_lane0[15];
+                        alu_mac_count_lane0 = 2;
+                    } else if (alu_mac_count_lane0 == 2) {
+                        ws_lane0[0] = active_clusters_lane0[16];
+                        ws_lane0[1] = active_clusters_lane0[17];
+                        ws_lane0[2] = active_clusters_lane0[18];
+                        ws_lane0[3] = active_clusters_lane0[19];
+                        ws_lane0[4] = active_clusters_lane0[20];
+                        ws_lane0[5] = active_clusters_lane0[21];
+                        ws_lane0[6] = active_clusters_lane0[22];
+                        ws_lane0[7] = active_clusters_lane0[23];
+                        alu_mac_count_lane0 = 3;
+                    } else {
+                        ws_lane0[0] = active_clusters_lane0[24];
+                        ws_lane0[1] = active_clusters_lane0[25];
+                        ws_lane0[2] = active_clusters_lane0[26];
+                        ws_lane0[3] = active_clusters_lane0[27];
+                        ws_lane0[4] = active_clusters_lane0[28];
+                        ws_lane0[5] = active_clusters_lane0[29];
+                        ws_lane0[6] = active_clusters_lane0[30];
+                        ws_lane0[7] = active_clusters_lane0[31];
+                        alu_mac_count_lane0 = 0;
+                    }
+                } else if (last_cluster_num == 4) {
+                    if (alu_mac_count_lane0 == 0) {
+                        ws_lane0[0] = active_clusters_lane0[0];
+                        ws_lane0[1] = active_clusters_lane0[1];
+                        ws_lane0[2] = active_clusters_lane0[2];
+                        ws_lane0[3] = active_clusters_lane0[3];
+                        ws_lane0[4] = active_clusters_lane0[4];
+                        ws_lane0[5] = active_clusters_lane0[5];
+                        ws_lane0[6] = active_clusters_lane0[6];
+                        ws_lane0[7] = active_clusters_lane0[7];
+                        alu_mac_count_lane0 = 1;
+                    } else if (alu_mac_count_lane0 == 1) {
+                        ws_lane0[0] = active_clusters_lane0[8];
+                        ws_lane0[1] = active_clusters_lane0[9];
+                        ws_lane0[2] = active_clusters_lane0[10];
+                        ws_lane0[3] = active_clusters_lane0[11];
+                        ws_lane0[4] = active_clusters_lane0[12];
+                        ws_lane0[5] = active_clusters_lane0[13];
+                        ws_lane0[6] = active_clusters_lane0[14];
+                        ws_lane0[7] = active_clusters_lane0[15];
+                        alu_mac_count_lane0 = 2;
+                    } else if (alu_mac_count_lane0 == 2) {
+                        ws_lane0[0] = active_clusters_lane0[16];
+                        ws_lane0[1] = active_clusters_lane0[17];
+                        ws_lane0[2] = active_clusters_lane0[18];
+                        ws_lane0[3] = active_clusters_lane0[19];
+                        ws_lane0[4] = active_clusters_lane0[20];
+                        ws_lane0[5] = active_clusters_lane0[21];
+                        ws_lane0[6] = active_clusters_lane0[22];
+                        ws_lane0[7] = active_clusters_lane0[23];
+                        alu_mac_count_lane0 = 3;
+                    } else {
+                        ws_lane0[0] = active_clusters_lane0[24];
+                        ws_lane0[1] = active_clusters_lane0[25];
+                        ws_lane0[2] = active_clusters_lane0[26];
+                        ws_lane0[3] = active_clusters_lane0[27];
+                        ws_lane0[4] = active_clusters_lane0[28];
+                        ws_lane0[5] = active_clusters_lane0[29];
+                        ws_lane0[6] = active_clusters_lane0[30];
+                        ws_lane0[7] = active_clusters_lane0[31];
+                        alu_mac_count_lane0 = 0;
+                    }
+                } else if (last_cluster_num == 16) {
+                    if (alu_mac_count_lane0 == 0) {
+                        ws_lane0[0] = active_clusters_lane0[0];
+                        ws_lane0[1] = active_clusters_lane0[1];
+                        ws_lane0[2] = active_clusters_lane0[2];
+                        ws_lane0[3] = active_clusters_lane0[3];
+                        ws_lane0[4] = active_clusters_lane0[4];
+                        ws_lane0[5] = active_clusters_lane0[5];
+                        ws_lane0[6] = active_clusters_lane0[6];
+                        ws_lane0[7] = active_clusters_lane0[7];
+                        alu_mac_count_lane0 = 1;
+                    } else if (alu_mac_count_lane0 == 1) {
+                        ws_lane0[0] = active_clusters_lane0[8];
+                        ws_lane0[1] = active_clusters_lane0[9];
+                        ws_lane0[2] = active_clusters_lane0[10];
+                        ws_lane0[3] = active_clusters_lane0[11];
+                        ws_lane0[4] = active_clusters_lane0[12];
+                        ws_lane0[5] = active_clusters_lane0[13];
+                        ws_lane0[6] = active_clusters_lane0[14];
+                        ws_lane0[7] = active_clusters_lane0[15];
+                        alu_mac_count_lane0 = 0;
+                    } else {
+                        // never reached
+                    }
+                }
+
+                prod_lane0[0] = (signed<8>)ws_lane0[0] * (signed<8>)acts[0];
+                prod_lane0[1] = (signed<8>)ws_lane0[1] * (signed<8>)acts[1];
+                prod_lane0[2] = (signed<8>)ws_lane0[2] * (signed<8>)acts[2];
+                prod_lane0[3] = (signed<8>)ws_lane0[3] * (signed<8>)acts[3];
+                prod_lane0[4] = (signed<8>)ws_lane0[4] * (signed<8>)acts[4];
+                prod_lane0[5] = (signed<8>)ws_lane0[5] * (signed<8>)acts[5];
+                prod_lane0[6] = (signed<8>)ws_lane0[6] * (signed<8>)acts[6];
+                prod_lane0[7] = (signed<8>)ws_lane0[7] * (signed<8>)acts[7];
+                sum_lane0[0] = sum_lane0[0] + prod_lane0[0];
+                sum_lane0[1] = sum_lane0[1] + prod_lane0[1];
+                sum_lane0[2] = sum_lane0[2] + prod_lane0[2];
+                sum_lane0[3] = sum_lane0[3] + prod_lane0[3];
+                sum_lane0[4] = sum_lane0[4] + prod_lane0[4];
+                sum_lane0[5] = sum_lane0[5] + prod_lane0[5];
+                sum_lane0[6] = sum_lane0[6] + prod_lane0[6];
+                sum_lane0[7] = sum_lane0[7] + prod_lane0[7];
+
+                if (last_cluster_num == 2) {
+                    if (alu_mac_count_lane1 == 0) {
+                        ws_lane1[0] = active_clusters_lane1[0];
+                        ws_lane1[1] = active_clusters_lane1[1];
+                        ws_lane1[2] = active_clusters_lane1[2];
+                        ws_lane1[3] = active_clusters_lane1[3];
+                        ws_lane1[4] = active_clusters_lane1[4];
+                        ws_lane1[5] = active_clusters_lane1[5];
+                        ws_lane1[6] = active_clusters_lane1[6];
+                        ws_lane1[7] = active_clusters_lane1[7];
+                        alu_mac_count_lane1 = 1;
+                    } else if (alu_mac_count_lane1 == 1) {
+                        ws_lane1[0] = active_clusters_lane1[8];
+                        ws_lane1[1] = active_clusters_lane1[9];
+                        ws_lane1[2] = active_clusters_lane1[10];
+                        ws_lane1[3] = active_clusters_lane1[11];
+                        ws_lane1[4] = active_clusters_lane1[12];
+                        ws_lane1[5] = active_clusters_lane1[13];
+                        ws_lane1[6] = active_clusters_lane1[14];
+                        ws_lane1[7] = active_clusters_lane1[15];
+                        alu_mac_count_lane1 = 2;
+                    } else if (alu_mac_count_lane1 == 2) {
+                        ws_lane1[0] = active_clusters_lane1[16];
+                        ws_lane1[1] = active_clusters_lane1[17];
+                        ws_lane1[2] = active_clusters_lane1[18];
+                        ws_lane1[3] = active_clusters_lane1[19];
+                        ws_lane1[4] = active_clusters_lane1[20];
+                        ws_lane1[5] = active_clusters_lane1[21];
+                        ws_lane1[6] = active_clusters_lane1[22];
+                        ws_lane1[7] = active_clusters_lane1[23];
+                        alu_mac_count_lane1 = 3;
+                    } else {
+                        ws_lane1[0] = active_clusters_lane1[24];
+                        ws_lane1[1] = active_clusters_lane1[25];
+                        ws_lane1[2] = active_clusters_lane1[26];
+                        ws_lane1[3] = active_clusters_lane1[27];
+                        ws_lane1[4] = active_clusters_lane1[28];
+                        ws_lane1[5] = active_clusters_lane1[29];
+                        ws_lane1[6] = active_clusters_lane1[30];
+                        ws_lane1[7] = active_clusters_lane1[31];
+                        alu_mac_count_lane1 = 0;
+                    }
+                } else if (last_cluster_num == 4) {
+                    if (alu_mac_count_lane1 == 0) {
+                        ws_lane1[0] = active_clusters_lane1[0];
+                        ws_lane1[1] = active_clusters_lane1[1];
+                        ws_lane1[2] = active_clusters_lane1[2];
+                        ws_lane1[3] = active_clusters_lane1[3];
+                        ws_lane1[4] = active_clusters_lane1[4];
+                        ws_lane1[5] = active_clusters_lane1[5];
+                        ws_lane1[6] = active_clusters_lane1[6];
+                        ws_lane1[7] = active_clusters_lane1[7];
+                        alu_mac_count_lane1 = 1;
+                    } else if (alu_mac_count_lane1 == 1) {
+                        ws_lane1[0] = active_clusters_lane1[8];
+                        ws_lane1[1] = active_clusters_lane1[9];
+                        ws_lane1[2] = active_clusters_lane1[10];
+                        ws_lane1[3] = active_clusters_lane1[11];
+                        ws_lane1[4] = active_clusters_lane1[12];
+                        ws_lane1[5] = active_clusters_lane1[13];
+                        ws_lane1[6] = active_clusters_lane1[14];
+                        ws_lane1[7] = active_clusters_lane1[15];
+                        alu_mac_count_lane1 = 2;
+                    } else if (alu_mac_count_lane1 == 2) {
+                        ws_lane1[0] = active_clusters_lane1[16];
+                        ws_lane1[1] = active_clusters_lane1[17];
+                        ws_lane1[2] = active_clusters_lane1[18];
+                        ws_lane1[3] = active_clusters_lane1[19];
+                        ws_lane1[4] = active_clusters_lane1[20];
+                        ws_lane1[5] = active_clusters_lane1[21];
+                        ws_lane1[6] = active_clusters_lane1[22];
+                        ws_lane1[7] = active_clusters_lane1[23];
+                        alu_mac_count_lane1 = 3;
+                    } else {
+                        ws_lane1[0] = active_clusters_lane1[24];
+                        ws_lane1[1] = active_clusters_lane1[25];
+                        ws_lane1[2] = active_clusters_lane1[26];
+                        ws_lane1[3] = active_clusters_lane1[27];
+                        ws_lane1[4] = active_clusters_lane1[28];
+                        ws_lane1[5] = active_clusters_lane1[29];
+                        ws_lane1[6] = active_clusters_lane1[30];
+                        ws_lane1[7] = active_clusters_lane1[31];
+                        alu_mac_count_lane1 = 0;
+                    }
+                } else if (last_cluster_num == 16) {
+                    if (alu_mac_count_lane1 == 0) {
+                        ws_lane1[0] = active_clusters_lane1[0];
+                        ws_lane1[1] = active_clusters_lane1[1];
+                        ws_lane1[2] = active_clusters_lane1[2];
+                        ws_lane1[3] = active_clusters_lane1[3];
+                        ws_lane1[4] = active_clusters_lane1[4];
+                        ws_lane1[5] = active_clusters_lane1[5];
+                        ws_lane1[6] = active_clusters_lane1[6];
+                        ws_lane1[7] = active_clusters_lane1[7];
+                        alu_mac_count_lane1 = 1;
+                    } else if (alu_mac_count_lane1 == 1) {
+                        ws_lane1[0] = active_clusters_lane1[8];
+                        ws_lane1[1] = active_clusters_lane1[9];
+                        ws_lane1[2] = active_clusters_lane1[10];
+                        ws_lane1[3] = active_clusters_lane1[11];
+                        ws_lane1[4] = active_clusters_lane1[12];
+                        ws_lane1[5] = active_clusters_lane1[13];
+                        ws_lane1[6] = active_clusters_lane1[14];
+                        ws_lane1[7] = active_clusters_lane1[15];
+                        alu_mac_count_lane1 = 0;
+                    } else {
+                        // never reached
+                    }
+                }
+
+                prod_lane1[0] = (signed<8>)ws_lane1[0] * (signed<8>)acts[0];
+                prod_lane1[1] = (signed<8>)ws_lane1[1] * (signed<8>)acts[1];
+                prod_lane1[2] = (signed<8>)ws_lane1[2] * (signed<8>)acts[2];
+                prod_lane1[3] = (signed<8>)ws_lane1[3] * (signed<8>)acts[3];
+                prod_lane1[4] = (signed<8>)ws_lane1[4] * (signed<8>)acts[4];
+                prod_lane1[5] = (signed<8>)ws_lane1[5] * (signed<8>)acts[5];
+                prod_lane1[6] = (signed<8>)ws_lane1[6] * (signed<8>)acts[6];
+                prod_lane1[7] = (signed<8>)ws_lane1[7] * (signed<8>)acts[7];
+                sum_lane1[0] = sum_lane1[0] + prod_lane1[0];
+                sum_lane1[1] = sum_lane1[1] + prod_lane1[1];
+                sum_lane1[2] = sum_lane1[2] + prod_lane1[2];
+                sum_lane1[3] = sum_lane1[3] + prod_lane1[3];
+                sum_lane1[4] = sum_lane1[4] + prod_lane1[4];
+                sum_lane1[5] = sum_lane1[5] + prod_lane1[5];
+                sum_lane1[6] = sum_lane1[6] + prod_lane1[6];
+                sum_lane1[7] = sum_lane1[7] + prod_lane1[7];
+
+                if (rd != 0) {
+                    X[rd] = 32'hABCD0001;
+                }
+            }
+        }
+        CFU0_ALU_MAC_LANE23 {
+            encoding: 7'b1000000 :: rs2[4:0] :: rs1[4:0] :: 3'b101 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.alu_mac_lane23", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                acts[0] = (signed)(X[rs1][ 7: 0]);
+                acts[1] = (signed)(X[rs1][15: 8]);
+                acts[2] = (signed)(X[rs1][23:16]);
+                acts[3] = (signed)(X[rs1][31:24]);
+                acts[4] = (signed)(X[rs2][ 7: 0]);
+                acts[5] = (signed)(X[rs2][15: 8]);
+                acts[6] = (signed)(X[rs2][23:16]);
+                acts[7] = (signed)(X[rs2][31:24]);
+                if (last_cluster_num == 2) {
+                    if (alu_mac_count_lane2 == 0) {
+                        ws_lane2[0] = active_clusters_lane2[0];
+                        ws_lane2[1] = active_clusters_lane2[1];
+                        ws_lane2[2] = active_clusters_lane2[2];
+                        ws_lane2[3] = active_clusters_lane2[3];
+                        ws_lane2[4] = active_clusters_lane2[4];
+                        ws_lane2[5] = active_clusters_lane2[5];
+                        ws_lane2[6] = active_clusters_lane2[6];
+                        ws_lane2[7] = active_clusters_lane2[7];
+                        alu_mac_count_lane2 = 1;
+                    } else if (alu_mac_count_lane2 == 1) {
+                        ws_lane2[0] = active_clusters_lane2[8];
+                        ws_lane2[1] = active_clusters_lane2[9];
+                        ws_lane2[2] = active_clusters_lane2[10];
+                        ws_lane2[3] = active_clusters_lane2[11];
+                        ws_lane2[4] = active_clusters_lane2[12];
+                        ws_lane2[5] = active_clusters_lane2[13];
+                        ws_lane2[6] = active_clusters_lane2[14];
+                        ws_lane2[7] = active_clusters_lane2[15];
+                        alu_mac_count_lane2 = 2;
+                    } else if (alu_mac_count_lane2 == 2) {
+                        ws_lane2[0] = active_clusters_lane2[16];
+                        ws_lane2[1] = active_clusters_lane2[17];
+                        ws_lane2[2] = active_clusters_lane2[18];
+                        ws_lane2[3] = active_clusters_lane2[19];
+                        ws_lane2[4] = active_clusters_lane2[20];
+                        ws_lane2[5] = active_clusters_lane2[21];
+                        ws_lane2[6] = active_clusters_lane2[22];
+                        ws_lane2[7] = active_clusters_lane2[23];
+                        alu_mac_count_lane2 = 3;
+                    } else {
+                        ws_lane2[0] = active_clusters_lane2[24];
+                        ws_lane2[1] = active_clusters_lane2[25];
+                        ws_lane2[2] = active_clusters_lane2[26];
+                        ws_lane2[3] = active_clusters_lane2[27];
+                        ws_lane2[4] = active_clusters_lane2[28];
+                        ws_lane2[5] = active_clusters_lane2[29];
+                        ws_lane2[6] = active_clusters_lane2[30];
+                        ws_lane2[7] = active_clusters_lane2[31];
+                        alu_mac_count_lane2 = 0;
+                    }
+                } else if (last_cluster_num == 4) {
+                    if (alu_mac_count_lane2 == 0) {
+                        ws_lane2[0] = active_clusters_lane2[0];
+                        ws_lane2[1] = active_clusters_lane2[1];
+                        ws_lane2[2] = active_clusters_lane2[2];
+                        ws_lane2[3] = active_clusters_lane2[3];
+                        ws_lane2[4] = active_clusters_lane2[4];
+                        ws_lane2[5] = active_clusters_lane2[5];
+                        ws_lane2[6] = active_clusters_lane2[6];
+                        ws_lane2[7] = active_clusters_lane2[7];
+                        alu_mac_count_lane2 = 1;
+                    } else if (alu_mac_count_lane2 == 1) {
+                        ws_lane2[0] = active_clusters_lane2[8];
+                        ws_lane2[1] = active_clusters_lane2[9];
+                        ws_lane2[2] = active_clusters_lane2[10];
+                        ws_lane2[3] = active_clusters_lane2[11];
+                        ws_lane2[4] = active_clusters_lane2[12];
+                        ws_lane2[5] = active_clusters_lane2[13];
+                        ws_lane2[6] = active_clusters_lane2[14];
+                        ws_lane2[7] = active_clusters_lane2[15];
+                        alu_mac_count_lane2 = 2;
+                    } else if (alu_mac_count_lane2 == 2) {
+                        ws_lane2[0] = active_clusters_lane2[16];
+                        ws_lane2[1] = active_clusters_lane2[17];
+                        ws_lane2[2] = active_clusters_lane2[18];
+                        ws_lane2[3] = active_clusters_lane2[19];
+                        ws_lane2[4] = active_clusters_lane2[20];
+                        ws_lane2[5] = active_clusters_lane2[21];
+                        ws_lane2[6] = active_clusters_lane2[22];
+                        ws_lane2[7] = active_clusters_lane2[23];
+                        alu_mac_count_lane2 = 3;
+                    } else {
+                        ws_lane2[0] = active_clusters_lane2[24];
+                        ws_lane2[1] = active_clusters_lane2[25];
+                        ws_lane2[2] = active_clusters_lane2[26];
+                        ws_lane2[3] = active_clusters_lane2[27];
+                        ws_lane2[4] = active_clusters_lane2[28];
+                        ws_lane2[5] = active_clusters_lane2[29];
+                        ws_lane2[6] = active_clusters_lane2[30];
+                        ws_lane2[7] = active_clusters_lane2[31];
+                        alu_mac_count_lane2 = 0;
+                    }
+                } else if (last_cluster_num == 16) {
+                    if (alu_mac_count_lane2 == 0) {
+                        ws_lane2[0] = active_clusters_lane2[0];
+                        ws_lane2[1] = active_clusters_lane2[1];
+                        ws_lane2[2] = active_clusters_lane2[2];
+                        ws_lane2[3] = active_clusters_lane2[3];
+                        ws_lane2[4] = active_clusters_lane2[4];
+                        ws_lane2[5] = active_clusters_lane2[5];
+                        ws_lane2[6] = active_clusters_lane2[6];
+                        ws_lane2[7] = active_clusters_lane2[7];
+                        alu_mac_count_lane2 = 1;
+                    } else if (alu_mac_count_lane2 == 1) {
+                        ws_lane2[0] = active_clusters_lane2[8];
+                        ws_lane2[1] = active_clusters_lane2[9];
+                        ws_lane2[2] = active_clusters_lane2[10];
+                        ws_lane2[3] = active_clusters_lane2[11];
+                        ws_lane2[4] = active_clusters_lane2[12];
+                        ws_lane2[5] = active_clusters_lane2[13];
+                        ws_lane2[6] = active_clusters_lane2[14];
+                        ws_lane2[7] = active_clusters_lane2[15];
+                        alu_mac_count_lane2 = 0;
+                    } else {
+                        // never reached
+                    }
+                }
+
+                prod_lane2[0] = (signed<8>)ws_lane2[0] * (signed<8>)acts[0];
+                prod_lane2[1] = (signed<8>)ws_lane2[1] * (signed<8>)acts[1];
+                prod_lane2[2] = (signed<8>)ws_lane2[2] * (signed<8>)acts[2];
+                prod_lane2[3] = (signed<8>)ws_lane2[3] * (signed<8>)acts[3];
+                prod_lane2[4] = (signed<8>)ws_lane2[4] * (signed<8>)acts[4];
+                prod_lane2[5] = (signed<8>)ws_lane2[5] * (signed<8>)acts[5];
+                prod_lane2[6] = (signed<8>)ws_lane2[6] * (signed<8>)acts[6];
+                prod_lane2[7] = (signed<8>)ws_lane2[7] * (signed<8>)acts[7];
+                sum_lane2[0] = sum_lane2[0] + prod_lane2[0];
+                sum_lane2[1] = sum_lane2[1] + prod_lane2[1];
+                sum_lane2[2] = sum_lane2[2] + prod_lane2[2];
+                sum_lane2[3] = sum_lane2[3] + prod_lane2[3];
+                sum_lane2[4] = sum_lane2[4] + prod_lane2[4];
+                sum_lane2[5] = sum_lane2[5] + prod_lane2[5];
+                sum_lane2[6] = sum_lane2[6] + prod_lane2[6];
+                sum_lane2[7] = sum_lane2[7] + prod_lane2[7];
+
+                if (last_cluster_num == 2) {
+                    if (alu_mac_count_lane3 == 0) {
+                        ws_lane3[0] = active_clusters_lane3[0];
+                        ws_lane3[1] = active_clusters_lane3[1];
+                        ws_lane3[2] = active_clusters_lane3[2];
+                        ws_lane3[3] = active_clusters_lane3[3];
+                        ws_lane3[4] = active_clusters_lane3[4];
+                        ws_lane3[5] = active_clusters_lane3[5];
+                        ws_lane3[6] = active_clusters_lane3[6];
+                        ws_lane3[7] = active_clusters_lane3[7];
+                        alu_mac_count_lane3 = 1;
+                    } else if (alu_mac_count_lane3 == 1) {
+                        ws_lane3[0] = active_clusters_lane3[8];
+                        ws_lane3[1] = active_clusters_lane3[9];
+                        ws_lane3[2] = active_clusters_lane3[10];
+                        ws_lane3[3] = active_clusters_lane3[11];
+                        ws_lane3[4] = active_clusters_lane3[12];
+                        ws_lane3[5] = active_clusters_lane3[13];
+                        ws_lane3[6] = active_clusters_lane3[14];
+                        ws_lane3[7] = active_clusters_lane3[15];
+                        alu_mac_count_lane3 = 2;
+                    } else if (alu_mac_count_lane3 == 2) {
+                        ws_lane3[0] = active_clusters_lane3[16];
+                        ws_lane3[1] = active_clusters_lane3[17];
+                        ws_lane3[2] = active_clusters_lane3[18];
+                        ws_lane3[3] = active_clusters_lane3[19];
+                        ws_lane3[4] = active_clusters_lane3[20];
+                        ws_lane3[5] = active_clusters_lane3[21];
+                        ws_lane3[6] = active_clusters_lane3[22];
+                        ws_lane3[7] = active_clusters_lane3[23];
+                        alu_mac_count_lane3 = 3;
+                    } else {
+                        ws_lane3[0] = active_clusters_lane3[24];
+                        ws_lane3[1] = active_clusters_lane3[25];
+                        ws_lane3[2] = active_clusters_lane3[26];
+                        ws_lane3[3] = active_clusters_lane3[27];
+                        ws_lane3[4] = active_clusters_lane3[28];
+                        ws_lane3[5] = active_clusters_lane3[29];
+                        ws_lane3[6] = active_clusters_lane3[30];
+                        ws_lane3[7] = active_clusters_lane3[31];
+                        alu_mac_count_lane3 = 0;
+                    }
+                } else if (last_cluster_num == 4) {
+                    if (alu_mac_count_lane3 == 0) {
+                        ws_lane3[0] = active_clusters_lane3[0];
+                        ws_lane3[1] = active_clusters_lane3[1];
+                        ws_lane3[2] = active_clusters_lane3[2];
+                        ws_lane3[3] = active_clusters_lane3[3];
+                        ws_lane3[4] = active_clusters_lane3[4];
+                        ws_lane3[5] = active_clusters_lane3[5];
+                        ws_lane3[6] = active_clusters_lane3[6];
+                        ws_lane3[7] = active_clusters_lane3[7];
+                        alu_mac_count_lane3 = 1;
+                    } else if (alu_mac_count_lane3 == 1) {
+                        ws_lane3[0] = active_clusters_lane3[8];
+                        ws_lane3[1] = active_clusters_lane3[9];
+                        ws_lane3[2] = active_clusters_lane3[10];
+                        ws_lane3[3] = active_clusters_lane3[11];
+                        ws_lane3[4] = active_clusters_lane3[12];
+                        ws_lane3[5] = active_clusters_lane3[13];
+                        ws_lane3[6] = active_clusters_lane3[14];
+                        ws_lane3[7] = active_clusters_lane3[15];
+                        alu_mac_count_lane3 = 2;
+                    } else if (alu_mac_count_lane3 == 2) {
+                        ws_lane3[0] = active_clusters_lane3[16];
+                        ws_lane3[1] = active_clusters_lane3[17];
+                        ws_lane3[2] = active_clusters_lane3[18];
+                        ws_lane3[3] = active_clusters_lane3[19];
+                        ws_lane3[4] = active_clusters_lane3[20];
+                        ws_lane3[5] = active_clusters_lane3[21];
+                        ws_lane3[6] = active_clusters_lane3[22];
+                        ws_lane3[7] = active_clusters_lane3[23];
+                        alu_mac_count_lane3 = 3;
+                    } else {
+                        ws_lane3[0] = active_clusters_lane3[24];
+                        ws_lane3[1] = active_clusters_lane3[25];
+                        ws_lane3[2] = active_clusters_lane3[26];
+                        ws_lane3[3] = active_clusters_lane3[27];
+                        ws_lane3[4] = active_clusters_lane3[28];
+                        ws_lane3[5] = active_clusters_lane3[29];
+                        ws_lane3[6] = active_clusters_lane3[30];
+                        ws_lane3[7] = active_clusters_lane3[31];
+                        alu_mac_count_lane3 = 0;
+                    }
+                } else if (last_cluster_num == 16) {
+                    if (alu_mac_count_lane3 == 0) {
+                        ws_lane3[0] = active_clusters_lane3[0];
+                        ws_lane3[1] = active_clusters_lane3[1];
+                        ws_lane3[2] = active_clusters_lane3[2];
+                        ws_lane3[3] = active_clusters_lane3[3];
+                        ws_lane3[4] = active_clusters_lane3[4];
+                        ws_lane3[5] = active_clusters_lane3[5];
+                        ws_lane3[6] = active_clusters_lane3[6];
+                        ws_lane3[7] = active_clusters_lane3[7];
+                        alu_mac_count_lane3 = 1;
+                    } else if (alu_mac_count_lane3 == 1) {
+                        ws_lane3[0] = active_clusters_lane3[8];
+                        ws_lane3[1] = active_clusters_lane3[9];
+                        ws_lane3[2] = active_clusters_lane3[10];
+                        ws_lane3[3] = active_clusters_lane3[11];
+                        ws_lane3[4] = active_clusters_lane3[12];
+                        ws_lane3[5] = active_clusters_lane3[13];
+                        ws_lane3[6] = active_clusters_lane3[14];
+                        ws_lane3[7] = active_clusters_lane3[15];
+                        alu_mac_count_lane3 = 0;
+                    } else {
+                        // never reached
+                    }
+                }
+
+                prod_lane3[0] = (signed<8>)ws_lane3[0] * (signed<8>)acts[0];
+                prod_lane3[1] = (signed<8>)ws_lane3[1] * (signed<8>)acts[1];
+                prod_lane3[2] = (signed<8>)ws_lane3[2] * (signed<8>)acts[2];
+                prod_lane3[3] = (signed<8>)ws_lane3[3] * (signed<8>)acts[3];
+                prod_lane3[4] = (signed<8>)ws_lane3[4] * (signed<8>)acts[4];
+                prod_lane3[5] = (signed<8>)ws_lane3[5] * (signed<8>)acts[5];
+                prod_lane3[6] = (signed<8>)ws_lane3[6] * (signed<8>)acts[6];
+                prod_lane3[7] = (signed<8>)ws_lane3[7] * (signed<8>)acts[7];
+                sum_lane3[0] = sum_lane3[0] + prod_lane3[0];
+                sum_lane3[1] = sum_lane3[1] + prod_lane3[1];
+                sum_lane3[2] = sum_lane3[2] + prod_lane3[2];
+                sum_lane3[3] = sum_lane3[3] + prod_lane3[3];
+                sum_lane3[4] = sum_lane3[4] + prod_lane3[4];
+                sum_lane3[5] = sum_lane3[5] + prod_lane3[5];
+                sum_lane3[6] = sum_lane3[6] + prod_lane3[6];
+                sum_lane3[7] = sum_lane3[7] + prod_lane3[7];
+
+                if (rd != 0) {
+                    X[rd] = 32'hABCD0001;
+                }
+            }
+        }
+        CFU0_ALU_MAC_LANE0123 {
+            encoding: 7'b1000000 :: rs2[4:0] :: rs1[4:0] :: 3'b110 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.alu_mac_lane0123", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                acts[0] = (signed)(X[rs1][ 7: 0]);
+                acts[1] = (signed)(X[rs1][15: 8]);
+                acts[2] = (signed)(X[rs1][23:16]);
+                acts[3] = (signed)(X[rs1][31:24]);
+                acts[4] = (signed)(X[rs2][ 7: 0]);
+                acts[5] = (signed)(X[rs2][15: 8]);
+                acts[6] = (signed)(X[rs2][23:16]);
+                acts[7] = (signed)(X[rs2][31:24]);
+                if (last_cluster_num == 2) {
+                    if (alu_mac_count_lane0 == 0) {
+                        ws_lane0[0] = active_clusters_lane0[0];
+                        ws_lane0[1] = active_clusters_lane0[1];
+                        ws_lane0[2] = active_clusters_lane0[2];
+                        ws_lane0[3] = active_clusters_lane0[3];
+                        ws_lane0[4] = active_clusters_lane0[4];
+                        ws_lane0[5] = active_clusters_lane0[5];
+                        ws_lane0[6] = active_clusters_lane0[6];
+                        ws_lane0[7] = active_clusters_lane0[7];
+                        alu_mac_count_lane0 = 1;
+                    } else if (alu_mac_count_lane0 == 1) {
+                        ws_lane0[0] = active_clusters_lane0[8];
+                        ws_lane0[1] = active_clusters_lane0[9];
+                        ws_lane0[2] = active_clusters_lane0[10];
+                        ws_lane0[3] = active_clusters_lane0[11];
+                        ws_lane0[4] = active_clusters_lane0[12];
+                        ws_lane0[5] = active_clusters_lane0[13];
+                        ws_lane0[6] = active_clusters_lane0[14];
+                        ws_lane0[7] = active_clusters_lane0[15];
+                        alu_mac_count_lane0 = 2;
+                    } else if (alu_mac_count_lane0 == 2) {
+                        ws_lane0[0] = active_clusters_lane0[16];
+                        ws_lane0[1] = active_clusters_lane0[17];
+                        ws_lane0[2] = active_clusters_lane0[18];
+                        ws_lane0[3] = active_clusters_lane0[19];
+                        ws_lane0[4] = active_clusters_lane0[20];
+                        ws_lane0[5] = active_clusters_lane0[21];
+                        ws_lane0[6] = active_clusters_lane0[22];
+                        ws_lane0[7] = active_clusters_lane0[23];
+                        alu_mac_count_lane0 = 3;
+                    } else {
+                        ws_lane0[0] = active_clusters_lane0[24];
+                        ws_lane0[1] = active_clusters_lane0[25];
+                        ws_lane0[2] = active_clusters_lane0[26];
+                        ws_lane0[3] = active_clusters_lane0[27];
+                        ws_lane0[4] = active_clusters_lane0[28];
+                        ws_lane0[5] = active_clusters_lane0[29];
+                        ws_lane0[6] = active_clusters_lane0[30];
+                        ws_lane0[7] = active_clusters_lane0[31];
+                        alu_mac_count_lane0 = 0;
+                    }
+                } else if (last_cluster_num == 4) {
+                    if (alu_mac_count_lane0 == 0) {
+                        ws_lane0[0] = active_clusters_lane0[0];
+                        ws_lane0[1] = active_clusters_lane0[1];
+                        ws_lane0[2] = active_clusters_lane0[2];
+                        ws_lane0[3] = active_clusters_lane0[3];
+                        ws_lane0[4] = active_clusters_lane0[4];
+                        ws_lane0[5] = active_clusters_lane0[5];
+                        ws_lane0[6] = active_clusters_lane0[6];
+                        ws_lane0[7] = active_clusters_lane0[7];
+                        alu_mac_count_lane0 = 1;
+                    } else if (alu_mac_count_lane0 == 1) {
+                        ws_lane0[0] = active_clusters_lane0[8];
+                        ws_lane0[1] = active_clusters_lane0[9];
+                        ws_lane0[2] = active_clusters_lane0[10];
+                        ws_lane0[3] = active_clusters_lane0[11];
+                        ws_lane0[4] = active_clusters_lane0[12];
+                        ws_lane0[5] = active_clusters_lane0[13];
+                        ws_lane0[6] = active_clusters_lane0[14];
+                        ws_lane0[7] = active_clusters_lane0[15];
+                        alu_mac_count_lane0 = 2;
+                    } else if (alu_mac_count_lane0 == 2) {
+                        ws_lane0[0] = active_clusters_lane0[16];
+                        ws_lane0[1] = active_clusters_lane0[17];
+                        ws_lane0[2] = active_clusters_lane0[18];
+                        ws_lane0[3] = active_clusters_lane0[19];
+                        ws_lane0[4] = active_clusters_lane0[20];
+                        ws_lane0[5] = active_clusters_lane0[21];
+                        ws_lane0[6] = active_clusters_lane0[22];
+                        ws_lane0[7] = active_clusters_lane0[23];
+                        alu_mac_count_lane0 = 3;
+                    } else {
+                        ws_lane0[0] = active_clusters_lane0[24];
+                        ws_lane0[1] = active_clusters_lane0[25];
+                        ws_lane0[2] = active_clusters_lane0[26];
+                        ws_lane0[3] = active_clusters_lane0[27];
+                        ws_lane0[4] = active_clusters_lane0[28];
+                        ws_lane0[5] = active_clusters_lane0[29];
+                        ws_lane0[6] = active_clusters_lane0[30];
+                        ws_lane0[7] = active_clusters_lane0[31];
+                        alu_mac_count_lane0 = 0;
+                    }
+                } else if (last_cluster_num == 16) {
+                    if (alu_mac_count_lane0 == 0) {
+                        ws_lane0[0] = active_clusters_lane0[0];
+                        ws_lane0[1] = active_clusters_lane0[1];
+                        ws_lane0[2] = active_clusters_lane0[2];
+                        ws_lane0[3] = active_clusters_lane0[3];
+                        ws_lane0[4] = active_clusters_lane0[4];
+                        ws_lane0[5] = active_clusters_lane0[5];
+                        ws_lane0[6] = active_clusters_lane0[6];
+                        ws_lane0[7] = active_clusters_lane0[7];
+                        alu_mac_count_lane0 = 1;
+                    } else if (alu_mac_count_lane0 == 1) {
+                        ws_lane0[0] = active_clusters_lane0[8];
+                        ws_lane0[1] = active_clusters_lane0[9];
+                        ws_lane0[2] = active_clusters_lane0[10];
+                        ws_lane0[3] = active_clusters_lane0[11];
+                        ws_lane0[4] = active_clusters_lane0[12];
+                        ws_lane0[5] = active_clusters_lane0[13];
+                        ws_lane0[6] = active_clusters_lane0[14];
+                        ws_lane0[7] = active_clusters_lane0[15];
+                        alu_mac_count_lane0 = 0;
+                    } else {
+                        // never reached
+                    }
+                }
+
+                prod_lane0[0] = (signed<8>)ws_lane0[0] * (signed<8>)acts[0];
+                prod_lane0[1] = (signed<8>)ws_lane0[1] * (signed<8>)acts[1];
+                prod_lane0[2] = (signed<8>)ws_lane0[2] * (signed<8>)acts[2];
+                prod_lane0[3] = (signed<8>)ws_lane0[3] * (signed<8>)acts[3];
+                prod_lane0[4] = (signed<8>)ws_lane0[4] * (signed<8>)acts[4];
+                prod_lane0[5] = (signed<8>)ws_lane0[5] * (signed<8>)acts[5];
+                prod_lane0[6] = (signed<8>)ws_lane0[6] * (signed<8>)acts[6];
+                prod_lane0[7] = (signed<8>)ws_lane0[7] * (signed<8>)acts[7];
+                sum_lane0[0] = sum_lane0[0] + prod_lane0[0];
+                sum_lane0[1] = sum_lane0[1] + prod_lane0[1];
+                sum_lane0[2] = sum_lane0[2] + prod_lane0[2];
+                sum_lane0[3] = sum_lane0[3] + prod_lane0[3];
+                sum_lane0[4] = sum_lane0[4] + prod_lane0[4];
+                sum_lane0[5] = sum_lane0[5] + prod_lane0[5];
+                sum_lane0[6] = sum_lane0[6] + prod_lane0[6];
+                sum_lane0[7] = sum_lane0[7] + prod_lane0[7];
+
+                if (last_cluster_num == 2) {
+                    if (alu_mac_count_lane1 == 0) {
+                        ws_lane1[0] = active_clusters_lane1[0];
+                        ws_lane1[1] = active_clusters_lane1[1];
+                        ws_lane1[2] = active_clusters_lane1[2];
+                        ws_lane1[3] = active_clusters_lane1[3];
+                        ws_lane1[4] = active_clusters_lane1[4];
+                        ws_lane1[5] = active_clusters_lane1[5];
+                        ws_lane1[6] = active_clusters_lane1[6];
+                        ws_lane1[7] = active_clusters_lane1[7];
+                        alu_mac_count_lane1 = 1;
+                    } else if (alu_mac_count_lane1 == 1) {
+                        ws_lane1[0] = active_clusters_lane1[8];
+                        ws_lane1[1] = active_clusters_lane1[9];
+                        ws_lane1[2] = active_clusters_lane1[10];
+                        ws_lane1[3] = active_clusters_lane1[11];
+                        ws_lane1[4] = active_clusters_lane1[12];
+                        ws_lane1[5] = active_clusters_lane1[13];
+                        ws_lane1[6] = active_clusters_lane1[14];
+                        ws_lane1[7] = active_clusters_lane1[15];
+                        alu_mac_count_lane1 = 2;
+                    } else if (alu_mac_count_lane1 == 2) {
+                        ws_lane1[0] = active_clusters_lane1[16];
+                        ws_lane1[1] = active_clusters_lane1[17];
+                        ws_lane1[2] = active_clusters_lane1[18];
+                        ws_lane1[3] = active_clusters_lane1[19];
+                        ws_lane1[4] = active_clusters_lane1[20];
+                        ws_lane1[5] = active_clusters_lane1[21];
+                        ws_lane1[6] = active_clusters_lane1[22];
+                        ws_lane1[7] = active_clusters_lane1[23];
+                        alu_mac_count_lane1 = 3;
+                    } else {
+                        ws_lane1[0] = active_clusters_lane1[24];
+                        ws_lane1[1] = active_clusters_lane1[25];
+                        ws_lane1[2] = active_clusters_lane1[26];
+                        ws_lane1[3] = active_clusters_lane1[27];
+                        ws_lane1[4] = active_clusters_lane1[28];
+                        ws_lane1[5] = active_clusters_lane1[29];
+                        ws_lane1[6] = active_clusters_lane1[30];
+                        ws_lane1[7] = active_clusters_lane1[31];
+                        alu_mac_count_lane1 = 0;
+                    }
+                } else if (last_cluster_num == 4) {
+                    if (alu_mac_count_lane1 == 0) {
+                        ws_lane1[0] = active_clusters_lane1[0];
+                        ws_lane1[1] = active_clusters_lane1[1];
+                        ws_lane1[2] = active_clusters_lane1[2];
+                        ws_lane1[3] = active_clusters_lane1[3];
+                        ws_lane1[4] = active_clusters_lane1[4];
+                        ws_lane1[5] = active_clusters_lane1[5];
+                        ws_lane1[6] = active_clusters_lane1[6];
+                        ws_lane1[7] = active_clusters_lane1[7];
+                        alu_mac_count_lane1 = 1;
+                    } else if (alu_mac_count_lane1 == 1) {
+                        ws_lane1[0] = active_clusters_lane1[8];
+                        ws_lane1[1] = active_clusters_lane1[9];
+                        ws_lane1[2] = active_clusters_lane1[10];
+                        ws_lane1[3] = active_clusters_lane1[11];
+                        ws_lane1[4] = active_clusters_lane1[12];
+                        ws_lane1[5] = active_clusters_lane1[13];
+                        ws_lane1[6] = active_clusters_lane1[14];
+                        ws_lane1[7] = active_clusters_lane1[15];
+                        alu_mac_count_lane1 = 2;
+                    } else if (alu_mac_count_lane1 == 2) {
+                        ws_lane1[0] = active_clusters_lane1[16];
+                        ws_lane1[1] = active_clusters_lane1[17];
+                        ws_lane1[2] = active_clusters_lane1[18];
+                        ws_lane1[3] = active_clusters_lane1[19];
+                        ws_lane1[4] = active_clusters_lane1[20];
+                        ws_lane1[5] = active_clusters_lane1[21];
+                        ws_lane1[6] = active_clusters_lane1[22];
+                        ws_lane1[7] = active_clusters_lane1[23];
+                        alu_mac_count_lane1 = 3;
+                    } else {
+                        ws_lane1[0] = active_clusters_lane1[24];
+                        ws_lane1[1] = active_clusters_lane1[25];
+                        ws_lane1[2] = active_clusters_lane1[26];
+                        ws_lane1[3] = active_clusters_lane1[27];
+                        ws_lane1[4] = active_clusters_lane1[28];
+                        ws_lane1[5] = active_clusters_lane1[29];
+                        ws_lane1[6] = active_clusters_lane1[30];
+                        ws_lane1[7] = active_clusters_lane1[31];
+                        alu_mac_count_lane1 = 0;
+                    }
+                } else if (last_cluster_num == 16) {
+                    if (alu_mac_count_lane1 == 0) {
+                        ws_lane1[0] = active_clusters_lane1[0];
+                        ws_lane1[1] = active_clusters_lane1[1];
+                        ws_lane1[2] = active_clusters_lane1[2];
+                        ws_lane1[3] = active_clusters_lane1[3];
+                        ws_lane1[4] = active_clusters_lane1[4];
+                        ws_lane1[5] = active_clusters_lane1[5];
+                        ws_lane1[6] = active_clusters_lane1[6];
+                        ws_lane1[7] = active_clusters_lane1[7];
+                        alu_mac_count_lane1 = 1;
+                    } else if (alu_mac_count_lane1 == 1) {
+                        ws_lane1[0] = active_clusters_lane1[8];
+                        ws_lane1[1] = active_clusters_lane1[9];
+                        ws_lane1[2] = active_clusters_lane1[10];
+                        ws_lane1[3] = active_clusters_lane1[11];
+                        ws_lane1[4] = active_clusters_lane1[12];
+                        ws_lane1[5] = active_clusters_lane1[13];
+                        ws_lane1[6] = active_clusters_lane1[14];
+                        ws_lane1[7] = active_clusters_lane1[15];
+                        alu_mac_count_lane1 = 0;
+                    } else {
+                        // never reached
+                    }
+                }
+
+                prod_lane1[0] = (signed<8>)ws_lane1[0] * (signed<8>)acts[0];
+                prod_lane1[1] = (signed<8>)ws_lane1[1] * (signed<8>)acts[1];
+                prod_lane1[2] = (signed<8>)ws_lane1[2] * (signed<8>)acts[2];
+                prod_lane1[3] = (signed<8>)ws_lane1[3] * (signed<8>)acts[3];
+                prod_lane1[4] = (signed<8>)ws_lane1[4] * (signed<8>)acts[4];
+                prod_lane1[5] = (signed<8>)ws_lane1[5] * (signed<8>)acts[5];
+                prod_lane1[6] = (signed<8>)ws_lane1[6] * (signed<8>)acts[6];
+                prod_lane1[7] = (signed<8>)ws_lane1[7] * (signed<8>)acts[7];
+                sum_lane1[0] = sum_lane1[0] + prod_lane1[0];
+                sum_lane1[1] = sum_lane1[1] + prod_lane1[1];
+                sum_lane1[2] = sum_lane1[2] + prod_lane1[2];
+                sum_lane1[3] = sum_lane1[3] + prod_lane1[3];
+                sum_lane1[4] = sum_lane1[4] + prod_lane1[4];
+                sum_lane1[5] = sum_lane1[5] + prod_lane1[5];
+                sum_lane1[6] = sum_lane1[6] + prod_lane1[6];
+                sum_lane1[7] = sum_lane1[7] + prod_lane1[7];
+
+                if (last_cluster_num == 2) {
+                    if (alu_mac_count_lane2 == 0) {
+                        ws_lane2[0] = active_clusters_lane2[0];
+                        ws_lane2[1] = active_clusters_lane2[1];
+                        ws_lane2[2] = active_clusters_lane2[2];
+                        ws_lane2[3] = active_clusters_lane2[3];
+                        ws_lane2[4] = active_clusters_lane2[4];
+                        ws_lane2[5] = active_clusters_lane2[5];
+                        ws_lane2[6] = active_clusters_lane2[6];
+                        ws_lane2[7] = active_clusters_lane2[7];
+                        alu_mac_count_lane2 = 1;
+                    } else if (alu_mac_count_lane2 == 1) {
+                        ws_lane2[0] = active_clusters_lane2[8];
+                        ws_lane2[1] = active_clusters_lane2[9];
+                        ws_lane2[2] = active_clusters_lane2[10];
+                        ws_lane2[3] = active_clusters_lane2[11];
+                        ws_lane2[4] = active_clusters_lane2[12];
+                        ws_lane2[5] = active_clusters_lane2[13];
+                        ws_lane2[6] = active_clusters_lane2[14];
+                        ws_lane2[7] = active_clusters_lane2[15];
+                        alu_mac_count_lane2 = 2;
+                    } else if (alu_mac_count_lane2 == 2) {
+                        ws_lane2[0] = active_clusters_lane2[16];
+                        ws_lane2[1] = active_clusters_lane2[17];
+                        ws_lane2[2] = active_clusters_lane2[18];
+                        ws_lane2[3] = active_clusters_lane2[19];
+                        ws_lane2[4] = active_clusters_lane2[20];
+                        ws_lane2[5] = active_clusters_lane2[21];
+                        ws_lane2[6] = active_clusters_lane2[22];
+                        ws_lane2[7] = active_clusters_lane2[23];
+                        alu_mac_count_lane2 = 3;
+                    } else {
+                        ws_lane2[0] = active_clusters_lane2[24];
+                        ws_lane2[1] = active_clusters_lane2[25];
+                        ws_lane2[2] = active_clusters_lane2[26];
+                        ws_lane2[3] = active_clusters_lane2[27];
+                        ws_lane2[4] = active_clusters_lane2[28];
+                        ws_lane2[5] = active_clusters_lane2[29];
+                        ws_lane2[6] = active_clusters_lane2[30];
+                        ws_lane2[7] = active_clusters_lane2[31];
+                        alu_mac_count_lane2 = 0;
+                    }
+                } else if (last_cluster_num == 4) {
+                    if (alu_mac_count_lane2 == 0) {
+                        ws_lane2[0] = active_clusters_lane2[0];
+                        ws_lane2[1] = active_clusters_lane2[1];
+                        ws_lane2[2] = active_clusters_lane2[2];
+                        ws_lane2[3] = active_clusters_lane2[3];
+                        ws_lane2[4] = active_clusters_lane2[4];
+                        ws_lane2[5] = active_clusters_lane2[5];
+                        ws_lane2[6] = active_clusters_lane2[6];
+                        ws_lane2[7] = active_clusters_lane2[7];
+                        alu_mac_count_lane2 = 1;
+                    } else if (alu_mac_count_lane2 == 1) {
+                        ws_lane2[0] = active_clusters_lane2[8];
+                        ws_lane2[1] = active_clusters_lane2[9];
+                        ws_lane2[2] = active_clusters_lane2[10];
+                        ws_lane2[3] = active_clusters_lane2[11];
+                        ws_lane2[4] = active_clusters_lane2[12];
+                        ws_lane2[5] = active_clusters_lane2[13];
+                        ws_lane2[6] = active_clusters_lane2[14];
+                        ws_lane2[7] = active_clusters_lane2[15];
+                        alu_mac_count_lane2 = 2;
+                    } else if (alu_mac_count_lane2 == 2) {
+                        ws_lane2[0] = active_clusters_lane2[16];
+                        ws_lane2[1] = active_clusters_lane2[17];
+                        ws_lane2[2] = active_clusters_lane2[18];
+                        ws_lane2[3] = active_clusters_lane2[19];
+                        ws_lane2[4] = active_clusters_lane2[20];
+                        ws_lane2[5] = active_clusters_lane2[21];
+                        ws_lane2[6] = active_clusters_lane2[22];
+                        ws_lane2[7] = active_clusters_lane2[23];
+                        alu_mac_count_lane2 = 3;
+                    } else {
+                        ws_lane2[0] = active_clusters_lane2[24];
+                        ws_lane2[1] = active_clusters_lane2[25];
+                        ws_lane2[2] = active_clusters_lane2[26];
+                        ws_lane2[3] = active_clusters_lane2[27];
+                        ws_lane2[4] = active_clusters_lane2[28];
+                        ws_lane2[5] = active_clusters_lane2[29];
+                        ws_lane2[6] = active_clusters_lane2[30];
+                        ws_lane2[7] = active_clusters_lane2[31];
+                        alu_mac_count_lane2 = 0;
+                    }
+                } else if (last_cluster_num == 16) {
+                    if (alu_mac_count_lane2 == 0) {
+                        ws_lane2[0] = active_clusters_lane2[0];
+                        ws_lane2[1] = active_clusters_lane2[1];
+                        ws_lane2[2] = active_clusters_lane2[2];
+                        ws_lane2[3] = active_clusters_lane2[3];
+                        ws_lane2[4] = active_clusters_lane2[4];
+                        ws_lane2[5] = active_clusters_lane2[5];
+                        ws_lane2[6] = active_clusters_lane2[6];
+                        ws_lane2[7] = active_clusters_lane2[7];
+                        alu_mac_count_lane2 = 1;
+                    } else if (alu_mac_count_lane2 == 1) {
+                        ws_lane2[0] = active_clusters_lane2[8];
+                        ws_lane2[1] = active_clusters_lane2[9];
+                        ws_lane2[2] = active_clusters_lane2[10];
+                        ws_lane2[3] = active_clusters_lane2[11];
+                        ws_lane2[4] = active_clusters_lane2[12];
+                        ws_lane2[5] = active_clusters_lane2[13];
+                        ws_lane2[6] = active_clusters_lane2[14];
+                        ws_lane2[7] = active_clusters_lane2[15];
+                        alu_mac_count_lane2 = 0;
+                    } else {
+                        // never reached
+                    }
+                }
+
+                prod_lane2[0] = (signed<8>)ws_lane2[0] * (signed<8>)acts[0];
+                prod_lane2[1] = (signed<8>)ws_lane2[1] * (signed<8>)acts[1];
+                prod_lane2[2] = (signed<8>)ws_lane2[2] * (signed<8>)acts[2];
+                prod_lane2[3] = (signed<8>)ws_lane2[3] * (signed<8>)acts[3];
+                prod_lane2[4] = (signed<8>)ws_lane2[4] * (signed<8>)acts[4];
+                prod_lane2[5] = (signed<8>)ws_lane2[5] * (signed<8>)acts[5];
+                prod_lane2[6] = (signed<8>)ws_lane2[6] * (signed<8>)acts[6];
+                prod_lane2[7] = (signed<8>)ws_lane2[7] * (signed<8>)acts[7];
+                sum_lane2[0] = sum_lane2[0] + prod_lane2[0];
+                sum_lane2[1] = sum_lane2[1] + prod_lane2[1];
+                sum_lane2[2] = sum_lane2[2] + prod_lane2[2];
+                sum_lane2[3] = sum_lane2[3] + prod_lane2[3];
+                sum_lane2[4] = sum_lane2[4] + prod_lane2[4];
+                sum_lane2[5] = sum_lane2[5] + prod_lane2[5];
+                sum_lane2[6] = sum_lane2[6] + prod_lane2[6];
+                sum_lane2[7] = sum_lane2[7] + prod_lane2[7];
+
+                if (last_cluster_num == 2) {
+                    if (alu_mac_count_lane3 == 0) {
+                        ws_lane3[0] = active_clusters_lane3[0];
+                        ws_lane3[1] = active_clusters_lane3[1];
+                        ws_lane3[2] = active_clusters_lane3[2];
+                        ws_lane3[3] = active_clusters_lane3[3];
+                        ws_lane3[4] = active_clusters_lane3[4];
+                        ws_lane3[5] = active_clusters_lane3[5];
+                        ws_lane3[6] = active_clusters_lane3[6];
+                        ws_lane3[7] = active_clusters_lane3[7];
+                        alu_mac_count_lane3 = 1;
+                    } else if (alu_mac_count_lane3 == 1) {
+                        ws_lane3[0] = active_clusters_lane3[8];
+                        ws_lane3[1] = active_clusters_lane3[9];
+                        ws_lane3[2] = active_clusters_lane3[10];
+                        ws_lane3[3] = active_clusters_lane3[11];
+                        ws_lane3[4] = active_clusters_lane3[12];
+                        ws_lane3[5] = active_clusters_lane3[13];
+                        ws_lane3[6] = active_clusters_lane3[14];
+                        ws_lane3[7] = active_clusters_lane3[15];
+                        alu_mac_count_lane3 = 2;
+                    } else if (alu_mac_count_lane3 == 2) {
+                        ws_lane3[0] = active_clusters_lane3[16];
+                        ws_lane3[1] = active_clusters_lane3[17];
+                        ws_lane3[2] = active_clusters_lane3[18];
+                        ws_lane3[3] = active_clusters_lane3[19];
+                        ws_lane3[4] = active_clusters_lane3[20];
+                        ws_lane3[5] = active_clusters_lane3[21];
+                        ws_lane3[6] = active_clusters_lane3[22];
+                        ws_lane3[7] = active_clusters_lane3[23];
+                        alu_mac_count_lane3 = 3;
+                    } else {
+                        ws_lane3[0] = active_clusters_lane3[24];
+                        ws_lane3[1] = active_clusters_lane3[25];
+                        ws_lane3[2] = active_clusters_lane3[26];
+                        ws_lane3[3] = active_clusters_lane3[27];
+                        ws_lane3[4] = active_clusters_lane3[28];
+                        ws_lane3[5] = active_clusters_lane3[29];
+                        ws_lane3[6] = active_clusters_lane3[30];
+                        ws_lane3[7] = active_clusters_lane3[31];
+                        alu_mac_count_lane3 = 0;
+                    }
+                } else if (last_cluster_num == 4) {
+                    if (alu_mac_count_lane3 == 0) {
+                        ws_lane3[0] = active_clusters_lane3[0];
+                        ws_lane3[1] = active_clusters_lane3[1];
+                        ws_lane3[2] = active_clusters_lane3[2];
+                        ws_lane3[3] = active_clusters_lane3[3];
+                        ws_lane3[4] = active_clusters_lane3[4];
+                        ws_lane3[5] = active_clusters_lane3[5];
+                        ws_lane3[6] = active_clusters_lane3[6];
+                        ws_lane3[7] = active_clusters_lane3[7];
+                        alu_mac_count_lane3 = 1;
+                    } else if (alu_mac_count_lane3 == 1) {
+                        ws_lane3[0] = active_clusters_lane3[8];
+                        ws_lane3[1] = active_clusters_lane3[9];
+                        ws_lane3[2] = active_clusters_lane3[10];
+                        ws_lane3[3] = active_clusters_lane3[11];
+                        ws_lane3[4] = active_clusters_lane3[12];
+                        ws_lane3[5] = active_clusters_lane3[13];
+                        ws_lane3[6] = active_clusters_lane3[14];
+                        ws_lane3[7] = active_clusters_lane3[15];
+                        alu_mac_count_lane3 = 2;
+                    } else if (alu_mac_count_lane3 == 2) {
+                        ws_lane3[0] = active_clusters_lane3[16];
+                        ws_lane3[1] = active_clusters_lane3[17];
+                        ws_lane3[2] = active_clusters_lane3[18];
+                        ws_lane3[3] = active_clusters_lane3[19];
+                        ws_lane3[4] = active_clusters_lane3[20];
+                        ws_lane3[5] = active_clusters_lane3[21];
+                        ws_lane3[6] = active_clusters_lane3[22];
+                        ws_lane3[7] = active_clusters_lane3[23];
+                        alu_mac_count_lane3 = 3;
+                    } else {
+                        ws_lane3[0] = active_clusters_lane3[24];
+                        ws_lane3[1] = active_clusters_lane3[25];
+                        ws_lane3[2] = active_clusters_lane3[26];
+                        ws_lane3[3] = active_clusters_lane3[27];
+                        ws_lane3[4] = active_clusters_lane3[28];
+                        ws_lane3[5] = active_clusters_lane3[29];
+                        ws_lane3[6] = active_clusters_lane3[30];
+                        ws_lane3[7] = active_clusters_lane3[31];
+                        alu_mac_count_lane3 = 0;
+                    }
+                } else if (last_cluster_num == 16) {
+                    if (alu_mac_count_lane3 == 0) {
+                        ws_lane3[0] = active_clusters_lane3[0];
+                        ws_lane3[1] = active_clusters_lane3[1];
+                        ws_lane3[2] = active_clusters_lane3[2];
+                        ws_lane3[3] = active_clusters_lane3[3];
+                        ws_lane3[4] = active_clusters_lane3[4];
+                        ws_lane3[5] = active_clusters_lane3[5];
+                        ws_lane3[6] = active_clusters_lane3[6];
+                        ws_lane3[7] = active_clusters_lane3[7];
+                        alu_mac_count_lane3 = 1;
+                    } else if (alu_mac_count_lane3 == 1) {
+                        ws_lane3[0] = active_clusters_lane3[8];
+                        ws_lane3[1] = active_clusters_lane3[9];
+                        ws_lane3[2] = active_clusters_lane3[10];
+                        ws_lane3[3] = active_clusters_lane3[11];
+                        ws_lane3[4] = active_clusters_lane3[12];
+                        ws_lane3[5] = active_clusters_lane3[13];
+                        ws_lane3[6] = active_clusters_lane3[14];
+                        ws_lane3[7] = active_clusters_lane3[15];
+                        alu_mac_count_lane3 = 0;
+                    } else {
+                        // never reached
+                    }
+                }
+
+                prod_lane3[0] = (signed<8>)ws_lane3[0] * (signed<8>)acts[0];
+                prod_lane3[1] = (signed<8>)ws_lane3[1] * (signed<8>)acts[1];
+                prod_lane3[2] = (signed<8>)ws_lane3[2] * (signed<8>)acts[2];
+                prod_lane3[3] = (signed<8>)ws_lane3[3] * (signed<8>)acts[3];
+                prod_lane3[4] = (signed<8>)ws_lane3[4] * (signed<8>)acts[4];
+                prod_lane3[5] = (signed<8>)ws_lane3[5] * (signed<8>)acts[5];
+                prod_lane3[6] = (signed<8>)ws_lane3[6] * (signed<8>)acts[6];
+                prod_lane3[7] = (signed<8>)ws_lane3[7] * (signed<8>)acts[7];
+                sum_lane3[0] = sum_lane3[0] + prod_lane3[0];
+                sum_lane3[1] = sum_lane3[1] + prod_lane3[1];
+                sum_lane3[2] = sum_lane3[2] + prod_lane3[2];
+                sum_lane3[3] = sum_lane3[3] + prod_lane3[3];
+                sum_lane3[4] = sum_lane3[4] + prod_lane3[4];
+                sum_lane3[5] = sum_lane3[5] + prod_lane3[5];
+                sum_lane3[6] = sum_lane3[6] + prod_lane3[6];
+                sum_lane3[7] = sum_lane3[7] + prod_lane3[7];
+
+                if (rd != 0) {
+                    X[rd] = 32'hABCD0001;
+                }
+            }
+        }
+        CFU0_ALU_RST_LANE0 {
+            encoding: 7'b1001000 :: rs2[4:0] :: rs1[4:0] :: 3'b000 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.alu_rst_lane0", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                sum_lane0[0] = 0; sum_lane0[1] = 0; sum_lane0[2] = 0; sum_lane0[3] = 0;
+                sum_lane0[4] = 0; sum_lane0[5] = 0; sum_lane0[6] = 0; sum_lane0[7] = 0;
+                alu_mac_count_lane0 = 0;
+
+                if (rd != 0) {
+                    X[rd] = 0;
+                }
+
+            }
+        }
+        CFU0_ALU_RST_LANE1 {
+            encoding: 7'b1001000 :: rs2[4:0] :: rs1[4:0] :: 3'b001 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.alu_rst_lane1", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                sum_lane1[0] = 0; sum_lane1[1] = 0; sum_lane1[2] = 0; sum_lane1[3] = 0;
+                sum_lane1[4] = 0; sum_lane1[5] = 0; sum_lane1[6] = 0; sum_lane1[7] = 0;
+                alu_mac_count_lane1 = 0;
+
+                if (rd != 0) {
+                    X[rd] = 0;
+                }
+
+            }
+        }
+        CFU0_ALU_RST_LANE2 {
+            encoding: 7'b1001000 :: rs2[4:0] :: rs1[4:0] :: 3'b010 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.alu_rst_lane2", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                sum_lane2[0] = 0; sum_lane2[1] = 0; sum_lane2[2] = 0; sum_lane2[3] = 0;
+                sum_lane2[4] = 0; sum_lane2[5] = 0; sum_lane2[6] = 0; sum_lane2[7] = 0;
+                alu_mac_count_lane2 = 0;
+
+                if (rd != 0) {
+                    X[rd] = 0;
+                }
+
+            }
+        }
+        CFU0_ALU_RST_LANE3 {
+            encoding: 7'b1001000 :: rs2[4:0] :: rs1[4:0] :: 3'b011 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.alu_rst_lane3", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                sum_lane3[0] = 0; sum_lane3[1] = 0; sum_lane3[2] = 0; sum_lane3[3] = 0;
+                sum_lane3[4] = 0; sum_lane3[5] = 0; sum_lane3[6] = 0; sum_lane3[7] = 0;
+                alu_mac_count_lane3 = 0;
+
+                if (rd != 0) {
+                    X[rd] = 0;
+                }
+
+            }
+        }
+        CFU0_ALU_RST_LANE01 {
+            encoding: 7'b1001000 :: rs2[4:0] :: rs1[4:0] :: 3'b100 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.alu_rst_lane01", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                sum_lane0[0] = 0; sum_lane0[1] = 0; sum_lane0[2] = 0; sum_lane0[3] = 0;
+                sum_lane0[4] = 0; sum_lane0[5] = 0; sum_lane0[6] = 0; sum_lane0[7] = 0;
+                sum_lane1[0] = 0; sum_lane1[1] = 0; sum_lane1[2] = 0; sum_lane1[3] = 0;
+                sum_lane1[4] = 0; sum_lane1[5] = 0; sum_lane1[6] = 0; sum_lane1[7] = 0;
+                alu_mac_count_lane0 = 0;
+                alu_mac_count_lane1 = 0;
+
+                if (rd != 0) {
+                    X[rd] = 0;
+                }
+
+            }
+        }
+        CFU0_ALU_RST_LANE23 {
+            encoding: 7'b1001000 :: rs2[4:0] :: rs1[4:0] :: 3'b101 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.alu_rst_lane23", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                sum_lane2[0] = 0; sum_lane2[1] = 0; sum_lane2[2] = 0; sum_lane2[3] = 0;
+                sum_lane2[4] = 0; sum_lane2[5] = 0; sum_lane2[6] = 0; sum_lane2[7] = 0;
+                sum_lane3[0] = 0; sum_lane3[1] = 0; sum_lane3[2] = 0; sum_lane3[3] = 0;
+                sum_lane3[4] = 0; sum_lane3[5] = 0; sum_lane3[6] = 0; sum_lane3[7] = 0;
+                alu_mac_count_lane2 = 0;
+                alu_mac_count_lane3 = 0;
+
+                if (rd != 0) {
+                    X[rd] = 0;
+                }
+
+            }
+        }
+        CFU0_ALU_RST_LANE0123 {
+            encoding: 7'b1001000 :: rs2[4:0] :: rs1[4:0] :: 3'b110 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.alu_rst_lane0123", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                sum_lane0[0] = 0; sum_lane0[1] = 0; sum_lane0[2] = 0; sum_lane0[3] = 0;
+                sum_lane0[4] = 0; sum_lane0[5] = 0; sum_lane0[6] = 0; sum_lane0[7] = 0;
+                sum_lane1[0] = 0; sum_lane1[1] = 0; sum_lane1[2] = 0; sum_lane1[3] = 0;
+                sum_lane1[4] = 0; sum_lane1[5] = 0; sum_lane1[6] = 0; sum_lane1[7] = 0;
+                sum_lane2[0] = 0; sum_lane2[1] = 0; sum_lane2[2] = 0; sum_lane2[3] = 0;
+                sum_lane2[4] = 0; sum_lane2[5] = 0; sum_lane2[6] = 0; sum_lane2[7] = 0;
+                sum_lane3[0] = 0; sum_lane3[1] = 0; sum_lane3[2] = 0; sum_lane3[3] = 0;
+                sum_lane3[4] = 0; sum_lane3[5] = 0; sum_lane3[6] = 0; sum_lane3[7] = 0;
+                alu_mac_count_lane0 = 0;
+                alu_mac_count_lane1 = 0;
+                alu_mac_count_lane2 = 0;
+                alu_mac_count_lane3 = 0;
+
+                if (rd != 0) {
+                    X[rd] = 0;
+                }
+
+            }
+        }
+        CFU0_MAC_READ_LANE0 {
+            encoding: 7'b1010000 :: rs2[4:0] :: rs1[4:0] :: 3'b000 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.mac_read_lane0", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                signed<XLEN> res = sum_lane0[0] + sum_lane0[1] + sum_lane0[2] + sum_lane0[3] + sum_lane0[4] + sum_lane0[5] + sum_lane0[6] + sum_lane0[7];
+                sum_lane0[0] = 0; sum_lane0[1] = 0; sum_lane0[2] = 0; sum_lane0[3] = 0;
+                sum_lane0[4] = 0; sum_lane0[5] = 0; sum_lane0[6] = 0; sum_lane0[7] = 0;
+                alu_mac_count_lane0 = 0;
+
+                if (rd != 0) {
+                    X[rd] = res;
+                }
+            }
+        }
+        CFU0_MAC_READ_LANE1 {
+            encoding: 7'b1010000 :: rs2[4:0] :: rs1[4:0] :: 3'b001 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.mac_read_lane1", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                signed<XLEN> res = sum_lane1[0] + sum_lane1[1] + sum_lane1[2] + sum_lane1[3] + sum_lane1[4] + sum_lane1[5] + sum_lane1[6] + sum_lane1[7];
+                sum_lane1[0] = 0; sum_lane1[1] = 0; sum_lane1[2] = 0; sum_lane1[3] = 0;
+                sum_lane1[4] = 0; sum_lane1[5] = 0; sum_lane1[6] = 0; sum_lane1[7] = 0;
+                alu_mac_count_lane1 = 0;
+
+                if (rd != 0) {
+                    X[rd] = res;
+                }
+            }
+        }
+        CFU0_MAC_READ_LANE2 {
+            encoding: 7'b1010000 :: rs2[4:0] :: rs1[4:0] :: 3'b010 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.mac_read_lane2", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                signed<XLEN> res = sum_lane2[0] + sum_lane2[1] + sum_lane2[2] + sum_lane2[3] + sum_lane2[4] + sum_lane2[5] + sum_lane2[6] + sum_lane2[7];
+                sum_lane2[0] = 0; sum_lane2[1] = 0; sum_lane2[2] = 0; sum_lane2[3] = 0;
+                sum_lane2[4] = 0; sum_lane2[5] = 0; sum_lane2[6] = 0; sum_lane2[7] = 0;
+                alu_mac_count_lane2 = 0;
+
+                if (rd != 0) {
+                    X[rd] = res;
+                }
+            }
+        }
+        CFU0_MAC_READ_LANE3 {
+            encoding: 7'b1010000 :: rs2[4:0] :: rs1[4:0] :: 3'b011 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.mac_read_lane3", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                signed<XLEN> res = sum_lane3[0] + sum_lane3[1] + sum_lane3[2] + sum_lane3[3] + sum_lane3[4] + sum_lane3[5] + sum_lane3[6] + sum_lane3[7];
+                sum_lane3[0] = 0; sum_lane3[1] = 0; sum_lane3[2] = 0; sum_lane3[3] = 0;
+                sum_lane3[4] = 0; sum_lane3[5] = 0; sum_lane3[6] = 0; sum_lane3[7] = 0;
+                alu_mac_count_lane3 = 0;
+
+                if (rd != 0) {
+                    X[rd] = res;
+                }
+            }
+        }
+        CFU0_MAC_READ_NO_RESET_LANE0 {
+            encoding: 7'b1010100 :: rs2[4:0] :: rs1[4:0] :: 3'b000 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.mac_read_no_reset_lane0", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                signed<XLEN> res = sum_lane0[0] + sum_lane0[1] + sum_lane0[2] + sum_lane0[3] + sum_lane0[4] + sum_lane0[5] + sum_lane0[6] + sum_lane0[7];
+
+                if (rd != 0) {
+                    X[rd] = res;
+                }
+            }
+        }
+        CFU0_MAC_READ_NO_RESET_LANE1 {
+            encoding: 7'b1010100 :: rs2[4:0] :: rs1[4:0] :: 3'b001 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.mac_read_no_reset_lane1", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                signed<XLEN> res = sum_lane1[0] + sum_lane1[1] + sum_lane1[2] + sum_lane1[3] + sum_lane1[4] + sum_lane1[5] + sum_lane1[6] + sum_lane1[7];
+
+                if (rd != 0) {
+                    X[rd] = res;
+                }
+            }
+        }
+        CFU0_MAC_READ_NO_RESET_LANE2 {
+            encoding: 7'b1010100 :: rs2[4:0] :: rs1[4:0] :: 3'b010 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.mac_read_no_reset_lane2", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                signed<XLEN> res = sum_lane2[0] + sum_lane2[1] + sum_lane2[2] + sum_lane2[3] + sum_lane2[4] + sum_lane2[5] + sum_lane2[6] + sum_lane2[7];
+
+                if (rd != 0) {
+                    X[rd] = res;
+                }
+            }
+        }
+        CFU0_MAC_READ_NO_RESET_LANE3 {
+            encoding: 7'b1010100 :: rs2[4:0] :: rs1[4:0] :: 3'b011 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.mac_read_no_reset_lane3", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                signed<XLEN> res = sum_lane3[0] + sum_lane3[1] + sum_lane3[2] + sum_lane3[3] + sum_lane3[4] + sum_lane3[5] + sum_lane3[6] + sum_lane3[7];
+
+                if (rd != 0) {
+                    X[rd] = res;
+                }
+            }
+        }
+        CFU0_DEBUG_DUMP_LANE0 {
+            encoding: 7'b1010010 :: rs2[4:0] :: rs1[4:0] :: 3'b000 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.debug_dump_lane0", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                signed<XLEN> res = (signed<8>)active_clusters_lane0[(X[rs1][4:0])];
+
+                if (rd != 0) {
+                    X[rd] = res;
+                }
+            }
+        }
+        CFU0_DEBUG_DUMP_LANE1 {
+            encoding: 7'b1010010 :: rs2[4:0] :: rs1[4:0] :: 3'b001 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.debug_dump_lane1", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                signed<XLEN> res = (signed<8>)active_clusters_lane1[(X[rs1][4:0])];
+
+                if (rd != 0) {
+                    X[rd] = res;
+                }
+            }
+        }
+        CFU0_DEBUG_DUMP_LANE2 {
+            encoding: 7'b1010010 :: rs2[4:0] :: rs1[4:0] :: 3'b010 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.debug_dump_lane2", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                signed<XLEN> res = (signed<8>)active_clusters_lane2[(X[rs1][4:0])];
+
+                if (rd != 0) {
+                    X[rd] = res;
+                }
+            }
+        }
+        CFU0_DEBUG_DUMP_LANE3 {
+            encoding: 7'b1010010 :: rs2[4:0] :: rs1[4:0] :: 3'b011 :: rd[4:0] :: 7'b0001011;
+            assembly: {"cfu0.debug_dump_lane3", "{name(rd)}, {name(rs1)}, {name(rs2)}" };
+            behavior: {
+                signed<XLEN> res = (signed<8>)active_clusters_lane3[(X[rs1][4:0])];
+
+                if (rd != 0) {
+                    X[rd] = res;
+                }
+            }
+        }
+    }
+
+}

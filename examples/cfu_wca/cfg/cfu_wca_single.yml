@@ -1,0 +1,133 @@
+models:
+  cfu_wca_single:
+    extensions:
+      XCFU0Singlelane:
+        custom_registers:
+          mode: state
+          state_register: WCAState
+        feature: XCFUWCA
+        arch: xcfuwca
+        version: '1.0'
+        experimental: false
+        vendor: true
+intrinsics:
+  intrinsics:
+  - instr_name: CFU0_PUSH_WEIGHTS_LANE0
+    set_name: XCFU0Singlelane
+    intrinsic_name: cfu0_push_weights_lane0
+    ret_type: i32
+    ret_signed: true
+    args:
+    - arg_name: rs1
+      arg_type: i32
+      signed: false
+    - arg_name: rs2
+      arg_type: i32
+      signed: false
+  - instr_name: CFU0_SET_CODEBOOK_2B
+    set_name: XCFU0Singlelane
+    intrinsic_name: cfu0_set_codebook_2b
+    ret_type: i32
+    ret_signed: true
+    args:
+    - arg_name: rs1
+      arg_type: i32
+      signed: false
+  - instr_name: CFU0_SET_CODEBOOK_4B
+    set_name: XCFU0Singlelane
+    intrinsic_name: cfu0_set_codebook_4b
+    ret_type: i32
+    ret_signed: true
+    args:
+    - arg_name: rs1
+      arg_type: i32
+      signed: false
+  - instr_name: CFU0_SET_CODEBOOK_16B_LO
+    set_name: XCFU0Singlelane
+    intrinsic_name: cfu0_set_codebook_16b_lo
+    ret_type: i32
+    ret_signed: true
+    args:
+    - arg_name: rs1
+      arg_type: i32
+      signed: false
+    - arg_name: rs2
+      arg_type: i32
+      signed: false
+  - instr_name: CFU0_SET_CODEBOOK_16B_HI
+    set_name: XCFU0Singlelane
+    intrinsic_name: cfu0_set_codebook_16b_hi
+    ret_type: i32
+    ret_signed: true
+    args:
+    - arg_name: rs1
+      arg_type: i32
+      signed: false
+    - arg_name: rs2
+      arg_type: i32
+      signed: false
+  - instr_name: CFU0_ALU_MAC_LANE0
+    set_name: XCFU0Singlelane
+    intrinsic_name: cfu0_alu_mac_lane0
+    ret_type: i32
+    ret_signed: true
+    args:
+    - arg_name: rs1
+      arg_type: i32
+      signed: false
+    - arg_name: rs2
+      arg_type: i32
+      signed: false
+  - instr_name: CFU0_ALU_RST_LANE0
+    set_name: XCFU0Singlelane
+    intrinsic_name: cfu0_alu_rst_lane0
+    ret_type: i32
+    ret_signed: true
+    args: []
+  - instr_name: CFU0_MAC_READ_LANE0
+    set_name: XCFU0Singlelane
+    intrinsic_name: cfu0_mac_read_lane0
+    ret_type: i32
+    ret_signed: true
+    args: []
+  - instr_name: CFU0_MAC_READ_NO_RESET_LANE0
+    set_name: XCFU0Singlelane
+    intrinsic_name: cfu0_mac_read_no_reset_lane0
+    ret_type: i32
+    ret_signed: true
+    args: []
+  - instr_name: CFU0_DEBUG_DUMP_LANE0
+    set_name: XCFU0Singlelane
+    intrinsic_name: cfu0_debug_dump_lane0
+    ret_type: i32
+    ret_signed: true
+    args:
+    - arg_name: rs1
+      arg_type: i32
+      signed: false
+
+# Keep compilation/link memory bounded on development machines.
+llvm:
+  configs:
+    release_assertions:
+      options:
+        LLVM_PARALLEL_COMPILE_JOBS: 8
+        LLVM_PARALLEL_LINK_JOBS: 1
+    release:
+      options:
+        LLVM_PARALLEL_COMPILE_JOBS: 8
+        LLVM_PARALLEL_LINK_JOBS: 1
+    debug:
+      options:
+        LLVM_PARALLEL_COMPILE_JOBS: 8
+        LLVM_PARALLEL_LINK_JOBS: 1
+
+passes:
+  overrides:
+    detect_inouts:
+      allow_unused_operands: true
+    riscv_instr_info:
+      split: false
+    behav_to_pat:
+      split: false
+      parallel: true
