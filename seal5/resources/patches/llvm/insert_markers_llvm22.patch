@@ -141,6 +141,15 @@ diff --git a/llvm/lib/Target/RISCV/GISel/RISCVLegalizerInfo.cpp b/llvm/lib/Targe
    using namespace TargetOpcode;
 
    auto BoolVecTys = {nxv1s1, nxv2s1, nxv4s1, nxv8s1, nxv16s1, nxv32s1, nxv64s1};
+@@ -773,6 +776,8 @@
+   switch (IntrinsicID) {
+   default:
+     return false;
++// RISCVLegalizerInfo.cpp - riscv_legal_intrinsics - INSERTION_START
++// RISCVLegalizerInfo.cpp - riscv_legal_intrinsics - INSERTION_END
+   case Intrinsic::vacopy: {
+     // vacopy arguments must be legal because of the intrinsic signature.
+     // No need to check here.
 diff --git a/llvm/lib/Target/RISCV/MCTargetDesc/RISCVBaseInfo.h b/llvm/lib/Target/RISCV/MCTargetDesc/RISCVBaseInfo.h
 --- a/llvm/lib/Target/RISCV/MCTargetDesc/RISCVBaseInfo.h
 +++ b/llvm/lib/Target/RISCV/MCTargetDesc/RISCVBaseInfo.h

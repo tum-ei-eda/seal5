@@ -277,6 +277,25 @@ def : Pat_{instr.name}<int_riscv_{arch_}_{intrinsic.intrinsic_name}, {instr.name
     return pat
 
 
+def gisel_intrinsic_case(instr, intrinsic, set_name, ext_settings, xlen):
+    """Admit fixed XLEN GPR signatures with a generated instruction pattern."""
+    ty = f"i{xlen}"
+    if intrinsic.ret_type != ty or any(a.immediate or a.arg_type != ty for a in intrinsic.args):
+        return None
+    if len(instr.llvm_writes) != 1 or not all(
+        op.startswith("GPR:$") for op in [*instr.llvm_writes, *instr.llvm_intrin_reads]
+    ):
+        return None
+    arch = ext_settings.get_arch(name=set_name)
+    predicate = ext_settings.get_predicate(name=set_name)
+    # The intrinsic has a fixed signature. Mirror the TableGen predicates
+    # before allowing it to reach the imported GlobalISel matcher.
+    return (
+        f"  case Intrinsic::riscv_{arch}_{intrinsic.intrinsic_name}:\n"
+        f"    return XLen == {xlen} && STI.has{predicate}();"
+    )
+
+
 def main():
     """Main app entrypoint."""
 
@@ -342,6 +361,8 @@ def main():
     resolve_assembly_aliases(model_obj)
     artifacts = {}
     artifacts[None] = []  # used for global artifacts
+    version = settings.llvm.state.version if settings.llvm and settings.llvm.state else None
+    gisel_cases = []
     content = ""
     # errs = []
     for set_name, set_def in model_obj.sets.items():
@@ -410,6 +431,10 @@ def main():
                                 content += gen_intrinsic_pattern(
                                     instr_def, set_name, intrinsic, ext_settings=ext_settings
                                 )
+                                if getattr(version, "major", 0) in (21, 22, 23):
+                                    case = gisel_intrinsic_case(instr_def, intrinsic, set_name, ext_settings, xlen)
+                                    if case:
+                                        gisel_cases.append(case)
                     assert pred is not None
                     predicate_str = f"Predicates = [{pred}, IsRV{xlen}]"
                     content = f"let {predicate_str} in {{\n{content}\n}}"
@@ -434,6 +459,14 @@ def main():
                 content=includes_str,
             )
             artifacts[set_name].append(set_td_includes_patch)
+    if gisel_cases:
+        artifacts[None].append(
+            NamedPatch(
+                "llvm/lib/Target/RISCV/GISel/RISCVLegalizerInfo.cpp",
+                key="riscv_legal_intrinsics",
+                content="\n".join(sorted(set(gisel_cases))),
+            )
+        )
     if not args.ignore_failing:
         n_failed = metrics["n_failed"]
         if n_failed > 0:
