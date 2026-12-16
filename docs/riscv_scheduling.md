@@ -56,8 +56,11 @@ It is not interpreted as an automatic measurement import.
 
 The existing intrinsic settings supply the correctness contract:
 `has_side_effects: true`, one `i32` result and a `state_register` name. Every
-configured intrinsic must occur in the same input model. The current backend
-supports one opaque use/def token per instruction, with conservative ordering.
+configured intrinsic must match one instruction across the input models.
+The native pass matches `set_name` exactly and `instr_name` case-insensitively,
+then uses the instruction's original spelling in LLVM. It emits one scheduling
+file and one include for the whole configuration. The current backend supports
+one opaque use/def token per instruction, with conservative ordering.
 It does not infer bank-specific dependencies. The regular instruction/intrinsic
 writers generate side effects, non-speculatable intrinsics, and implicit state
 uses/defs. This backend generates the reservation hook for those tokens.

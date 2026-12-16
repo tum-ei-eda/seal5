@@ -326,7 +326,7 @@ class Seal5Flow:
 
         # Generates
         for pass_name, pass_handler, pass_options in GENERATE_PASS_MAP:
-            if pass_name in ["seal5_td", "riscv_gisel_legalizer", "riscv_field_types", "riscv_gnu"]:  # TODO: refactor
+            if pass_name in ("seal5_td", "riscv_gisel_legalizer", "riscv_field_types", "riscv_gnu", "riscv_scheduling"):
                 pass_scope = PassScope.GLOBAL
             else:
                 pass_scope = PassScope.MODEL

@@ -1574,33 +1574,56 @@ def gen_riscv_instr_info_patch(
     return PassResult(metrics=metrics)
 
 
-def gen_riscv_scheduling_patch(input_model, settings=None, **_kwargs):
-    """Optional custom-instruction scheduling and state integration (LLVM 22)."""
+def _scheduling_intrinsics(settings):
+    """Resolve configured intrinsics across all models using the instruction writer's matching rules."""
+    from dataclasses import replace
+
+    from seal5.model_utils import load_model
+
+    intrinsics = (settings.intrinsics.intrinsics or []) if settings.intrinsics else []
+    if not intrinsics:
+        return []
+
+    requested = {(i.set_name, i.instr_name.casefold()) for i in intrinsics}
+    matches = {}
+    for model_name in settings.model_names:
+        model = load_model(settings.models_dir / f"{model_name}.seal5model")
+        for set_name, instruction_set in model.sets.items():
+            for instruction in instruction_set.instructions.values():
+                key = (set_name, instruction.name.casefold())
+                if key not in requested:
+                    continue
+                if key in matches:
+                    raise ValueError(f"Ambiguous scheduling instruction {set_name}.{instruction.name}")
+                if settings.scheduling.register_only:
+                    attrs = instruction.llvm_attributes
+                    if attrs.get("mayLoad") or attrs.get("mayStore"):
+                        raise ValueError(f"register_only scheduling cannot cover memory instruction {instruction.name}")
+                matches[key] = instruction.name
+
+    resolved = []
+    for intrinsic in intrinsics:
+        name = matches.get((intrinsic.set_name, intrinsic.instr_name.casefold()))
+        if name is None:
+            raise ValueError(f"Unknown scheduling instruction {intrinsic.set_name}.{intrinsic.instr_name}")
+        # TableGen records and C++ opcode names are case-sensitive.
+        resolved.append(replace(intrinsic, instr_name=name))
+    return resolved
+
+
+def gen_riscv_scheduling_patch(_input_model, settings=None, **_kwargs):
+    """Generate a single scheduling model and its LLVM hooks for all input models."""
     config = settings.scheduling
     if config is None or not config.enabled:
         return PassResult(metrics={})
     from seal5.backends.riscv_scheduling.writer import generate, write_patch, TARGET
     from seal5.index import AppendPatch
-    from seal5.model_utils import load_model
 
-    model = load_model(settings.models_dir / f"{input_model}.seal5model")
-    intrinsics = (settings.intrinsics.intrinsics or []) if settings.intrinsics else []
-    model_names = {instruction.name for instruction_set in model.sets.values()
-                   for instruction in instruction_set.instructions.values()}
-    if any(i.instr_name not in model_names for i in intrinsics):
-        raise ValueError("Scheduling PoC requires all configured intrinsics in one input model")
-    if config.register_only:
-        for instruction_set in model.sets.values():
-            for instruction in instruction_set.instructions.values():
-                name = instruction.name
-                if name in {i.instr_name for i in intrinsics}:
-                    attrs = instruction.llvm_attributes
-                    if attrs.get("mayLoad", False) or attrs.get("mayStore", False):
-                        raise ValueError(f"register_only scheduling cannot cover memory instruction {name}")
+    intrinsics = _scheduling_intrinsics(settings)
     files = generate(settings.source_dir, config, intrinsics)
     if not files:
         return PassResult(metrics={})
-    out = settings.patches_dir / input_model
+    out = settings.patches_dir / "seal5"
     out.mkdir(parents=True, exist_ok=True)
     artifacts = []
     td = TARGET / f"RISCVSched{config.namespace}.td"
@@ -1614,14 +1637,14 @@ def gen_riscv_scheduling_patch(input_model, settings=None, **_kwargs):
         index = out / "riscv_scheduling_index.yml"
         write_index_yaml(index, artifacts, {}, content=True)
         settings.add_patch(PatchSettings(
-            name=f"riscv_scheduling_{input_model}", target="llvm", stage=int(PatchStage.PHASE_2),
+            name="riscv_scheduling", target="llvm", stage=int(PatchStage.PHASE_2),
             index=str(index), generated=True, priority=0,
             comment="Generate custom instruction scheduling on existing Rocket model"))
     if files:
         patch = out / "riscv_scheduling_hooks.patch"
         write_patch(settings.source_dir, files, patch)
         settings.add_patch(PatchSettings(
-            name=f"riscv_scheduling_hooks_{input_model}", target="llvm", stage=int(PatchStage.PHASE_2),
+            name="riscv_scheduling_hooks", target="llvm", stage=int(PatchStage.PHASE_2),
             file=str(patch), generated=True, priority=-1,
             comment="Generate opaque state reservation and register-only scheduling hooks"))
     settings.to_yaml_file(settings.settings_file)

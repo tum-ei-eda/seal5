@@ -346,8 +346,9 @@ def main():
                 try:
                     metrics["n_success"] += 1
                     metrics["success_instructions"].append(instr_def.name)
+                    instruction_key = (set_name, instr_def.name.casefold())
                     for intrinsic in intrinsics:
-                        if intrinsic.set_name != set_name or intrinsic.instr_name.casefold() != instr_def.name.casefold():
+                        if (intrinsic.set_name, intrinsic.instr_name.casefold()) != instruction_key:
                             continue
                         if intrinsic.has_side_effects:
                             instr_def.attributes[Seal5InstrAttribute.HAS_SIDE_EFFECTS] = []

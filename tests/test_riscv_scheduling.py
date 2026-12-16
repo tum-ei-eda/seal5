@@ -6,6 +6,9 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from types import SimpleNamespace
+
+import yaml
 
 from seal5.backends.riscv_scheduling.writer import (
     INTERVAL_MERGE_OLD, INTERVAL_MERGE_NEW, interval_compatibility_files,
@@ -43,7 +46,7 @@ def settings():
 
 
 def intrinsics():
-    return [IntrinsicDefn(name, name.lower(), ret_type='i32', has_side_effects=True,
+    return [IntrinsicDefn(name, name.lower(), set_name='Custom', ret_type='i32', has_side_effects=True,
                           state_register='DemoState') for name in ['CUSTOM_MAC', 'CUSTOM_PUSH']]
 
 
@@ -201,36 +204,83 @@ int main() {
             self.assertIn('markSuperRegs(Reserved, RISCV::DemoState);', (target/'RISCVRegisterInfo.cpp').read_text())
             self.assertEqual(generate(root, settings(), intrinsics()), {})
 
-    def test_native_pass_registers_phase_two_and_rejects_memory_contract(self):
-        from types import SimpleNamespace
-        from unittest.mock import patch
-        from seal5.flow import GENERATE_PASS_MAP
-        from seal5.pass_list import gen_riscv_scheduling_patch
-        self.assertIn("riscv_scheduling", [name for name, _, _ in GENERATE_PASS_MAP])
+    def test_shared_state_register_is_declared_once_across_input_models(self):
+        from seal5.backends.riscv_register_info.writer import _state_registers
+        from seal5.settings import IntrinsicsSettings
+
+        cfg = Seal5Settings(intrinsics=IntrinsicsSettings(intrinsics()))
+        cfg.intrinsics.intrinsics[0].instr_name = "custom_mac"
+        cfg.intrinsics.intrinsics[1].set_name = "Queue"
+
+        def registers(set_name, opcode):
+            extension = SimpleNamespace(instructions={opcode: SimpleNamespace(name=opcode)})
+            return _state_registers(SimpleNamespace(settings=cfg, sets={set_name: extension}))
+
+        self.assertEqual(registers("Other", "CUSTOM_MAC"), [])
+        self.assertEqual(registers("Queue", "CUSTOM_PUSH"), [])
+        self.assertEqual(registers("Custom", "CUSTOM_MAC"), ["DemoState"])
+
+    def test_global_pass_resolves_intrinsics_across_inputs_and_emits_one_patch_pair(self):
+        from seal5.flow import Seal5Flow
+        from seal5.model import SEAL5_METAMODEL_VERSION, Seal5Model
+        from seal5.model_utils import dump_model
+        from seal5.passes import PassScope
+        from seal5.settings import IntrinsicsSettings
+
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            cfg = Seal5Settings(directory=str(root), meta_dir=str(root/"meta"),
-                                 scheduling=settings(), patches=[])
-            from seal5.settings import IntrinsicsSettings
+            flow = Seal5Flow(directory=root)
+            scheduling = next(p for p in flow.passes if p.name == "riscv_scheduling")
+            self.assertEqual(scheduling.pass_scope, PassScope.GLOBAL)
+            cfg = flow.settings
+            cfg.scheduling = settings()
+            cfg.patches = []
+            cfg.inputs = ["math.core_desc", "queue.core_desc", "other.core_desc"]
             cfg.intrinsics = IntrinsicsSettings(intrinsics())
-            model = SimpleNamespace(sets={"Custom": SimpleNamespace(instructions={
-                0: SimpleNamespace(name="CUSTOM_MAC", llvm_attributes={"mayLoad": 1})
-            })})
-            model.sets["Custom"].instructions[1] = SimpleNamespace(name="CUSTOM_PUSH", llvm_attributes={})
-            with patch("seal5.model_utils.load_model", return_value=model):
-                with self.assertRaisesRegex(ValueError, "cannot cover memory instruction"):
-                    gen_riscv_scheduling_patch("test", settings=cfg)
-                model.sets["Custom"].instructions[0].llvm_attributes = {}
-                with patch("seal5.backends.riscv_scheduling.writer.generate", return_value={
-                    Path("llvm/lib/Target/RISCV/RISCVSchedDemo.td"): "// generated\n",
-                    Path("llvm/lib/Target/RISCV/RISCV.td"): "// include\n",
-                }):
-                    gen_riscv_scheduling_patch("test", settings=cfg)
-            self.assertEqual(len(cfg.patches), 1)
-            self.assertEqual(cfg.patches[0].stage, 2)
-            self.assertEqual(cfg.patches[0].priority, 0)
-            self.assertTrue(Path(cfg.patches[0].index).exists())
+            mac, push = cfg.intrinsics.intrinsics
+            mac.instr_name = "custom_mac"
+            push.set_name = "Queue"
+            cfg.models_dir.mkdir(parents=True)
 
+            def write_model(model_name, set_name, opcode, **attrs):
+                instr = SimpleNamespace(name=opcode, llvm_attributes=attrs)
+                extension = SimpleNamespace(instructions={opcode: instr})
+                model = Seal5Model(SEAL5_METAMODEL_VERSION, {}, {set_name: extension}, {})
+                dump_model(model, cfg.models_dir / model_name)
+
+            write_model("math", "Custom", "CUSTOM_MAC")
+            write_model("queue", "Queue", "CUSTOM_PUSH", mayLoad=True)
+            write_model("other", "Other", "CUSTOM_MAC", mayStore=True)
+            with self.assertRaisesRegex(ValueError, "cannot cover memory instruction CUSTOM_PUSH"):
+                scheduling.run(cfg.model_names, settings=cfg)
+            write_model("queue", "Queue", "CUSTOM_PUSH")
+            for invalid_set in ("Custom", "queue", "Missing", None):
+                push.set_name = invalid_set
+                with self.subTest(set_name=invalid_set), self.assertRaisesRegex(ValueError, "Unknown.*CUSTOM_PUSH"):
+                    scheduling.run(cfg.model_names, settings=cfg)
+            self.assertEqual(cfg.patches, [])
+            push.set_name = "Queue"
+
+            target = root / "llvm/lib/Target/RISCV"
+            target.mkdir(parents=True)
+            (root / "llvm/CMakeLists.txt").write_text("set(LLVM_VERSION_MAJOR 22)\n")
+            (target / "RISCVSchedRocket.td").write_text(ROCKET)
+            (target / "RISCV.td").write_text('include "seal5.td"\n')
+            (target / "RISCVInstrInfo.h").write_text("class RISCVInstrInfo {\npublic:\n};\n")
+            (target / "RISCVInstrInfo.cpp").write_text("// Existing target code\n")
+            (target / "RISCVRegisterInfo.cpp").write_text("  // Floating point environment registers.\n")
+            scheduling.run(cfg.model_names, settings=cfg)
+            self.assertEqual([p.name for p in cfg.patches], ["riscv_scheduling", "riscv_scheduling_hooks"])
+            self.assertEqual([(p.stage, p.priority) for p in cfg.patches], [(2, 0), (2, -1)])
+            index, hooks = cfg.patches
+            td, include = yaml.safe_load(Path(index.index).read_text())["artifacts"]
+            self.assertTrue(td["dest_path"].endswith("/RISCVSchedDemo.td"))
+            self.assertEqual(include["content"].strip(), 'include "RISCVSchedDemo.td"')
+            patch = Path(hooks.file).read_text()
+            self.assertEqual(patch.count("case RISCV::CUSTOM_MAC:"), 1)
+            self.assertEqual(patch.count("case RISCV::CUSTOM_PUSH:"), 1)
+            self.assertEqual(patch.count("markSuperRegs(Reserved, RISCV::DemoState);"), 1)
+            self.assertEqual(mac.instr_name, "custom_mac")
 
     def test_measured_cpu_overlay_and_cpu_only_profiles(self):
         from seal5.settings import SchedulingCPU, SchedulingCPUWrite, SchedulingResource
