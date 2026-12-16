@@ -85,7 +85,8 @@ def install(source, content, selector):
     constructor = masked.index("RISCVTargetLowering::RISCVTargetLowering(")
     body = masked.index("{", constructor)
     end = closing(masked, body)
-    return source[:end] + "\n" + block + source[end:]
+    separator = "" if source[:end].endswith("\n\n") else "\n"
+    return source[:end] + separator + block + source[end:]
 
 
 def materialize(index, llvm_dir, output, selector):

@@ -25,7 +25,7 @@ def test_dag_rules_override_later_native_defaults():
     source += "if (true) { /* } */ setOperationAction(ISD::CTPOP, MVT::i32, Expand); }\n}\nvoid other() {}\n"
     result = install(source, "setOperationAction(ISD::CTPOP, MVT::i32, Legal);\n", "dagisel")
     assert result.index(", Expand)") < result.index(", Legal)") < result.index("void other")
-    assert install(result, "setOperationAction(ISD::CTPOP, MVT::i32, Legal);\n", "dagisel").count(", Legal)") == 1
+    assert install(result, "setOperationAction(ISD::CTPOP, MVT::i32, Legal);\n", "dagisel") == result
 
 
 def test_gisel_groups_do_not_alias_configured_opcodes():
