@@ -42,6 +42,12 @@ seal5.settings
       RISCVLegalizerSetting
       RISCVLegalizerSettings
       RISCVSettings
+      SchedulingCPU
+      SchedulingCPUWrite
+      SchedulingClass
+      SchedulingProfile
+      SchedulingResource
+      SchedulingSettings
       Seal5Settings
       TestSettings
       ToolsSettings

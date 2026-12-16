@@ -25,5 +25,6 @@ seal5.backends
    riscv_isa_info
    riscv_legalizer
    riscv_register_info
+   riscv_scheduling
    viewer_seal5
    yaml

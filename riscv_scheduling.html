@@ -1,0 +1,325 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Optional custom-instruction scheduling PoC (LLVM 22) &mdash; Seal5 v0.1.2 documentation</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=69c7a37b"></script>
+      <script src="_static/doctools.js?v=9bcbadda"></script>
+      <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            Seal5
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="_autosummary/seal5.html">seal5</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="readme.html">Seal5</a></li>
+<li class="toctree-l1"><a class="reference internal" href="seal5-diagrams.html">Seal5 architecture diagrams</a></li>
+<li class="toctree-l1"><a class="reference internal" href="packed-simd.html">Packed SIMD: TableGen-first investigation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="packed-dot.html">Generated packed-dot selection</a></li>
+<li class="toctree-l1"><a class="reference internal" href="legalization.html">Shared instruction legalization</a></li>
+<li class="toctree-l1"><a class="reference internal" href="post_increment_memory.html">Post-increment memory contracts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tablegen_output.html">Per-set TableGen output</a></li>
+<li class="toctree-l1"><a class="reference internal" href="source_size_reporting.html">Source size reporting</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ci_performance.html">Demo CI resource settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="gnu-toolchain.html">GNU binutils and GDB backend</a></li>
+<li class="toctree-l1"><a class="reference internal" href="assembly-aliases.html">Assembly aliases</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="pattern-generation-profiles.html">Pattern generation profiles</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">Seal5</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Optional custom-instruction scheduling PoC (LLVM 22)</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/riscv_scheduling.md.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="optional-custom-instruction-scheduling-poc-llvm-22">
+<h1>Optional custom-instruction scheduling PoC (LLVM 22)<a class="headerlink" href="#optional-custom-instruction-scheduling-poc-llvm-22" title="Link to this heading"></a></h1>
+<p>Seal5 can generate scheduling models for stateful, register-only RISC-V custom
+instructions while retaining an existing CPU model’s ordinary instruction
+latencies. Add a <code class="docutils literal notranslate"><span class="pre">scheduling</span></code> section to the input YAML configuration. The
+<code class="docutils literal notranslate"><span class="pre">riscv_scheduling</span></code> generation pass emits phase-2 patches automatically, including
+when pattern generation is disabled. An absent section or <code class="docutils literal notranslate"><span class="pre">enabled:</span> <span class="pre">false</span></code>
+produces no changes. Disable any equivalent manual reservation patch when this
+backend is enabled.</p>
+<section id="configuration">
+<h2>Configuration<a class="headerlink" href="#configuration" title="Link to this heading"></a></h2>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">scheduling</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">schema_version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<span class="w">  </span><span class="nt">baseline</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">rocket</span>
+<span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Example</span>
+<span class="w">  </span><span class="nt">post_ra</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">  </span><span class="nt">register_only</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">  </span><span class="nt">resources</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CommandGate</span>
+<span class="w">    </span><span class="nt">units</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<span class="w">    </span><span class="nt">buffer_size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Engine</span>
+<span class="w">    </span><span class="nt">units</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<span class="w">    </span><span class="nt">buffer_size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+<span class="w">  </span><span class="nt">profiles</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Async</span>
+<span class="w">    </span><span class="nt">tune</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example-async</span>
+<span class="w">    </span><span class="nt">provenance</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">source</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">measurements.json</span>
+<span class="w">    </span><span class="nt">classes</span><span class="p">:</span>
+<span class="w">    </span><span class="c1"># Supply measured values here; the placeholders below are not valid input.</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">MAC</span>
+<span class="w">      </span><span class="nt">matches</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">CUSTOM_MAC_*</span><span class="p p-Indicator">]</span>
+<span class="w">      </span><span class="nt">response_latency</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">RESPONSE_LATENCY</span>
+<span class="w">      </span><span class="nt">state_latency</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">NEXT_COMMAND_DEPENDENCY_LATENCY</span>
+<span class="w">      </span><span class="nt">resource_cycles</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">CommandGate</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ADMISSION_INTERVAL</span>
+<span class="w">        </span><span class="nt">Engine</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ENGINE_OCCUPANCY</span>
+<span class="w">      </span><span class="nt">cpu_blocking</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Other</span>
+<span class="w">      </span><span class="nt">matches</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">CUSTOM_*</span><span class="p p-Indicator">]</span>
+<span class="w">      </span><span class="nt">exclude</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">CUSTOM_MAC_*</span><span class="p p-Indicator">]</span>
+<span class="w">      </span><span class="nt">response_latency</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">RESPONSE_LATENCY</span>
+<span class="w">      </span><span class="nt">state_latency</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">STATE_DEPENDENCY_LATENCY</span>
+<span class="w">      </span><span class="nt">resource_cycles</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">CommandGate</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ADMISSION_INTERVAL</span>
+</pre></div>
+</div>
+<p>All latency/occupancy placeholders must be replaced with positive integers.
+Unknown timings, overlapping or uncovered instructions, undeclared resources,
+and unsupported baseline/version layouts are errors. Provenance is carried in
+Seal5 settings; it documents timing conventions and measured/analytical origins.
+It is not interpreted as an automatic measurement import.</p>
+<p>The existing intrinsic settings supply the correctness contract:
+<code class="docutils literal notranslate"><span class="pre">has_side_effects:</span> <span class="pre">true</span></code>, one <code class="docutils literal notranslate"><span class="pre">i32</span></code> result and a <code class="docutils literal notranslate"><span class="pre">state_register</span></code> name. Every
+configured intrinsic must match one instruction across the input models.
+The native pass matches <code class="docutils literal notranslate"><span class="pre">set_name</span></code> exactly and <code class="docutils literal notranslate"><span class="pre">instr_name</span></code> case-insensitively,
+then uses the instruction’s original spelling in LLVM. It emits one scheduling
+file and one include for the whole configuration. The current backend supports
+one opaque use/def token per instruction, with conservative ordering.
+It does not infer bank-specific dependencies. The regular instruction/intrinsic
+writers generate side effects, non-speculatable intrinsics, and implicit state
+uses/defs. This backend generates the reservation hook for those tokens.</p>
+<p>The backend assigns two scheduling writes in definition order: the explicit CPU
+result and the implicit state result. The latter has zero additional micro-ops;
+the instruction still consumes one CPU issue slot. Result latency is distinct
+from state-dependency latency and resource occupancy. For blocking commands,
+<code class="docutils literal notranslate"><span class="pre">cpu_blocking:</span> <span class="pre">true</span></code> reserves the shared CPU issue resource for the response
+interval. For asynchronous commands, it reserves one issue cycle while the
+accelerator resources remain occupied. Intrinsic CFU acknowledgement timing
+must not be presented as a validated CPU integration latency.</p>
+<p><code class="docutils literal notranslate"><span class="pre">register_only:</span> <span class="pre">true</span></code> explicitly requests movement of independent CPU memory
+operations across stateful commands. The native pass rejects instructions with
+inferred memory effects. The generated <code class="docutils literal notranslate"><span class="pre">isGlobalMemoryObject</span></code> policy is scoped
+to the exact tuning targets and configured opcodes. It retains conservative
+behavior around nonempty inline assembly, volatile/ordered/unmodeled operations,
+and commands with memory effects. Calls delimit scheduling regions; ordinary
+memory dependency edges and implicit state dependencies remain intact.
+No intrinsic or machine side-effect property is removed.</p>
+</section>
+<section id="baseline-reuse-and-limits">
+<h2>Baseline reuse and limits<a class="headerlink" href="#baseline-reuse-and-limits" title="Link to this heading"></a></h2>
+<p>The first adapter supports LLVM 22’s Rocket file. It instantiates that checkout’s
+Rocket scheduling definitions with renamed records and a shared single-issue
+resource reserved for one cycle by each normal instruction. Ordinary instruction latencies and occupancies are preserved;
+the issue resource lets blocking custom commands contend with CPU issue.
+Long divide/FP occupancies stay on their original pipeline resources and do not
+occupy CPU issue for their entire execution. The adapter
+checks expected layout and refuses unsupported versions rather than silently
+patching a different file. It records the baseline source hash in generated
+TableGen. This is controlled source-template reuse, not general TableGen model
+inheritance, and does not establish Rocket as an accurate model of another CPU.</p>
+<p><code class="docutils literal notranslate"><span class="pre">InstRW</span></code> attaches the custom writes to the selected model, so original
+instruction encodings and baseline <code class="docutils literal notranslate"><span class="pre">Sched&lt;[]&gt;</span></code> definitions remain unchanged.
+Generated <code class="docutils literal notranslate"><span class="pre">RISCVTuneProcessorModel</span></code> entries provide <code class="docutils literal notranslate"><span class="pre">-mtune</span></code> names; ISA features
+remain selected independently with <code class="docutils literal notranslate"><span class="pre">-march</span></code>.</p>
+<p>This PoC does not support arbitrary scheduling reads/read advances, multiple
+explicit outputs, multiple hidden-state outputs, dynamic latency variants,
+out-of-order CPU adapters, or CoreDSL scheduling annotations. CoreDSL annotations
+could later populate the same settings; implementation-specific profiles should
+remain separate from ISA semantics. Model completeness remains Rocket’s setting.
+Scheduling metadata permits and scores motion; it does not guarantee an optimal
+instruction order.</p>
+</section>
+<section id="standalone-patch-generation">
+<h2>Standalone patch generation<a class="headerlink" href="#standalone-patch-generation" title="Link to this heading"></a></h2>
+<p>For an already generated Seal5 LLVM checkout, the backend can also emit a patch
+without running the full flow:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>seal5.backends.riscv_scheduling.writer<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--llvm<span class="w"> </span>/path/to/llvm-project<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--config<span class="w"> </span>scheduling.yml<span class="w"> </span>--intrinsics<span class="w"> </span>intrinsics.yml<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--output<span class="w"> </span>generated-scheduling.patch
+</pre></div>
+</div>
+<p>Add <code class="docutils literal notranslate"><span class="pre">--apply</span></code> to write generated files without committing. Generation is
+idempotent. Existing target-specific memory policy is retained for other tuning
+targets. This standalone interface trusts the explicit register-only contract;
+the native generation pass additionally checks the model’s memory properties.
+Reconfiguring an existing model updates generated files; disabling generation
+does not uninstall already-applied patches. Use Seal5’s normal patch lifecycle
+or a fresh checkout for a baseline build.</p>
+</section>
+<section id="measured-cpu-overlays-and-cpu-only-profiles">
+<h2>Measured CPU overlays and CPU-only profiles<a class="headerlink" href="#measured-cpu-overlays-and-cpu-only-profiles" title="Link to this heading"></a></h2>
+<p>A profile can now specify <code class="docutils literal notranslate"><span class="pre">cpu</span></code> to override selected ordinary scheduling writes
+while reusing the rest of the baseline. This is separate from custom instruction
+classes, so CPU effects can be compared with identical CFU timing:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># Within one scheduling profile:</span>
+<span class="nt">cpu</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">resources</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">StoreGate</span>
+<span class="w">    </span><span class="nt">units</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<span class="w">    </span><span class="nt">buffer_size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+<span class="w">  </span><span class="nt">writes</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">WriteLDW</span>
+<span class="w">    </span><span class="nt">latency</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">WriteSTW</span>
+<span class="w">    </span><span class="nt">latency</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<span class="w">    </span><span class="nt">resource_cycles</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">UnitMem</span><span class="p">:</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="nt"> Issue</span><span class="p">:</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="nt"> StoreGate</span><span class="p">:</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">}</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">WriteIDiv</span>
+<span class="w">    </span><span class="nt">latency</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">35</span>
+<span class="w">    </span><span class="nt">resource_cycles</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">UnitIDiv</span><span class="p">:</span><span class="w"> </span><span class="nv">34</span><span class="p p-Indicator">,</span><span class="nt"> Issue</span><span class="p">:</span><span class="w"> </span><span class="nv">34</span><span class="p p-Indicator">}</span>
+<span class="w">  </span><span class="nt">read_advances</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{}</span>
+<span class="w">  </span><span class="nt">provenance</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">source</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cpu-only-characterization.json</span>
+</pre></div>
+</div>
+<p>These numbers describe the characterized VexRiscv configuration, not defaults
+for every CPU. An omitted resource map retains the baseline write’s resources
+and occupancies. An explicit map replaces them, must include <code class="docutils literal notranslate"><span class="pre">Issue</span></code>, and may
+use the adapter’s named units or declared profile-local CPU resources. Separate
+result latency and issue occupancy can describe a blocking operation whose
+result becomes forwardable after independent CPU execution can resume.</p>
+<p><code class="docutils literal notranslate"><span class="pre">read_advances</span></code> can override existing baseline consumer read classes with
+nonnegative advances. It does not create new reads or producer-specific
+bypass variants. Unknown writes, reads, resources and unsupported layouts are
+errors. CPU resources must not collide with baseline or CFU resource names.</p>
+<p>A profile with <code class="docutils literal notranslate"><span class="pre">cpu_only:</span> <span class="pre">true</span></code> and no <code class="docutils literal notranslate"><span class="pre">classes</span></code> generates no custom instruction
+scheduling mappings or register-only memory exception for that tuning name.
+CPU-only configurations can omit intrinsic metadata in the standalone backend.
+Opaque state tokens explicitly present in an input model are still reserved;
+other profiles in the same configuration may retain their CFU mappings.</p>
+<p>See the collaboration repository’s <code class="docutils literal notranslate"><span class="pre">cfg/seal5/uarch/vex_measured.yml</span></code> for a
+measured overlay alongside unchanged Rocket reference profiles. These overrides
+are RV32/cache-hit scheduling costs, not a complete processor simulator.</p>
+<section id="delayed-pipeline-resources-and-cfu-result-forwarding">
+<h3>Delayed pipeline resources and CFU result forwarding<a class="headerlink" href="#delayed-pipeline-resources-and-cfu-result-forwarding" title="Link to this heading"></a></h3>
+<p>Profiles can opt into LLVM 22 interval reservations with <code class="docutils literal notranslate"><span class="pre">enable_intervals:</span> <span class="pre">true</span></code>.
+Both CPU writes and custom classes accept <code class="docutils literal notranslate"><span class="pre">resource_acquire_cycles</span></code>, keyed by
+resource name. <code class="docutils literal notranslate"><span class="pre">resource_cycles</span></code> retains its existing values as release cycles:
+a reservation covers <code class="docutils literal notranslate"><span class="pre">[acquire,</span> <span class="pre">release)</span></code>, with acquisition defaulting to zero.
+Explicit acquisitions require interval tracking, a declared reserved resource,
+and <code class="docutils literal notranslate"><span class="pre">0</span> <span class="pre">&lt;=</span> <span class="pre">acquire</span> <span class="pre">&lt;</span> <span class="pre">release</span></code>. Single-cycle late-stage reservations permit
+pipelined loads; reserving an LSU for several cycles would not.</p>
+<p>For nonzero acquisitions the LLVM 22 adapter also generates a small
+<code class="docutils literal notranslate"><span class="pre">SubtargetEmitter.cpp</span></code> compatibility patch. LLVM’s existing sequential resource
+accounting only accepts repeated uses that start at zero. Multi-result
+instructions (for example compressed stack pops) can repeat a delayed load
+write even when the calibrated program uses only scalar RV32IM instructions.
+The patch adds durations for equal delayed starts, so two <code class="docutils literal notranslate"><span class="pre">[2,3)</span></code> uses produce
+<code class="docutils literal notranslate"><span class="pre">[2,4)</span></code>. Single reservations and repeated zero-start uses are unchanged.
+Different acquisition cycles are rejected in either order, even when one use
+starts at zero. Disjoint intervals remain unsupported. The patch is
+version-checked, idempotent and only generated when delayed acquisitions are
+configured. Validate both <code class="docutils literal notranslate"><span class="pre">-gen-riscv-target-def</span></code> and <code class="docutils literal notranslate"><span class="pre">-gen-subtarget</span></code> using an
+assertions-enabled TableGen executable; a bootstrap <code class="docutils literal notranslate"><span class="pre">NATIVE</span></code> helper can have
+assertions disabled even when the main build enables them.</p>
+<p>Resources declared in <code class="docutils literal notranslate"><span class="pre">profile.cpu.resources</span></code> can also be used by that profile’s
+custom instruction classes. They are emitted once and remain private to the
+profile. This supports a shared CPU/coproc admission abstraction without adding
+semantic dependencies or changing instruction encodings.</p>
+<p><code class="docutils literal notranslate"><span class="pre">result_latency</span></code> optionally overrides a custom class’s explicit GPR-result
+latency. <code class="docutils literal notranslate"><span class="pre">response_latency</span></code> still describes acknowledgement and supplies CPU
+issue occupancy only for blocking classes. <code class="docutils literal notranslate"><span class="pre">state_latency</span></code> remains a separate
+opaque-state dependency. Existing configurations retain their original behavior.</p>
+<p><code class="docutils literal notranslate"><span class="pre">disable_memory_clustering:</span> <span class="pre">true</span></code> selects LLVM’s existing RISC-V tuning features
+<code class="docutils literal notranslate"><span class="pre">TuneDisableMISchedLoadClustering</span></code>, <code class="docutils literal notranslate"><span class="pre">TuneDisableMISchedStoreClustering</span></code>,
+<code class="docutils literal notranslate"><span class="pre">TuneDisablePostMISchedLoadClustering</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">TuneDisablePostMISchedStoreClustering</span></code>. It changes scheduler policy only for that
+tuning target. No custom scheduling pass or target-specific mutation is added.</p>
+<p>LLVM 22’s machine scheduler honors delayed reservations when <code class="docutils literal notranslate"><span class="pre">EnableIntervals</span></code>
+is true. Its MCA <code class="docutils literal notranslate"><span class="pre">InstrBuilder</span></code> instead constructs resource segments starting at
+zero and ignores <code class="docutils literal notranslate"><span class="pre">AcquireAtCycle</span></code>; MCA therefore cannot validate these interval
+models. Validate fixed sequences with an interval-aware check and RTL, retaining
+CPU-only throughput checks alongside CPU/coproc pairs.</p>
+</section>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2024, TUM Department of Electrical and Computer Engineering - Chair of Electronic Design Automation.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

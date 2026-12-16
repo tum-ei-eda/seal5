@@ -46,6 +46,7 @@ seal5.pass\_list
       gen_riscv_isa_info_patch
       gen_riscv_post_increment_patch
       gen_riscv_register_info_patch
+      gen_riscv_scheduling_patch
       gen_seal5_td
       gen_set_td
       handle_auto_unroll_operands
