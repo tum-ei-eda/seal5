@@ -60,8 +60,7 @@ def test_bad_options(rule):
 @pytest.mark.parametrize("selector", ["dagisel", "gisel"])
 def test_rotate_patch_from_yaml(tmp_path, selector):
     config = tmp_path / "input.yml"
-    config.write_text(
-        """riscv:
+    config.write_text("""riscv:
   legalization:
     common:
       ops:
@@ -75,8 +74,7 @@ def test_rotate_patch_from_yaml(tmp_path, selector):
         xlen: 64
         onlyif: HasOtherISA
         gisel_min_scalar: true
-"""
-    )
+""")
     index = tmp_path / "index.yml"
     subprocess.run(
         [
