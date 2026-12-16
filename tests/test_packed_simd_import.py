@@ -67,6 +67,36 @@ class PackedSIMDImportTests(unittest.TestCase):
         patch = get_pattern_gen_backend_patch(source, native, root)
         return Path(patch.file).read_text()
 
+    def test_backend_import_preserves_llvm_backports_and_rejects_conflicts(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.materialize(root, True)
+            source, native = root / "source", root / "native"
+            path = Path("llvm/lib/Target/RISCV/RISCVISelDAGToDAG.cpp")
+            base = "header\nfirst\nsecond\nthird\ngetTargetConstant(value)\n"
+            backport = base.replace("getTargetConstant", "getSignedTargetConstant")
+
+            def git(*args):
+                command = ["git", "-c", "user.name=Test", "-c", "user.email=test@example.org", *args]
+                subprocess.run(command, cwd=native, check=True)
+
+            (native / path).write_text(base)
+            git("init", "-q")
+            git("add", ".")
+            git("commit", "-qm", "release")
+            git("tag", "llvmorg-22.1.8")
+            (native / path).write_text(backport)
+            git("commit", "-qam", "backport")
+            (source / path).write_text("PATTERNGEN\n" + base)
+            patch = get_pattern_gen_backend_patch(source, native, root)
+            git("apply", patch.file)
+            self.assertEqual((native / path).read_text(), "PATTERNGEN\n" + backport)
+
+            git("restore", ".")
+            (source / path).write_text(base.replace("getTargetConstant", "conflictingChange"))
+            with self.assertRaisesRegex(RuntimeError, r"conflicts.*RISCVISelDAGToDAG.cpp"):
+                get_pattern_gen_backend_patch(source, native, root)
+
     def test_imports_indexed_tablegen_variant_search(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
