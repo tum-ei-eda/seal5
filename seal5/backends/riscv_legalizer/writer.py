@@ -6,6 +6,8 @@ Legality is a user assertion of target support, not inferred instruction support
 
 import argparse
 import re
+from typing import NamedTuple
+
 from seal5.index import NamedPatch, write_index_yaml
 from seal5.settings import Seal5Settings
 
@@ -36,6 +38,11 @@ ACTIONS = {
     "dagisel": {"legal": "Legal", "lower": "Expand", "expand": "Expand", "custom": "Custom"},
     "gisel": {"legal": "legalFor", "lower": "lowerFor", "custom": "customFor"},
 }
+
+
+class Policy(NamedTuple):
+    action: str
+    min_scalar: bool
 
 
 def items(value, what):
@@ -92,17 +99,26 @@ def normalized(rules, selector, shared=False):
             raise ValueError("xlen must be 32 or 64")
         guards = items(rule.onlyif, "onlyif") if rule.onlyif is not None else []
         guards = tuple(sorted(set(identifier(v) for v in guards)))
-        for name in items(rule.name, "name"):
-            op = opcode(name, selector, shared)
-            for ty in items(rule.types, "types"):
+        ops = [opcode(name, selector, shared) for name in items(rule.name, "name")]
+        types = items(rule.types, "types")
+        if rule.gisel_min_scalar and (
+            (selector == "dagisel" and not shared)
+            or rule.action != "legal"
+            or len(types) != 1
+            or not re.fullmatch(r"[is][1-9][0-9]*", types[0])
+            or any(op.removeprefix("G_") not in SHARED or op.removeprefix("G_") in ROTATES for op in ops)
+        ):
+            raise ValueError("gisel_min_scalar requires a legal single-type integer operation and one scalar width")
+        for op in ops:
+            for ty in types:
                 if shared and not re.fullmatch(r"[is](1|8|16|32|64|128)|v(1|2|4|8|16|32|64)i(8|16|32|64)", ty):
-                    raise ValueError(f"Shared integer operation {name} requires an integer type")
+                    raise ValueError(f"Shared integer operation {op} requires an integer type")
                 # Validate both representations even when generating only one selector.
                 if shared:
                     type_expr(ty, "dagisel")
                     type_expr(ty, "gisel")
                 expr = type_expr(ty, selector)
-                yield (op, expr, guards, rule.xlen), rule.action
+                yield (op, expr, guards, rule.xlen), Policy(rule.action, selector == "gisel" and rule.gisel_min_scalar)
 
 
 def generate(settings, selector, defaults=None):
@@ -127,16 +143,18 @@ def generate(settings, selector, defaults=None):
     ordered = list(merged.items())
     if selector == "gisel":
         ordered.reverse()  # First-match GISel implements the same last-rule-wins policy as DAG.
-    for (op, ty, guards, xlen), action in ordered:
+    for (op, ty, guards, xlen), policy in ordered:
         target = "Subtarget" if selector == "dagisel" else "ST"
         conditions = [f"{target}.{g[0].lower() + g[1:]}()" for g in guards]
         if xlen is not None:
             conditions.append(("!" if xlen == 32 else "") + target + ".is64Bit()")
+        action = ACTIONS[selector][policy.action]
         if selector == "dagisel":
-            line = f"setOperationAction(ISD::{op}, {ty}, {ACTIONS[selector][action]});"
+            line = f"setOperationAction(ISD::{op}, {ty}, {action});"
         else:
             types = f"{{{ty}, {ty}}}" if op.removeprefix("G_") in ROTATES else ty
-            line = f"getActionDefinitionsBuilder(TargetOpcode::{op}).{ACTIONS[selector][action]}({{{types}}});"
+            minimum = f".minScalar(0, {ty})" if policy.min_scalar else ""
+            line = f"getActionDefinitionsBuilder(TargetOpcode::{op}).{action}({{{types}}}){minimum};"
         if conditions:
             line = f'if ({" && ".join(conditions)})\n  ' + line
         lines.append(line)

@@ -77,6 +77,29 @@ preserving their original chains. Unrecognized named shared builders fail
 explicitly instead of aliasing user rules; older min/max builders reuse
 Seal5's version-aware legalizer-split transformation.
 
+Optional word operations
+------------------------
+
+Feature predicates and XLEN follow the legalization rule. Scalar widening
+is disabled by default::
+
+  riscv:
+    legalization:
+      common:
+        ops:
+        - name: BITREVERSE
+          types: i32
+          xlen: 32
+          onlyif: HasVendorExample
+          gisel_min_scalar: true
+
+``gisel_min_scalar`` appends ``minScalar(0, Ty)`` to the guarded GlobalISel
+legality rule. It applies to all narrower scalars. For example, LLVM can
+implement an eight-bit reversal with a word reversal and a shift. This option
+requires a legal integer operation with one type index, one scalar width and
+an LLVM widening implementation. SelectionDAG keeps its normal type
+legalization. A shared rule can use the option, as can a GlobalISel override.
+
 Explicit semantic mappings
 --------------------------
 

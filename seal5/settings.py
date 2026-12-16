@@ -540,6 +540,7 @@ class RISCVLegalizerSetting(YAMLSettings):
     onlyif: Optional[Union[str, List[str]]] = None
     action: str = "legal"
     xlen: Optional[int] = None
+    gisel_min_scalar: bool = False
 
 
 @dataclass
