@@ -356,9 +356,14 @@ def main():
                         if (intrinsic.set_name == set_name
                             and intrinsic.instr_name.casefold() == instr_def.name.casefold()
                             and intrinsic.state_register):
-                            # Explicit opaque state replaces inferred architectural dependencies.
-                            instr_def.attributes[Seal5InstrAttribute.USES] = [intrinsic.state_register]
-                            instr_def.attributes[Seal5InstrAttribute.DEFS] = [intrinsic.state_register]
+                            uses = instr_def.attributes.get(Seal5InstrAttribute.USES, [])
+                            defs = instr_def.attributes.get(Seal5InstrAttribute.DEFS, [])
+                            if intrinsic.state_register not in uses:
+                                uses.append(intrinsic.state_register)
+                            if intrinsic.state_register not in defs:
+                                defs.append(intrinsic.state_register)
+                            instr_def.attributes[Seal5InstrAttribute.USES] = uses
+                            instr_def.attributes[Seal5InstrAttribute.DEFS] = defs
                     content = gen_riscv_instr_info_str(instr_def, set_def)
                     if len(content) > 0:
                         if args.add_intrinsics and settings.intrinsics.intrinsics:
