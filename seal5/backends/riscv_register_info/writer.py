@@ -12,6 +12,7 @@ import argparse
 import logging
 import pathlib
 
+from seal5.custom_registers import register_names
 from seal5.index import NamedPatch, write_index_yaml
 
 # from seal5.settings import ExtensionsSettings
@@ -191,7 +192,7 @@ def main():
     artifacts = {}
     artifacts[None] = []  # used for global artifacts
     if not args.splitted:
-        state_registers = _state_registers(model_obj)
+        state_registers = sorted(register_names(model_obj).union(_state_registers(model_obj)))
         content = "\n".join(
             f'let Namespace = "RISCV" in def {name} : Register<"{name.lower()}">;' for name in state_registers
         ) + ("\n" if state_registers else "")

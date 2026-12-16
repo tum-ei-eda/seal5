@@ -13,6 +13,7 @@ from functools import singledispatchmethod
 from m2isar.metamodel import arch, behav
 from m2isar.metamodel.utils.ExprVisitor import ExprVisitor
 from seal5 import model
+from seal5.custom_registers import is_custom_register
 from seal5.register_pairs import is_pair_bank, pair_index_operand
 
 # pylint: disable=unused-argument
@@ -129,6 +130,12 @@ class CollectRegisterOperandsVisitor(ExprVisitor):
 
     @generate.register
     def _(self, expr: behav.IndexedReference, context):
+        if context.custom_registers and is_custom_register(expr.reference):
+            # The selector is a value, not an allocatable LLVM register operand.
+            expr.index = self.generate(expr.index, context)
+            if expr.right is not None:
+                expr.right = self.generate(expr.right, context)
+            return expr
         # print("indexed_reference", self)
         # print("expr.reference", expr.reference)
         # print("expr.index", expr.index)

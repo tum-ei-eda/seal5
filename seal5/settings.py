@@ -20,6 +20,7 @@
 
 import logging
 import os
+import re
 import tempfile
 from pathlib import Path
 from dataclasses import dataclass, field, asdict, fields, replace
@@ -603,6 +604,23 @@ class RISCVSettings(YAMLSettings):
 
 
 @dataclass
+class CustomRegisterSettings(YAMLSettings):
+    """Representation of extension-local CoreDSL registers in LLVM."""
+
+    mode: str
+    state_register: Optional[str] = None
+
+    def __post_init__(self):
+        if self.mode not in ("implicit", "explicit", "state"):
+            raise ValueError("custom_registers.mode must be implicit, explicit or state")
+        if self.state_register is not None:
+            if self.mode != "state":
+                raise ValueError("custom_registers.state_register requires state mode")
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", self.state_register):
+                raise ValueError("Invalid custom_registers.state_register identifier")
+
+
+@dataclass
 class ExtensionsSettings(YAMLSettings):
     """Seal5 extensions settings."""
 
@@ -623,6 +641,7 @@ class ExtensionsSettings(YAMLSettings):
     passes: Optional[PassesSettings] = None
     required_imm_types: Optional[List[str]] = None
     enc_sizes: Optional[List[int]] = None
+    custom_registers: Optional[CustomRegisterSettings] = None
     # patches
 
     def get_decoder_namespace(self, name: Optional[str] = None):

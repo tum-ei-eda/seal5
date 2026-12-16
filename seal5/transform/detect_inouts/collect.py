@@ -16,6 +16,7 @@ import pathlib
 import pandas as pd
 
 import seal5.model
+from seal5.custom_registers import CustomRegisterAccess
 from seal5.model_utils import load_model, dump_model
 
 from .visitor import DetectInoutsVisitor
@@ -28,7 +29,9 @@ logger = Logger("transform.detect_inouts")
 
 
 class VisitorContext:
-    def __init__(self):
+    def __init__(self, extension=None):
+        config = getattr(getattr(extension, "settings", None), "custom_registers", None)
+        self.custom = CustomRegisterAccess(extension) if config else None
         self.reads = set()
         self.writes = set()
         self.stack = []
@@ -109,12 +112,14 @@ def run(args):
         logger.debug("collecting inouts for set %s", set_def.name)
         for _, instr_def in set_def.instructions.items():
             metrics["n_instructions"] += 1
-            context = VisitorContext()
+            context = VisitorContext(set_def)
             context.pair_fields = pair_operand_names(instr_def)
             context.register_index_depth = 0
             logger.debug("collecting inouts for instr %s", instr_def.name)
             try:
                 DetectInoutsVisitor().generate(instr_def.operation, context)
+                if context.custom:
+                    context.custom.apply(instr_def)
                 for op_name, op_def in instr_def.operands.items():
                     if op_name in context.reads and op_name in context.writes:
                         if seal5.model.Seal5OperandAttribute.INOUT not in instr_def.attributes:
@@ -159,7 +164,7 @@ def run(args):
                 metrics["n_success"] += 1
                 metrics["success_instructions"].append(instr_def.name)
             except Exception as ex:
-                if args.allow_unused_operands:
+                if context.custom or args.allow_unused_operands:
                     raise ValueError(f"Failed to analyze operands of {instr_def.name}: {ex}") from ex
                 logger.exception(ex)
                 metrics["n_failed"] += 1

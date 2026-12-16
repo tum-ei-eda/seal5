@@ -366,14 +366,16 @@ def memory_hook(config, intrinsics):
 """
 
 
-def integration_files(llvm, config, intrinsics):
+def reservation_files(llvm, states):
+    """Reserve non-allocatable extension state independently of the CPU scheduling model."""
+    if not states:
+        return {}
     files = {}
     register = TARGET / "RISCVRegisterInfo.cpp"
     text = (llvm / register).read_text()
-    states = sorted({i.state_register for i in intrinsics if i.state_register})
     missing = [
         state
-        for state in states
+        for state in sorted(set(states))
         if not re.search(r"markSuperRegs\(Reserved,\s*RISCV::" + re.escape(state) + r"\);", text)
     ]
     if missing:
@@ -382,6 +384,12 @@ def integration_files(llvm, config, intrinsics):
             raise ValueError("Unsupported RISCVRegisterInfo reservation layout")
         lines = "\n".join(f"  markSuperRegs(Reserved, RISCV::{state});" for state in missing)
         files[register] = text.replace(anchor, "  // Seal5 opaque instruction state.\n" + lines + "\n\n" + anchor)
+    return files
+
+
+def integration_files(llvm, config, intrinsics, registers=()):
+    states = {i.state_register for i in intrinsics if i.state_register}
+    files = reservation_files(llvm, states.union(registers))
     if not config.register_only or not any(not p.cpu_only for p in config.profiles):
         return files
     header = TARGET / "RISCVInstrInfo.h"
@@ -411,7 +419,7 @@ def integration_files(llvm, config, intrinsics):
     return files
 
 
-def generate(llvm, config, intrinsics):
+def generate(llvm, config, intrinsics, registers=()):
     """Return changed files without writing to the LLVM checkout."""
     if not config.enabled:
         return {}
@@ -432,7 +440,7 @@ def generate(llvm, config, intrinsics):
     text = (llvm / TARGET / "RISCV.td").read_text()
     if include not in text:
         files[TARGET / "RISCV.td"] = text + "\n" + include + "\n"
-    files.update(integration_files(llvm, config, intrinsics))
+    files.update(integration_files(llvm, config, intrinsics, registers))
     if any(
         any(write.resource_acquire_cycles.values())
         for profile in config.profiles

@@ -22,6 +22,7 @@ Welcome to Seal5's documentation!
    packed-dot
    legalization
    post_increment_memory
+   custom-registers
    tablegen_output
    source_size_reporting
    ci_performance

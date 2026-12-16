@@ -729,6 +729,11 @@ def collect_register_operands(
         import json
 
         args.extend(["--register-pairs", json.dumps(register_pairs)])
+    model = (settings.models or {}).get(input_model)
+    if model:
+        for set_name, extension in (model.extensions or {}).items():
+            if extension.custom_registers:
+                args.extend(["--custom-register-set", set_name])
     if gen_metrics_file:
         # TODO: move to .seal5/metrics
         metrics_file = settings.temp_dir / (name + "_collect_register_operands_metrics.csv")
@@ -1590,20 +1595,32 @@ def gen_riscv_instr_info_patch(
     return PassResult(metrics=metrics)
 
 
-def _scheduling_intrinsics(settings):
+def _scheduling_inputs(settings, scheduling):
     """Resolve configured intrinsics across all models using the instruction writer's matching rules."""
     from dataclasses import replace
 
+    from seal5.custom_registers import effective_intrinsic, register_names
     from seal5.model_utils import load_model
 
-    intrinsics = (settings.intrinsics.intrinsics or []) if settings.intrinsics else []
-    if not intrinsics:
-        return []
+    intrinsics = (settings.intrinsics.intrinsics or []) if scheduling and settings.intrinsics else []
+    registers = set()
+    if not intrinsics and not any(
+        ext.custom_registers and ext.custom_registers.mode != "implicit"
+        for model in (settings.models or {}).values()
+        for ext in (model.extensions or {}).values()
+    ):
+        return [], registers
 
     requested = {(i.set_name, i.instr_name.casefold()) for i in intrinsics}
     matches = {}
     for model_name in settings.model_names:
         model = load_model(settings.models_dir / f"{model_name}.seal5model")
+        names = register_names(model)
+        if names & registers:
+            raise ValueError(f"Duplicate custom register declarations across models: {sorted(names & registers)}")
+        registers.update(names)
+        if not requested:
+            continue
         for set_name, instruction_set in model.sets.items():
             for instruction in instruction_set.instructions.values():
                 key = (set_name, instruction.name.casefold())
@@ -1615,40 +1632,45 @@ def _scheduling_intrinsics(settings):
                     attrs = instruction.llvm_attributes
                     if attrs.get("mayLoad") or attrs.get("mayStore"):
                         raise ValueError(f"register_only scheduling cannot cover memory instruction {instruction.name}")
-                matches[key] = instruction.name
+                matches[key] = instruction
 
     resolved = []
     for intrinsic in intrinsics:
-        name = matches.get((intrinsic.set_name, intrinsic.instr_name.casefold()))
-        if name is None:
+        instruction = matches.get((intrinsic.set_name, intrinsic.instr_name.casefold()))
+        if instruction is None:
             raise ValueError(f"Unknown scheduling instruction {intrinsic.set_name}.{intrinsic.instr_name}")
         # TableGen records and C++ opcode names are case-sensitive.
-        resolved.append(replace(intrinsic, instr_name=name))
-    return resolved
+        resolved.append(replace(effective_intrinsic(intrinsic, instruction), instr_name=instruction.name))
+    return resolved, registers
 
 
 def gen_riscv_scheduling_patch(_input_model, settings=None, **_kwargs):
     """Generate a single scheduling model and its LLVM hooks for all input models."""
     config = settings.scheduling
-    if config is None or not config.enabled:
+    scheduling = config is not None and config.enabled
+    intrinsics, registers = _scheduling_inputs(settings, scheduling)
+    if not scheduling and not registers:
         return PassResult(metrics={})
-    from seal5.backends.riscv_scheduling.writer import generate, write_patch, TARGET
+    from seal5.backends.riscv_scheduling.writer import generate, reservation_files, write_patch, TARGET
     from seal5.index import AppendPatch
 
-    intrinsics = _scheduling_intrinsics(settings)
-    files = generate(settings.source_dir, config, intrinsics)
+    if scheduling:
+        files = generate(settings.source_dir, config, intrinsics, registers)
+    else:
+        files = reservation_files(settings.source_dir, registers)
     if not files:
         return PassResult(metrics={})
     out = settings.patches_dir / "seal5"
     out.mkdir(parents=True, exist_ok=True)
     artifacts = []
-    td = TARGET / f"RISCVSched{config.namespace}.td"
-    if td in files and not (settings.source_dir / td).exists():
-        artifacts.append(File(str(td), content=files.pop(td).rstrip("\n")))
-    riscv_td = TARGET / "RISCV.td"
-    if riscv_td in files:
-        files.pop(riscv_td)
-        artifacts.append(AppendPatch(str(riscv_td), content=f'\ninclude "{td.name}"'))
+    if scheduling:
+        td = TARGET / f"RISCVSched{config.namespace}.td"
+        if td in files and not (settings.source_dir / td).exists():
+            artifacts.append(File(str(td), content=files.pop(td).rstrip("\n")))
+        riscv_td = TARGET / "RISCV.td"
+        if riscv_td in files:
+            files.pop(riscv_td)
+            artifacts.append(AppendPatch(str(riscv_td), content=f'\ninclude "{td.name}"'))
     if artifacts:
         index = out / "riscv_scheduling_index.yml"
         write_index_yaml(index, artifacts, {}, content=True)
@@ -1678,7 +1700,7 @@ def gen_riscv_scheduling_patch(_input_model, settings=None, **_kwargs):
             )
         )
     settings.to_yaml_file(settings.settings_file)
-    return PassResult(metrics={"profiles": len(config.profiles)})
+    return PassResult(metrics={"profiles": len(config.profiles) if scheduling else 0, "registers": len(registers)})
 
 
 def gen_riscv_register_info_patch(

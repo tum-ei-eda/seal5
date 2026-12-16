@@ -18,6 +18,7 @@ from dataclasses import dataclass
 
 import pandas as pd
 
+from seal5.custom_registers import effective_intrinsic
 from seal5.index import NamedPatch, TestFile, write_index_yaml
 from seal5.settings import IntrinsicDefn, RISCVSettings
 from seal5.model_utils import load_model
@@ -172,7 +173,10 @@ def build_target(arch: str, intrinsic: IntrinsicDefn):
     for arg in intrinsic.args:
         arg_str += ir_type_to_text(arg.arg_type, signed=arg.signed, legacy=True)
 
-    target = f'TARGET_BUILTIN(__builtin_riscv_{arch}_{intrinsic.intrinsic_name}, "{arg_str}", "nc", "{arch}")\n'
+    attributes = "n" if intrinsic.has_side_effects else "nc"
+    target = (
+        f'TARGET_BUILTIN(__builtin_riscv_{arch}_{intrinsic.intrinsic_name}, "{arg_str}", "{attributes}", "{arch}")\n'
+    )
     return target
 
 
@@ -368,7 +372,7 @@ def main():
         # errs = []
         settings = model_obj.settings
         llvm_version = None
-        if not settings or not settings.intrinsics.intrinsics:
+        if not settings or not settings.intrinsics or not settings.intrinsics.intrinsics:
             logger.warning("No intrinsics configured; didn't need to invoke intrinsics writer.")
             quit()  # TODO: refactor this
         legacy = False
@@ -402,7 +406,7 @@ def main():
         riscv_settings = global_riscv_settings
         if model_riscv_settings is not None:
             riscv_settings = riscv_settings.merge(model_riscv_settings)
-        for set_name, _ in model_obj.sets.items():
+        for set_name, extension in model_obj.sets.items():
             artifacts[set_name] = []
             metrics["n_sets"] += 1
             # ext_settings = set_def.settings
@@ -419,10 +423,12 @@ def main():
             assert riscv_settings_ is not None
             xlen = riscv_settings_.xlen
             assert xlen is not None
+            instructions = {i.name.casefold(): i for i in getattr(extension, "instructions", {}).values()}
             for intrinsic in settings.intrinsics.intrinsics:
                 assert intrinsic.set_name is not None, f"Undefined set_name for intrinsic: {intrinsic}"
                 if intrinsic.set_name != set_name:
                     continue
+                intrinsic = effective_intrinsic(intrinsic, instructions.get(intrinsic.instr_name.casefold()))
                 try:
                     arch_ = ext_settings.get_arch(name=set_name)
                     attr_ = ext_settings.get_attr(name=set_name)

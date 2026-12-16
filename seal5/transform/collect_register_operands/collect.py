@@ -29,9 +29,10 @@ logger = Logger("transform.collect_register_operands")
 
 
 class VisitorContext:
-    def __init__(self, operands, register_pairs=()):
+    def __init__(self, operands, register_pairs=(), custom_registers=False):
         self.operands = operands
         self.register_pairs = set(register_pairs)
+        self.custom_registers = custom_registers
         # self.uses = None
 
 
@@ -44,6 +45,7 @@ def get_parser():
     parser.add_argument("--metrics", default=None, help="Output metrics to file")
     parser.add_argument("--compat", action="store_true")
     parser.add_argument("--register-pairs", type=json.loads, default={})
+    parser.add_argument("--custom-register-set", action="append", default=[])
     return parser
 
 
@@ -88,7 +90,7 @@ def run(args):
             unknown = set(pairs) - set(instr_def.operands)
             if unknown:
                 raise ValueError(f"Unknown pair operands in {instr_def.name}: {unknown}")
-            context = VisitorContext(instr_def.operands, pairs)
+            context = VisitorContext(instr_def.operands, pairs, set_def.name in args.custom_register_set)
             logger.debug("collecting register operands for instr %s", instr_def.name)
             try:
                 visitor.generate(instr_def.operation, context)

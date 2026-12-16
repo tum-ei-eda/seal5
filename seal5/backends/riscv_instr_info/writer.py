@@ -19,6 +19,7 @@ from mako.template import Template
 
 from m2isar.metamodel import arch
 
+from seal5.custom_registers import effective_intrinsic
 from seal5.index import NamedPatch, File, write_index_yaml
 from seal5.utils import is_power_of_two
 from seal5.settings import IntrinsicDefn, ExtensionsSettings, Seal5Settings
@@ -374,6 +375,7 @@ def main():
                 for intrinsic in intrinsics:
                     if (intrinsic.set_name, intrinsic.instr_name.casefold()) != instruction_key:
                         continue
+                    intrinsic = effective_intrinsic(intrinsic, instr_def)
                     if intrinsic.has_side_effects:
                         instr_def.attributes[Seal5InstrAttribute.HAS_SIDE_EFFECTS] = []
                     if intrinsic.state_register:

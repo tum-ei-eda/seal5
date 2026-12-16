@@ -468,6 +468,10 @@ class Seal5CSROperand(Seal5RegOperand):
 
 
 class Seal5Instruction(Instruction):
+    # None preserves the legacy lowering. An empty tuple represents side effects only.
+    custom_registers: Optional[tuple[str, ...]] = None
+    custom_state_register: Optional[str] = None
+
     def __init__(
         self,
         name,

@@ -149,6 +149,8 @@ class DetectInoutsVisitor(ExprVisitor):
 
     @generate.register
     def _(self, expr: behav.NamedReference, context):
+        if context.custom and context.custom.record(expr, context.is_write):
+            return expr
         if (
             isinstance(expr.reference, arch.BitFieldDescr)
             and expr.reference.name in getattr(context, "pair_fields", ())
@@ -165,9 +167,13 @@ class DetectInoutsVisitor(ExprVisitor):
     def _(self, expr: behav.IndexedReference, context):
         # A memory destination writes memory, but reads its address registers.
         # Register-bank indices retain the enclosing mode to identify rd/rs.
-        if isinstance(expr.reference, arch.Memory):
+        if isinstance(expr.reference, arch.Memory) or (
+            context.custom and context.custom.record(expr, context.is_write)
+        ):
             context.push(IOMode.READ)
             expr.index = self.generate(expr.index, context)
+            if expr.right is not None:
+                expr.right = self.generate(expr.right, context)
             context.pop()
         else:
             context.register_index_depth = getattr(context, "register_index_depth", 0) + 1

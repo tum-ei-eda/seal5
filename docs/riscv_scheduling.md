@@ -54,8 +54,11 @@ and unsupported baseline/version layouts are errors. Provenance is carried in
 Seal5 settings; it documents timing conventions and measured/analytical origins.
 It is not interpreted as an automatic measurement import.
 
-The existing intrinsic settings supply the correctness contract:
-`has_side_effects: true`, one `i32` result and a `state_register` name. Every
+The scheduling backend requires `has_side_effects: true`, one `i32` result
+and a `state_register` name per intrinsic. With
+[`custom_registers.mode: state`](custom-registers.rst), Seal5 infers both
+the side effects and the register name for instructions that access custom
+registers. You can also specify them directly on each intrinsic. Every
 configured intrinsic must match one instruction across the input models.
 The native pass matches `set_name` exactly and `instr_name` case-insensitively,
 then uses the instruction's original spelling in LLVM. It emits one scheduling
