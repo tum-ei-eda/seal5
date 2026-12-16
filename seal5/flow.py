@@ -121,6 +121,7 @@ GENERATE_PASS_MAP = [
     ("riscv_post_increment", passes.gen_riscv_post_increment_patch, {}),
     ("riscv_instr_info", passes.gen_riscv_instr_info_patch, {}),
     ("riscv_intrinsics", passes.gen_riscv_intrinsics, {}),
+    ("riscv_scheduling", passes.gen_riscv_scheduling_patch, {}),
     ("riscv_disass", passes.gen_riscv_disass_patch, {}),  # Needs to be added after instr_info
     # subtarget_tests
     # register_types
@@ -336,6 +337,7 @@ class Seal5Flow:
                 "riscv_gisel_legalizer",
                 "riscv_field_types",
                 "riscv_gnu",
+                "riscv_scheduling",
             ]:  # TODO: refactor
                 pass_scope = PassScope.GLOBAL
             else:

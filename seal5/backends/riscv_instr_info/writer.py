@@ -21,9 +21,10 @@ from m2isar.metamodel import arch
 
 from seal5.index import NamedPatch, File, write_index_yaml
 from seal5.utils import is_power_of_two
-from seal5.settings import IntrinsicDefn, ExtensionsSettings
+from seal5.settings import IntrinsicDefn, ExtensionsSettings, Seal5Settings
 from seal5.operations import mapping_for_instruction, model_operations, pattern as operation_pattern
 from seal5.model_utils import load_model
+from seal5.model import Seal5InstrAttribute
 from seal5.tablegen_artifacts import combine_tablegen_artifacts, normalize_tablegen_artifacts
 from seal5.assembly_aliases import resolve_assembly_aliases, gen_assembly_alias
 
@@ -326,7 +327,8 @@ def main():
     }
     # preprocess model
     # print("model", model)
-    settings = model_obj.settings
+    settings = model_obj.settings or Seal5Settings()
+    intrinsics = (settings.intrinsics.intrinsics or []) if settings.intrinsics else []
     model_name = top_level.stem
     for mapping in model_operations(settings, model_name):
         names = {mapping.instruction}
@@ -368,6 +370,17 @@ def main():
             try:
                 metrics["n_success"] += 1
                 metrics["success_instructions"].append(instr_def.name)
+                instruction_key = (set_name, instr_def.name.casefold())
+                for intrinsic in intrinsics:
+                    if (intrinsic.set_name, intrinsic.instr_name.casefold()) != instruction_key:
+                        continue
+                    if intrinsic.has_side_effects:
+                        instr_def.attributes[Seal5InstrAttribute.HAS_SIDE_EFFECTS] = []
+                    if intrinsic.state_register:
+                        for attr in (Seal5InstrAttribute.USES, Seal5InstrAttribute.DEFS):
+                            registers = instr_def.attributes.setdefault(attr, [])
+                            if intrinsic.state_register not in registers:
+                                registers.append(intrinsic.state_register)
                 mapping = mapping_for_instruction(settings, model_name, set_name, instr_def)
                 if mapping is not None and mapping.type != f"i{xlen}":
                     raise ValueError("Semantic mapping type must match instruction XLEN")
@@ -383,9 +396,11 @@ def main():
                     for alias in getattr(set_def, "aliases", {}).values():
                         if alias.target == instr_def.name:
                             content += gen_assembly_alias(alias, instr_def)
-                    if args.add_intrinsics and settings.intrinsics.intrinsics:
+                    if args.add_intrinsics:
                         # TODO: intrinsics should be dict keyed by instr name
-                        for intrinsic in settings.intrinsics.intrinsics:
+                        for intrinsic in intrinsics:
+                            if intrinsic.set_name not in (None, set_name):
+                                continue
                             if intrinsic.instr_name.casefold() in [
                                 instr_def.mnemonic.casefold(),
                                 instr_def.name.casefold(),

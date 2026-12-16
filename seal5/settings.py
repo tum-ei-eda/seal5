@@ -741,11 +741,73 @@ class IntrinsicDefn(YAMLSettings):
     ret_type: Optional[str] = None
     ret_signed: Optional[bool] = None
     args: Optional[List[IntrinsicArg]] = None
+    has_side_effects: bool = False
+    state_register: Optional[str] = None
 
 
 @dataclass
 class IntrinsicsSettings(YAMLSettings):
     intrinsics: Optional[List[IntrinsicDefn]] = None
+
+
+@dataclass
+class SchedulingResource(YAMLSettings):
+    name: str
+    units: int = 1
+    buffer_size: int = 0
+
+
+@dataclass
+class SchedulingClass(YAMLSettings):
+    name: str
+    matches: List[str]
+    response_latency: int
+    state_latency: int
+    resource_cycles: Dict[str, int]
+    exclude: List[str] = field(default_factory=list)
+    cpu_blocking: bool = False
+    result_latency: Optional[int] = None
+    resource_acquire_cycles: Dict[str, int] = field(default_factory=dict)
+
+
+@dataclass
+class SchedulingCPUWrite(YAMLSettings):
+    name: str
+    latency: int
+    resource_cycles: Optional[Dict[str, int]] = None
+    resource_acquire_cycles: Dict[str, int] = field(default_factory=dict)
+
+
+@dataclass
+class SchedulingCPU(YAMLSettings):
+    writes: List[SchedulingCPUWrite] = field(default_factory=list)
+    resources: List[SchedulingResource] = field(default_factory=list)
+    read_advances: Dict[str, int] = field(default_factory=dict)
+    provenance: Dict[str, str] = field(default_factory=dict)
+
+
+@dataclass
+class SchedulingProfile(YAMLSettings):
+    name: str
+    tune: str
+    classes: List[SchedulingClass] = field(default_factory=list)
+    cpu: Optional[SchedulingCPU] = None
+    cpu_only: bool = False
+    provenance: Dict[str, str] = field(default_factory=dict)
+    enable_intervals: bool = False
+    disable_memory_clustering: bool = False
+
+
+@dataclass
+class SchedulingSettings(YAMLSettings):
+    schema_version: int = 1
+    enabled: bool = True
+    baseline: str = "rocket"
+    namespace: str = "Seal5Custom"
+    resources: List[SchedulingResource] = field(default_factory=list)
+    profiles: List[SchedulingProfile] = field(default_factory=list)
+    post_ra: bool = True
+    register_only: bool = False
 
 
 @dataclass
@@ -796,6 +858,7 @@ class Seal5Settings(YAMLSettings):
     intrinsics: Optional[IntrinsicsSettings] = None
     assembly: Optional[AssemblySettings] = None
     lookup_paths: Optional[List[str]] = None
+    scheduling: Optional[SchedulingSettings] = None
 
     def reset(self):
         """Reset Seal5 seetings."""
@@ -825,6 +888,7 @@ class Seal5Settings(YAMLSettings):
             legalization=None,
         )
         self.intrinsics = IntrinsicsSettings()
+        self.scheduling = None
         self.assembly = AssemblySettings()
         self.lookup_paths = []
 

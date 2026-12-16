@@ -134,6 +134,26 @@ def gen_riscv_register_info_str(set_def):
     return "\n".join(ret + ret_groups)
 
 
+def _state_registers(model):
+    settings = model.settings
+    if not settings or not settings.intrinsics:
+        return []
+    # Each model sees the complete configuration. Emit a shared token only
+    # in the model containing its first configured instruction.
+    owners = {}
+    for intrinsic in settings.intrinsics.intrinsics or []:
+        if intrinsic.state_register:
+            owners.setdefault(intrinsic.state_register, (intrinsic.set_name, intrinsic.instr_name.casefold()))
+    if not owners:
+        return []
+    instructions = {
+        (set_name, instr.name.casefold())
+        for set_name, extension in model.sets.items()
+        for instr in extension.instructions.values()
+    }
+    return sorted(name for name, owner in owners.items() if owner in instructions)
+
+
 def main():
     """Main app entrypoint."""
 
@@ -171,7 +191,10 @@ def main():
     artifacts = {}
     artifacts[None] = []  # used for global artifacts
     if not args.splitted:
-        content = ""
+        state_registers = _state_registers(model_obj)
+        content = "\n".join(
+            f'let Namespace = "RISCV" in def {name} : Register<"{name.lower()}">;' for name in state_registers
+        ) + ("\n" if state_registers else "")
         for _, set_def in model_obj.sets.items():
             content_ = gen_riscv_register_info_str(set_def)
             if len(content_) > 0:

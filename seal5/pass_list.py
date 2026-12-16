@@ -1583,6 +1583,97 @@ def gen_riscv_instr_info_patch(
     return PassResult(metrics=metrics)
 
 
+def _scheduling_intrinsics(settings):
+    """Resolve configured intrinsics across all models using the instruction writer's matching rules."""
+    from dataclasses import replace
+
+    from seal5.model_utils import load_model
+
+    intrinsics = (settings.intrinsics.intrinsics or []) if settings.intrinsics else []
+    if not intrinsics:
+        return []
+
+    requested = {(i.set_name, i.instr_name.casefold()) for i in intrinsics}
+    matches = {}
+    for model_name in settings.model_names:
+        model = load_model(settings.models_dir / f"{model_name}.seal5model")
+        for set_name, instruction_set in model.sets.items():
+            for instruction in instruction_set.instructions.values():
+                key = (set_name, instruction.name.casefold())
+                if key not in requested:
+                    continue
+                if key in matches:
+                    raise ValueError(f"Ambiguous scheduling instruction {set_name}.{instruction.name}")
+                if settings.scheduling.register_only:
+                    attrs = instruction.llvm_attributes
+                    if attrs.get("mayLoad") or attrs.get("mayStore"):
+                        raise ValueError(f"register_only scheduling cannot cover memory instruction {instruction.name}")
+                matches[key] = instruction.name
+
+    resolved = []
+    for intrinsic in intrinsics:
+        name = matches.get((intrinsic.set_name, intrinsic.instr_name.casefold()))
+        if name is None:
+            raise ValueError(f"Unknown scheduling instruction {intrinsic.set_name}.{intrinsic.instr_name}")
+        # TableGen records and C++ opcode names are case-sensitive.
+        resolved.append(replace(intrinsic, instr_name=name))
+    return resolved
+
+
+def gen_riscv_scheduling_patch(_input_model, settings=None, **_kwargs):
+    """Generate a single scheduling model and its LLVM hooks for all input models."""
+    config = settings.scheduling
+    if config is None or not config.enabled:
+        return PassResult(metrics={})
+    from seal5.backends.riscv_scheduling.writer import generate, write_patch, TARGET
+    from seal5.index import AppendPatch
+
+    intrinsics = _scheduling_intrinsics(settings)
+    files = generate(settings.source_dir, config, intrinsics)
+    if not files:
+        return PassResult(metrics={})
+    out = settings.patches_dir / "seal5"
+    out.mkdir(parents=True, exist_ok=True)
+    artifacts = []
+    td = TARGET / f"RISCVSched{config.namespace}.td"
+    if td in files and not (settings.source_dir / td).exists():
+        artifacts.append(File(str(td), content=files.pop(td).rstrip("\n")))
+    riscv_td = TARGET / "RISCV.td"
+    if riscv_td in files:
+        files.pop(riscv_td)
+        artifacts.append(AppendPatch(str(riscv_td), content=f'\ninclude "{td.name}"'))
+    if artifacts:
+        index = out / "riscv_scheduling_index.yml"
+        write_index_yaml(index, artifacts, {}, content=True)
+        settings.add_patch(
+            PatchSettings(
+                name="riscv_scheduling",
+                target="llvm",
+                stage=int(PatchStage.PHASE_2),
+                index=str(index),
+                generated=True,
+                priority=0,
+                comment="Generate custom instruction scheduling on existing Rocket model",
+            )
+        )
+    if files:
+        patch = out / "riscv_scheduling_hooks.patch"
+        write_patch(settings.source_dir, files, patch)
+        settings.add_patch(
+            PatchSettings(
+                name="riscv_scheduling_hooks",
+                target="llvm",
+                stage=int(PatchStage.PHASE_2),
+                file=str(patch),
+                generated=True,
+                priority=-1,
+                comment="Generate opaque state reservation and register-only scheduling hooks",
+            )
+        )
+    settings.to_yaml_file(settings.settings_file)
+    return PassResult(metrics={"profiles": len(config.profiles)})
+
+
 def gen_riscv_register_info_patch(
     input_model: str,
     settings: Optional[Seal5Settings] = None,
