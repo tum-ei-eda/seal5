@@ -25,6 +25,7 @@ import shutil
 import shlex
 import sys
 import tempfile
+import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import List, Optional, Union
@@ -199,7 +200,8 @@ def _build_progress(target, verbose):
     """Optional side channel for the monitor; failures must never affect a build."""
     filename = os.environ.get("SEAL5_BUILD_PROGRESS_FILE")
     output = logger.info if verbose else logger.debug
-    state = {"target": str(target or "all"), "state": "building"}
+    # Distinguish consecutive builds of the same target even if a poll misses the reset.
+    state = {"target": str(target or "all"), "state": "building", "started_at": time.time()}
 
     def publish():
         if not filename:
@@ -234,11 +236,11 @@ def _build_progress(target, verbose):
     try:
         yield report
     except BaseException:
-        state["state"] = "failed"
+        state.update(state="failed", finished_at=time.time())
         publish()
         raise
     else:
-        state["state"] = "finished"
+        state.update(state="finished", finished_at=time.time())
         publish()
 
 
