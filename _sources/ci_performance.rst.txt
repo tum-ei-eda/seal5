@@ -31,12 +31,31 @@ passes between polls); disk usage and filesystem-wide growth are sampled with
 resources. The diagnostics JSONL can later be inspected with ``--follow``.
 Live terminal redraws are intentionally not used in archived CI logs.
 
-The compiler cache remains capped at 512 MiB per configuration with stable keys
-and no timestamp suffix. This avoids accumulating snapshots across the weekly
-matrix under the shared repository cache budget. Exact cache hits do not refresh
-the saved entry: a larger or rotating cache needs a separate bounded retention
-policy. This cache does not eliminate linking or LLVM TableGen work. Compare
-cache misses and stage times on repeated runs with the same configuration.
+The compiler cache remains capped at 512 MiB per configuration. Manual and weekly
+workflows restore the newest snapshot, falling back to the original stable key
+on the first refreshed run. After a successful or failed demo, a populated cache
+with new successful sccache writes is uploaded under a run-specific key. This
+preserves useful partial compilation work for reruns. Cancelled jobs and jobs
+whose cache setup failed skip refresh; cold runs skip it entirely. GitHub API
+confirmation of that upload is required before older snapshots (including the
+original stable key) are deleted. Cleanup matches the exact configuration family,
+Git ref and cache format, preserving unrelated and newer entries. Statistics or
+upload failures leave the previous snapshot intact; cleanup failures may leave an
+extra snapshot until the next successful refresh. Cache maintenance is nonfatal.
+
+Jobs sharing a configuration and Git ref use the same concurrency group across
+manual and weekly workflows, with cancellation of running jobs disabled. Cold
+manual runs use separate groups and skip setup, save and cleanup entirely.
+The target retention is one snapshot per configuration/ref/format, with temporary
+two-snapshot overlap during replacement. Multiple matrix jobs can overlap at once;
+512 MiB per configuration is not a repository-wide quota guarantee. The weekly
+matrix currently has 16 configurations (up to 8 GiB before manual-only caches and
+replacement overlap). No global eviction of unrelated caches is performed.
+
+Hit rate is diagnostic, not the refresh criterion: new successful cache writes
+indicate that there is useful new cache content even when the restored cache's
+hit rate has not improved. The sccache setup action resets job statistics before
+compilation, so the refresh decision covers the current job.
 
 The wrapper defaults to ``DEFER_BUILD=1`` (Python ``defer_build=True``;
 CLI ``--defer-build``). It applies PHASE_1/2 before the first compilation,
