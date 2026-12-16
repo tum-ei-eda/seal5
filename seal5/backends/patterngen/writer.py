@@ -91,12 +91,12 @@ def require_register_pair_feature(contents):
     return contents[: predicates.start(1)] + ", ".join(names) + contents[predicates.end(1) :]
 
 
-def allow_equivalent_zero_specializations(directory, instructions):
-    """Accept equivalent zero-count encodings without weakening nonzero checks.
+def allow_equivalent_encodings(directory, instructions):
+    """Accept equivalent pure instructions and zero-count specializations.
 
-    Match complete extracted source trees under identical predicates and output
-    constraints. This is deliberately restricted to pure zero specializations;
-    it does not infer equivalence from instruction names or test outcomes.
+    For ordinary instructions require identical optimized IR as well as the
+    same extracted tree, operands and predicates. Keep nonzero specializations
+    exact, as their tests must also check the selected immediate.
     """
     groups = {}
     for instruction in instructions:
@@ -118,12 +118,23 @@ def allow_equivalent_zero_specializations(directory, instructions):
         outputs = re.search(r"\(outs ([^)]*)\)", td)
         if target is None or predicates is None or constraints is None or outputs is None:
             continue
-        function = instruction.name + "_0"
         records = re.findall(r"^Pattern for (\S+) \[([^]]+)\]: (.+)$", output.read_text(), re.M)
-        for name, mnemonic, pattern in records:
-            if name != function or pattern.count("(") != pattern.count(")"):
+        for function, mnemonic, pattern in records:
+            if pattern.count("(") != pattern.count(")"):
                 continue
             key = (predicates.group(1), constraints.group(1), outputs.group(1), " ".join(pattern.split()))
+            if function == instruction.name and len(records) == 1:
+                ir_file = dest.with_suffix(".ll")
+                inputs = re.search(r"\(ins ([^)]*)\)", td)
+                if inputs is None or not ir_file.is_file():
+                    continue
+                ir = ir_file.read_text()
+                signature = f"@impl{function}("
+                if signature not in ir:
+                    continue
+                key += (inputs.group(1), ir.replace(signature, "@impl("))
+            elif function != instruction.name + "_0":
+                continue
             for test in tests:
                 groups.setdefault(key, []).append((test, function, target.group(1), mnemonic))
     for entries in groups.values():
@@ -144,7 +155,7 @@ def allow_equivalent_zero_specializations(directory, instructions):
                 r"(?m)^(\s*; RV(?:32|64)-ASM: )" + re.escape(mnemonic) + r"$", lambda m: m.group(1) + asm, updated
             )
             if updated != body:
-                updated = updated.replace("\n", "\n  ; Zero normalization has equivalent encodings.\n", 1)
+                updated = updated.replace("\n", "\n  ; Equivalent encodings share this selection pattern.\n", 1)
                 test.write_text(contents[: match.start()] + updated + contents[match.end() :])
 
 
@@ -438,7 +449,7 @@ def main():
                 if result_:
                     includes.extend(includes_)
         if args.patterns and args.generate_tests and not args.gisel_table:
-            allow_equivalent_zero_specializations(set_dir, set_def.instructions.values())
+            allow_equivalent_encodings(set_dir, set_def.instructions.values())
         if len(includes) > 0:
             set_includes_str = "\n".join([f'include "seal5/{inc}"' for inc in sorted(includes)])
             if len(set_includes_str.strip()) > 0:
