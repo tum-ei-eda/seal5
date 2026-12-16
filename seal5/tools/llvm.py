@@ -19,6 +19,7 @@
 """Manage LLVM checkouts, builds, and lit tests."""
 
 import re
+import json
 import os
 import shutil
 import shlex
@@ -193,6 +194,54 @@ def clone_llvm_repo(
     return repo, sha, version_info
 
 
+@contextmanager
+def _build_progress(target, verbose):
+    """Optional side channel for the monitor; failures must never affect a build."""
+    filename = os.environ.get("SEAL5_BUILD_PROGRESS_FILE")
+    output = logger.info if verbose else logger.debug
+    state = {"target": str(target or "all"), "state": "building"}
+
+    def publish():
+        if not filename:
+            return
+        temporary = f"{filename}.{os.getpid()}.tmp"
+        try:
+            Path(temporary).write_text(json.dumps(state), encoding="utf-8")
+            os.replace(temporary, filename)
+        except OSError:
+            try:
+                Path(temporary).unlink(missing_ok=True)
+            except OSError:
+                pass
+
+    def report(line):
+        output(line)
+        if not filename:
+            return
+        # Ninja's default [finished/total] or CMake Makefiles' [percent%].
+        match = re.match(r"^\s*\[\s*(\d+)/(\d+)\]", line)
+        if match and int(match[2]) > 0:
+            completed, total = map(int, match.groups())
+            state.update(completed=completed, total=total, percent=100 * completed / total)
+        else:
+            match = re.match(r"^\s*\[\s*(\d+)%\]", line)
+            if not match:
+                return
+            state.update(percent=int(match[1]))
+        publish()
+
+    publish()
+    try:
+        yield report
+    except BaseException:
+        state["state"] = "failed"
+        publish()
+        raise
+    else:
+        state["state"] = "finished"
+        publish()
+
+
 def build_llvm(
     src: Path,
     dest: Path,
@@ -286,9 +335,8 @@ def build_llvm(
         # LLVM's lit configuration requires these even for a single test.
         # They are build-tree utilities, not part of the installed tool subset.
         target = reduced_tools + ["clang-resource-headers", "FileCheck", "count", "not"]
-    utils.make(
-        target=target, cwd=dest, print_func=logger.info if verbose else logger.debug, live=True, use_ninja=use_ninja
-    )
+    with _build_progress(target, verbose) as report:
+        utils.make(target=target, cwd=dest, print_func=report, live=True, use_ninja=use_ninja)
 
 
 @contextmanager
