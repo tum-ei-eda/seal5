@@ -859,49 +859,34 @@ class Seal5Flow:
                 patch_settings.stage = int(PatchStage.PHASE_0)
                 self.logger.warning("Undefined patch stage for patch %s. Defaulting to PHASE_0", patch_settings.name)
                 # raise NotImplementedError("Undefined patch stage!")
-            if patch_settings.generated:  # not manual
+            patch_file = None
+            if patch_settings.generated:
                 if patch_settings.target != "llvm":
                     raise NotImplementedError("Only supporting llvm patches so far")
-                if patch_settings.file is None:
-                    assert patch_settings.index
-                    name = patch_settings.name
-                    target = patch_settings.target
-                    key = (target, name)
-                    dest = self.settings.patches_dir / target
-                    dest.mkdir(exist_ok=True)
-                    patch_settings.to_yaml_file(dest / f"{name}.yml")
-                    # assert key not in temp
-                    if key in temp:
-                        # override
-                        self.logger.debug("Overriding existing patch settings")
-                        new = temp[key]
-                        new.merge(patch_settings, inplace=True)
-                        temp[key] = new
-                    else:
-                        temp[key] = patch_settings
-                else:
-                    raise NotImplementedError("Only supporting index based patches so far")
+                if patch_settings.file is not None:
+                    # A generated diff must never fall back to a similarly named bundled patch.
+                    patch_file = self.resolve_patch_file(patch_settings.file)
+                elif not patch_settings.index:
+                    raise ValueError(f"Generated patch {patch_settings.name} requires a file or index")
             else:
                 patch_file = lookup_manual_patch(patch_settings, allow_missing=True)
-                # print("patch_file", patch_file)
-                target = patch_settings.target
-                name = patch_settings.name
-                key = (target, name)
-                if key in temp:
-                    # override
-                    self.logger.debug("Overriding existing patch settings")
-                    new = temp[key]
-                    new.merge(patch_settings, inplace=True)
-                    temp[key] = new
-                else:
-                    temp[key] = patch_settings
-                if patch_file:
-                    self.logger.debug("Copying custom patch_file %s", patch_file)
-                    dest = self.settings.patches_dir / target
-                    dest.mkdir(exist_ok=True)
-                    # print("dest", dest)
+
+            target = patch_settings.target
+            name = patch_settings.name
+            key = (target, name)
+            if key in temp:
+                self.logger.debug("Overriding existing patch settings")
+                temp[key].merge(patch_settings, inplace=True)
+            else:
+                temp[key] = patch_settings
+
+            if patch_settings.generated or patch_file:
+                dest = self.settings.patches_dir / target
+                dest.mkdir(exist_ok=True)
+                if patch_file and patch_file != (dest / f"{name}.patch").resolve():
+                    self.logger.debug("Copying patch file %s", patch_file)
                     utils.copy(patch_file, dest / f"{name}.patch")
-                    patch_settings.to_yaml_file(dest / f"{name}.yml")
+                patch_settings.to_yaml_file(dest / f"{name}.yml")
         ret = {}
         for patch_settings in temp.values():
             if patch_settings.stage not in ret:

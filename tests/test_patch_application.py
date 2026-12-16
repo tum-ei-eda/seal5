@@ -45,6 +45,22 @@ class PatchApplicationTests(unittest.TestCase):
         self.assertTrue(patch.applied)
         self.assertFalse(self.repo.is_dirty(untracked_files=True))
 
+    def test_generated_diff_is_collected_and_applied(self):
+        patch = PatchSettings(name="hooks", target="llvm", stage=2, file=str(self.patch_file), generated=True)
+        self.flow.settings.patches_dir.mkdir()
+        self.flow.settings.patches = [patch]
+        self.assertEqual(self.flow.collect_patches(), {2: [patch]})
+        dest = self.flow.settings.patches_dir / "llvm" / "hooks.patch"
+        self.assertEqual(dest.read_bytes(), self.patch_file.read_bytes())
+        self.flow.apply_patch(patch)
+        self.assertEqual((self.directory / "file.txt").read_text(), "start\nchanged\nend\n")
+
+    def test_missing_generated_diff_does_not_use_bundled_patch(self):
+        patch = PatchSettings(name="gitignore", target="llvm", stage=2, file="missing.patch", generated=True)
+        self.flow.settings.patches = [patch]
+        with self.assertRaisesRegex(RuntimeError, "Patch file missing.patch not found"):
+            self.flow.collect_patches()
+
     def test_allowed_untracked_files_are_staged_as_before(self):
         generated = self.directory / "generated"
         generated.mkdir()
