@@ -16,6 +16,15 @@ class Artifact:  # TODO: make abstract
         self.content: Optional[str] = content
         self.append: bool = append
 
+    def owned_by(self, set_name, instruction=None, extension=None):
+        """Record explicit owners before combining instruction-local artifacts."""
+        self.provenance = dict(
+            sets=[set_name],
+            extensions=[extension] if extension else [],
+            instructions=[f"{set_name}/{instruction}"] if instruction else [],
+        )
+        return self
+
     def to_dict(self, content=False) -> dict:
         """Returns dict-representation of artifact."""
         return {
@@ -165,6 +174,9 @@ def write_index_yaml(
     """Export full index to YAML file."""
     extensions_yaml_data = []
     for ext, artifacts_ in ext_artifacts.items():
+        for artifact in artifacts_:
+            if not getattr(artifact, "provenance", None):
+                artifact.owned_by(ext)
         extension_yaml_data = {"name": ext, "artifacts": list(map(lambda a: a.to_dict(content=content), artifacts_))}
         extensions_yaml_data.append(extension_yaml_data)
     index_yaml_data = {

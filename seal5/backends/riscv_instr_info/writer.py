@@ -452,6 +452,7 @@ def main():
                         f"llvm/lib/Target/RISCV/seal5/{set_name}/{output_file.name}",
                         src_path=output_file,
                     )
+                    instr_info_patch.owned_by(set_name, instr_def.name, set_name if ext_settings else None)
                     artifacts[set_name].append(instr_info_patch)
                     inc = f"seal5/{set_name}/{output_file.name}"
                     includes.append(inc)

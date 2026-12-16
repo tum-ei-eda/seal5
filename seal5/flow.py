@@ -1022,7 +1022,8 @@ class Seal5Flow:
             msg = f"Apply patch: {patch.name}"
         if prefix:
             msg = prefix + " " + msg
-        repo.index.commit(msg, author=actor)
+        commit = repo.index.commit(msg, author=actor)
+        patch.applied_commit = commit.hexsha
         patch.applied = True
         self.settings.save()
         return file
@@ -1071,6 +1072,7 @@ class Seal5Flow:
             # use_combined_patches = True
             if len(pending_patches) > 0 and use_combined_patches:
                 if combined_exists:
+                    combined_patches = pending_patches
                     pending_patches = []
                     name = stage_name
                     self.logger.info("Applying combined patch '%s'", name)
@@ -1084,7 +1086,11 @@ class Seal5Flow:
                     msg = f"Combined {stage_name} patches"
                     if prefix:
                         msg = prefix + " " + msg
-                    repo.index.commit(msg, author=actor)
+                    commit = repo.index.commit(msg, author=actor)
+                    for combined_patch in combined_patches:
+                        combined_patch.applied_commit = commit.hexsha
+                        combined_patch.applied = True
+                    self.settings.save()
                 else:
                     logger.warning("No combined patch found for stage %s.", stage_name)
             for patch in pending_patches:

@@ -364,12 +364,14 @@ def main():
                     if args.formats:
                         file_artifact_fmt_dest = f"llvm/lib/Target/RISCV/seal5/{set_name}/{out_name_fmt}"
                         file_artifact_fmt = File(file_artifact_fmt_dest, src_path=output_file_fmt)
+                        file_artifact_fmt.owned_by(set_name, instr_def.name)
                         artifacts[set_name].append(file_artifact_fmt)
                         include_path_fmt = f"{set_name}/{out_name_fmt}"
                         includes_.append(include_path_fmt)
                     if args.patterns:
                         file_artifact_dest = f"llvm/lib/Target/RISCV/seal5/{set_name}/{out_name}"
                         file_artifact = File(file_artifact_dest, src_path=output_file)
+                        file_artifact.owned_by(set_name, instr_def.name)
                         artifacts[set_name].append(file_artifact)
                         include_path = f"{set_name}/{out_name}"
                         includes_.append(include_path)

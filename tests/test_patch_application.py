@@ -43,6 +43,7 @@ class PatchApplicationTests(unittest.TestCase):
         self.assertEqual((self.directory / "file.txt").read_text(), "start\nchanged\nend\n")
         self.assertEqual(self.repo.head.commit.message, f"{self.flow.settings.git.prefix} Test change")
         self.assertTrue(patch.applied)
+        self.assertEqual(patch.applied_commit, self.repo.head.commit.hexsha)
         self.assertFalse(self.repo.is_dirty(untracked_files=True))
 
     def test_generated_diff_is_collected_and_applied(self):

@@ -30,6 +30,7 @@ def combine_tablegen_artifacts(artifacts, output_dir, kind, ext="td"):
             continue
         files = {str(item.dest_path): item for item in items if isinstance(item, File) and not item.is_test}
         groups = {}
+        owners = {}
         consumed = set()
         for inc in re.findall(r'^include "([^"]+)"$', includes.content, re.M):
             dest = str(root / inc)
@@ -39,6 +40,7 @@ def combine_tablegen_artifacts(artifacts, output_dir, kind, ext="td"):
             group = "InstrFormats" if Path(dest).name.endswith(f"InstrFormat.{ext}") else kind
             content = item.content if item.content is not None else Path(item.src_path).read_text(encoding="utf-8")
             groups.setdefault(group, []).append(f"// {Path(dest).name}\n{content.rstrip()}\n")
+            owners.setdefault(group, []).append(getattr(item, "provenance", {}))
             consumed.add(dest)
         combined = []
         new_includes = []
@@ -47,7 +49,12 @@ def combine_tablegen_artifacts(artifacts, output_dir, kind, ext="td"):
             name = f"{set_name}{group}.{ext}"
             source = Path(output_dir) / name
             source.write_text("\n".join(groups[group]), encoding="utf-8")
-            combined.append(File(str(root / "seal5" / name), src_path=source))
+            artifact = File(str(root / "seal5" / name), src_path=source)
+            artifact.provenance = {
+                key: sorted({value for owner in owners[group] for value in owner.get(key, [])})
+                for key in ("sets", "extensions", "instructions")
+            }
+            combined.append(artifact)
             new_includes.append(f'include "seal5/{name}"')
         includes.content = "\n".join(new_includes) + "\n"
         artifacts[set_name] = [item for item in items if str(item.dest_path) not in consumed] + combined

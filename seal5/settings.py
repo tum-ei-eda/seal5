@@ -369,6 +369,8 @@ class PatchSettings(YAMLSettings):
     weak: bool = False  # Default patch than can be overriden
     generated: bool = False
     applied: bool = False
+    applied_commit: Optional[str] = None
+    provenance: Optional[dict] = None
     onlyif: Optional[str] = None
     # high priority (p=100) patches will be applied before lower priority ones (p=10)
     priority: Optional[float] = None
@@ -853,6 +855,15 @@ class AssemblySettings(YAMLSettings):
 
 
 @dataclass
+class SourceMetricsSettings(YAMLSettings):
+    """Accounting exclusions; these never modify the compiler or build targets."""
+
+    exclude_generator_infrastructure: bool = True
+    exclude_patches: List[str] = field(default_factory=list)
+    exclude_paths: List[str] = field(default_factory=list)
+
+
+@dataclass
 class Seal5Settings(YAMLSettings):
     """Seal5 settings."""
 
@@ -878,6 +889,7 @@ class Seal5Settings(YAMLSettings):
     assembly: Optional[AssemblySettings] = None
     lookup_paths: Optional[List[str]] = None
     scheduling: Optional[SchedulingSettings] = None
+    source_metrics: SourceMetricsSettings = field(default_factory=SourceMetricsSettings)
 
     def reset(self):
         """Reset Seal5 seetings."""
@@ -908,6 +920,7 @@ class Seal5Settings(YAMLSettings):
         )
         self.intrinsics = IntrinsicsSettings()
         self.scheduling = None
+        self.source_metrics = SourceMetricsSettings()
         self.assembly = AssemblySettings()
         self.lookup_paths = []
 
@@ -919,6 +932,9 @@ class Seal5Settings(YAMLSettings):
 
     def add_patch(self, patch_settings: PatchSettings, force: bool = False):
         """Add a patch, retaining explicit settings over weak defaults."""
+        from seal5.patch_provenance import capture
+
+        capture(self, patch_settings)
         for index, existing in enumerate(self.patches):
             if existing.name != patch_settings.name:
                 continue

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Callable, Optional, List
 from concurrent.futures import ThreadPoolExecutor
 
+from seal5.patch_provenance import run_with_provenance
 from seal5.logging import Logger
 from seal5.settings import Seal5Settings, PassesSettings
 
@@ -148,7 +149,15 @@ class Seal5Pass:
                                 overrides = passes_settings__.overrides.get(self.name)
                                 if overrides:
                                     kwargs__.update(overrides)
-                            future = executor.submit(self.handler, input_model, ext_name, settings=settings, **kwargs__)
+                            future = executor.submit(
+                                run_with_provenance,
+                                self.handler,
+                                self.name,
+                                input_model,
+                                ext_name,
+                                settings=settings,
+                                **kwargs__,
+                            )
                             futures.append(future)
                     results = []
                     for i, future in enumerate(futures):
@@ -187,7 +196,9 @@ class Seal5Pass:
                             overrides = passes_settings_.overrides.get(self.name)
                             if overrides:
                                 kwargs__.update(overrides)
-                        future = executor.submit(self.handler, input_model, settings=settings, **kwargs__)
+                        future = executor.submit(
+                            run_with_provenance, self.handler, self.name, input_model, settings=settings, **kwargs__
+                        )
                         futures.append(future)
                     results = []
                     for i, future in enumerate(futures):
@@ -201,7 +212,7 @@ class Seal5Pass:
                     # TODO: check results (metrics?)
             elif self.pass_scope == PassScope.GLOBAL:
                 input_model = None
-                result = self.handler(input_model, settings=settings, **kwargs_)
+                result = run_with_provenance(self.handler, self.name, input_model, settings=settings, **kwargs_)
                 if result:
                     metrics = result.metrics
                     if metrics:

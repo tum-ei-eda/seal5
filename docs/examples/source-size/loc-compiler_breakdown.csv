@@ -1,0 +1,10 @@
+path,language,scope,support_area,patches,excluded,exclusion_reason,added_loc,removed_loc,added_nonblank
+clang/include/clang/Basic/BuiltinsRISCV.td,TableGen,Sets: XCoreVAlu,Builtins / intrinsics,builtins,False,,3,0,4
+llvm/lib/CodeGen/GlobalISel/GlobalISel.cpp,C++,Global / shared,Code generation / lowering,pattern_gen_backend_support,False,,1,0,1
+llvm/lib/CodeGen/GlobalISel/GlobalISel.cpp,C++,Global / shared,Generator infrastructure,pattern_gen_support,True,generator infrastructure patch ownership,1,1,1
+llvm/lib/CodeGen/GlobalISel/PatternGen.cpp,C++,Global / shared,Generator infrastructure,pattern_gen_support,True,generator tool/pass path,100,0,101
+llvm/lib/Target/RISCV/GISel/RISCVLegalizerInfo.cpp,C++,Global / shared,Legalization,legalization,False,,4,0,5
+llvm/lib/Target/RISCV/RISCVFeatures.td,TableGen,Global / shared,ISA / registers / integration,features,False,,2,0,3
+llvm/lib/Target/RISCV/seal5/XCoreVAluInstrInfo.td,TableGen,Sets: XCoreVAlu,Instruction definitions / intrinsic selection,definitions,False,,8,0,9
+llvm/lib/Target/RISCV/seal5/XCoreVAluPatterns.td,TableGen,Sets: XCoreVAlu,Code generation / lowering,patterns,False,,5,0,6
+llvm/lib/Target/RISCV/seal5/XCoreVMemPatterns.td,TableGen,Sets: XCoreVMem,Code generation / lowering,memory,False,,6,0,7
