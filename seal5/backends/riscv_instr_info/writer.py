@@ -313,6 +313,7 @@ def main():
     # preprocess model
     # print("model", model)
     settings = model_obj.settings
+    intrinsics = (settings.intrinsics.intrinsics or []) if settings and settings.intrinsics else []
     artifacts = {}
     artifacts[None] = []  # used for global artifacts
     if args.splitted:
@@ -345,30 +346,23 @@ def main():
                 try:
                     metrics["n_success"] += 1
                     metrics["success_instructions"].append(instr_def.name)
-                    if any(
-                        intrinsic.set_name == set_name
-                        and intrinsic.instr_name.casefold() == instr_def.name.casefold()
-                        and intrinsic.has_side_effects
-                        for intrinsic in (settings.intrinsics.intrinsics or [])
-                    ):
-                        instr_def.attributes[Seal5InstrAttribute.HAS_SIDE_EFFECTS] = []
-                    for intrinsic in (settings.intrinsics.intrinsics or []):
-                        if (intrinsic.set_name == set_name
-                            and intrinsic.instr_name.casefold() == instr_def.name.casefold()
-                            and intrinsic.state_register):
-                            uses = instr_def.attributes.get(Seal5InstrAttribute.USES, [])
-                            defs = instr_def.attributes.get(Seal5InstrAttribute.DEFS, [])
-                            if intrinsic.state_register not in uses:
-                                uses.append(intrinsic.state_register)
-                            if intrinsic.state_register not in defs:
-                                defs.append(intrinsic.state_register)
-                            instr_def.attributes[Seal5InstrAttribute.USES] = uses
-                            instr_def.attributes[Seal5InstrAttribute.DEFS] = defs
+                    for intrinsic in intrinsics:
+                        if intrinsic.set_name != set_name or intrinsic.instr_name.casefold() != instr_def.name.casefold():
+                            continue
+                        if intrinsic.has_side_effects:
+                            instr_def.attributes[Seal5InstrAttribute.HAS_SIDE_EFFECTS] = []
+                        if intrinsic.state_register:
+                            for attr in (Seal5InstrAttribute.USES, Seal5InstrAttribute.DEFS):
+                                registers = instr_def.attributes.setdefault(attr, [])
+                                if intrinsic.state_register not in registers:
+                                    registers.append(intrinsic.state_register)
                     content = gen_riscv_instr_info_str(instr_def, set_def)
                     if len(content) > 0:
-                        if args.add_intrinsics and settings.intrinsics.intrinsics:
+                        if args.add_intrinsics:
                             # TODO: intrinsics should be dict keyed by instr name
-                            for intrinsic in settings.intrinsics.intrinsics:
+                            for intrinsic in intrinsics:
+                                if intrinsic.set_name not in (None, set_name):
+                                    continue
                                 if intrinsic.instr_name.casefold() in [
                                     instr_def.mnemonic.casefold(),
                                     instr_def.name.casefold(),
