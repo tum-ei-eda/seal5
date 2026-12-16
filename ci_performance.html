@@ -58,6 +58,7 @@
 <li class="toctree-l1"><a class="reference internal" href="source_size_reporting.html">Source size reporting</a></li>
 <li class="toctree-l1 current"><a class="current reference internal" href="#">Demo CI resource settings</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="#failure-diagnostics">Failure diagnostics</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#compiler-cache-diagnostics">Compiler cache diagnostics</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="gnu-toolchain.html">GNU binutils and GDB backend</a></li>
@@ -108,18 +109,38 @@ It retains Clang resource headers and llvm-ranlib; lit’s count/not utilities
 are built but not installed. Use a fresh installation destination when
 comparing size: reduced installation does not remove older installed files.</p></li>
 </ul>
+<p>For a cold manual run, check <code class="docutils literal notranslate"><span class="pre">cold_build</span></code> in Usage Demo (Manual).
+It defaults to false. When enabled, the ccache/sccache action is skipped
+entirely, so neither its restore nor its post-job save runs. Existing cache
+keys and entries remain untouched. The demo inherits <code class="docutils literal notranslate"><span class="pre">CCACHE=0</span></code> and
+<code class="docutils literal notranslate"><span class="pre">BUILD_CACHE=0</span></code>; the optional build-cache rerun is also skipped, even if the
+separate <code class="docutils literal notranslate"><span class="pre">build_cache</span></code> input is set to 1. Weekly runs are unchanged.
+The selected cold-build policy is recorded in the job log and CI summary.</p>
+<p>The manual workflow uses compact monitor output with resource and LLVM build
+polling intervals of 60 seconds. It also enables <code class="docutils literal notranslate"><span class="pre">--stage-progress</span></code> and
+<code class="docutils literal notranslate"><span class="pre">--disk-path</span> <span class="pre">/tmp</span></code>. Stage/pass transitions are event-driven (including short
+passes between polls); disk usage and filesystem-wide growth are sampled with
+resources. The diagnostics JSONL can later be inspected with <code class="docutils literal notranslate"><span class="pre">--follow</span></code>.
+Live terminal redraws are intentionally not used in archived CI logs.</p>
 <p>The compiler cache remains capped at 512 MiB per configuration with stable keys
 and no timestamp suffix. This avoids accumulating snapshots across the weekly
 matrix under the shared repository cache budget. Exact cache hits do not refresh
 the saved entry: a larger or rotating cache needs a separate bounded retention
 policy. This cache does not eliminate linking or LLVM TableGen work. Compare
 cache misses and stage times on repeated runs with the same configuration.</p>
-<p><code class="docutils literal notranslate"><span class="pre">MINIMAL_INTERMEDIATE=1</span></code> (or <code class="docutils literal notranslate"><span class="pre">minimal_intermediate=True</span></code> in the wrapper)
-is experimental and is deliberately not enabled in CI. It requests only
-<code class="docutils literal notranslate"><span class="pre">pattern-gen,llc,opt</span></code> after PHASE_2, then retains the final build. <code class="docutils literal notranslate"><span class="pre">opt</span></code> is
-needed to prepare generated code-generation tests. LLVM 23 target-building and
-pattern-generation replay provide a dependency smoke check, not a clean
-end-to-end benchmark or a guarantee for every demo/LLVM version.</p>
+<p>The wrapper defaults to <code class="docutils literal notranslate"><span class="pre">DEFER_BUILD=1</span></code> (Python <code class="docutils literal notranslate"><span class="pre">defer_build=True</span></code>;
+CLI <code class="docutils literal notranslate"><span class="pre">--defer-build</span></code>). It applies PHASE_1/2 before the first compilation,
+builds only <code class="docutils literal notranslate"><span class="pre">pattern-gen,llc,opt</span></code> for pattern extraction, then builds the
+final tool set after applying patterns. This avoids compiling Clang before
+changing its builtin headers. With <code class="docutils literal notranslate"><span class="pre">SKIP_PATTERNS=1</span></code>, only the final build
+runs. CMake configuration runs at the first build if no CMake cache exists.
+Existing build trees still update the extraction tools before generating patterns.</p>
+<p>Use <code class="docutils literal notranslate"><span class="pre">DEFER_BUILD=0</span></code>, Python <code class="docutils literal notranslate"><span class="pre">defer_build=False</span></code>, or CLI
+<code class="docutils literal notranslate"><span class="pre">--no-defer-build</span></code> to restore the previous sequence. In that mode,
+<code class="docutils literal notranslate"><span class="pre">MINIMAL_INTERMEDIATE=1</span></code> still narrows the build after PHASE_2 to
+<code class="docutils literal notranslate"><span class="pre">pattern-gen,llc,opt</span></code>; it does not remove the initial build.
+Custom passes that need compiled LLVM tools before PHASE_2 should use the
+previous sequence. Deferred compilation does not change standalone CLI stage commands.</p>
 <p>Stage reports retain separate invocation identifiers when grouping pass times.
 Two generation invocations separated by an LLVM rebuild are two Gantt bars;
 the rebuild is not included in the generation duration.</p>
@@ -146,6 +167,14 @@ directories. On success, the existing export is reused rather than duplicated.</
 <p>FileCheck, count and not are built for lit but are not installed in reduced mode.
 LLVM configurations without <code class="docutils literal notranslate"><span class="pre">LLVM_INSTALL_UTILS</span></code> do not provide FileCheck
 installation targets, including the stripped variant.</p>
+</section>
+<section id="compiler-cache-diagnostics">
+<h2>Compiler cache diagnostics<a class="headerlink" href="#compiler-cache-diagnostics" title="Link to this heading"></a></h2>
+<p>Manual demos sample sccache hits, misses, hit rate and size every 60 seconds.
+Counts are relative to the monitor’s initial sample, without resetting shared
+statistics. Cold builds disable these queries entirely. Local monitoring supports
+both ccache and sccache via <code class="docutils literal notranslate"><span class="pre">--cache-stats</span></code>; shared activity may contribute to
+these counters, and query failures do not fail the demo.</p>
 </section>
 </section>
 

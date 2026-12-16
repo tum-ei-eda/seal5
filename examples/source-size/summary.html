@@ -1,0 +1,352 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Illustrative CI summary &mdash; Seal5 v0.1.2 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=69c7a37b"></script>
+      <script src="../../_static/doctools.js?v=9bcbadda"></script>
+      <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            Seal5
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../_autosummary/seal5.html">seal5</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../readme.html">Seal5</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../seal5-diagrams.html">Seal5 architecture diagrams</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../packed-simd.html">Packed SIMD: TableGen-first investigation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../packed-dot.html">Generated packed-dot selection</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../legalization.html">Shared instruction legalization</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../post_increment_memory.html">Post-increment memory contracts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../custom-registers.html">Custom registers and unused operands</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../tablegen_output.html">Per-set TableGen output</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../source_size_reporting.html">Source size reporting</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../ci_performance.html">Demo CI resource settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../gnu-toolchain.html">GNU binutils and GDB backend</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../assembly-aliases.html">Assembly aliases</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../pattern-generation-profiles.html">Pattern generation profiles</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">Seal5</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Illustrative CI summary</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../../_sources/examples/source-size/summary.md.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="illustrative-ci-summary">
+<h1>Illustrative CI summary<a class="headerlink" href="#illustrative-ci-summary" title="Link to this heading"></a></h1>
+<p><strong>Synthetic example, not measured CORE-V results.</strong> Generated by the real LOC report writer.</p>
+<section id="net-llvm-source-changes-unfiltered">
+<h2>Net LLVM source changes (unfiltered)<a class="headerlink" href="#net-llvm-source-changes-unfiltered" title="Link to this heading"></a></h2>
+<p>Tracked source files against the recorded LLVM base (which may already be prepatched). Includes manual/shared/generated changes; no generated-only attribution. Untracked files are excluded. Test nonblank additions include lit/FileCheck directives.</p>
+<p>Base: <code class="docutils literal notranslate"><span class="pre">synthetic-base</span></code></p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Group</p></th>
+<th class="head text-right"><p>Added files</p></th>
+<th class="head text-right"><p>Modified files</p></th>
+<th class="head text-right"><p>Deleted files</p></th>
+<th class="head text-right"><p>Added code LOC (excluding comments)</p></th>
+<th class="head text-right"><p>Removed code LOC (excluding comments)</p></th>
+<th class="head text-right"><p>Added nonblank lines (including comments)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>compiler</p></td>
+<td class="text-right"><p>7</p></td>
+<td class="text-right"><p>1</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>130</p></td>
+<td class="text-right"><p>1</p></td>
+<td class="text-right"><p>137</p></td>
+</tr>
+<tr class="row-odd"><td><p>tests</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>0</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="compiler-loc-accounting">
+<h2>Compiler LOC accounting<a class="headerlink" href="#compiler-loc-accounting" title="Link to this heading"></a></h2>
+<p>Exclusions affect measurement only; source and installed tools are unchanged. Included + excluded equals the unfiltered compiler totals. Runtime backend support remains counted. Unknown or mixed patch ownership is retained unless an explicit path rule excludes it.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Accounting</p></th>
+<th class="head text-right"><p>Added code LOC (excluding comments)</p></th>
+<th class="head text-right"><p>Removed code LOC (excluding comments)</p></th>
+<th class="head text-right"><p>Added nonblank lines (including comments)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Included</p></td>
+<td class="text-right"><p>29</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>35</p></td>
+</tr>
+<tr class="row-odd"><td><p>Excluded</p></td>
+<td class="text-right"><p>101</p></td>
+<td class="text-right"><p>1</p></td>
+<td class="text-right"><p>102</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="compiler-loc-by-source-language">
+<h2>Compiler LOC by source language<a class="headerlink" href="#compiler-loc-by-source-language" title="Link to this heading"></a></h2>
+<p>File-level classification: .td = TableGen; .cpp/.cc/.h/.inc = C++; other counted source files = Other. Headers and include fragments follow the LLVM C++ convention; embedded languages are not split.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Accounting</p></th>
+<th class="head"><p>Language</p></th>
+<th class="head text-right"><p>Added code LOC (excluding comments)</p></th>
+<th class="head text-right"><p>Removed code LOC (excluding comments)</p></th>
+<th class="head text-right"><p>Added nonblank lines (including comments)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Included</p></td>
+<td><p>TableGen</p></td>
+<td class="text-right"><p>24</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>29</p></td>
+</tr>
+<tr class="row-odd"><td><p>Included</p></td>
+<td><p>C++</p></td>
+<td class="text-right"><p>5</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>6</p></td>
+</tr>
+<tr class="row-even"><td><p>Included</p></td>
+<td><p>Other</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>0</p></td>
+</tr>
+<tr class="row-odd"><td><p>Excluded</p></td>
+<td><p>TableGen</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>0</p></td>
+</tr>
+<tr class="row-even"><td><p>Excluded</p></td>
+<td><p>C++</p></td>
+<td class="text-right"><p>101</p></td>
+<td class="text-right"><p>1</p></td>
+<td class="text-right"><p>102</p></td>
+</tr>
+<tr class="row-odd"><td><p>Excluded</p></td>
+<td><p>Other</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>0</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="compiler-files-by-source-language">
+<h2>Compiler files by source language<a class="headerlink" href="#compiler-files-by-source-language" title="Link to this heading"></a></h2>
+<p>Each tracked path is counted once per status. Unfiltered rows are totals; the remaining rows partition those totals. Mixed files contain both included and excluded changed lines. No counted lines covers blank-only changes. Test files are separate and are not included here.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Accounting</p></th>
+<th class="head"><p>Language</p></th>
+<th class="head text-right"><p>Added files</p></th>
+<th class="head text-right"><p>Modified files</p></th>
+<th class="head text-right"><p>Deleted files</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Excluded only</p></td>
+<td><p>C++</p></td>
+<td class="text-right"><p>1</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>0</p></td>
+</tr>
+<tr class="row-odd"><td><p>Included only</p></td>
+<td><p>C++</p></td>
+<td class="text-right"><p>1</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>0</p></td>
+</tr>
+<tr class="row-even"><td><p>Included only</p></td>
+<td><p>TableGen</p></td>
+<td class="text-right"><p>5</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>0</p></td>
+</tr>
+<tr class="row-odd"><td><p>Mixed</p></td>
+<td><p>C++</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>1</p></td>
+<td class="text-right"><p>0</p></td>
+</tr>
+<tr class="row-even"><td><p>Unfiltered</p></td>
+<td><p>C++</p></td>
+<td class="text-right"><p>2</p></td>
+<td class="text-right"><p>1</p></td>
+<td class="text-right"><p>0</p></td>
+</tr>
+<tr class="row-odd"><td><p>Unfiltered</p></td>
+<td><p>TableGen</p></td>
+<td class="text-right"><p>5</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>0</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="included-compiler-changes-by-scope-support-area-and-language">
+<h2>Included compiler changes by scope, support area and language<a class="headerlink" href="#included-compiler-changes-by-scope-support-area-and-language" title="Link to this heading"></a></h2>
+<p>Net changed lines attributed to their last modifying patch commit. Multi-set patches remain a single joint bucket, never duplicated across sets. Unrecorded/manual/uncommitted ownership is Unclassified. Support areas use the producing pass, with a coarse file-path fallback; they are not support-coverage scores. Instruction definitions can include intrinsic selection patterns. Combined commits with different producers are labeled mixed. Removed lines use the deleting commit on linear patch histories where available.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Scope</p></th>
+<th class="head"><p>Support area</p></th>
+<th class="head"><p>Language</p></th>
+<th class="head text-right"><p>Added code LOC (excluding comments)</p></th>
+<th class="head text-right"><p>Removed code LOC (excluding comments)</p></th>
+<th class="head text-right"><p>Added nonblank lines (including comments)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Global / shared</p></td>
+<td><p>Code generation / lowering</p></td>
+<td><p>C++</p></td>
+<td class="text-right"><p>1</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>1</p></td>
+</tr>
+<tr class="row-odd"><td><p>Global / shared</p></td>
+<td><p>ISA / registers / integration</p></td>
+<td><p>TableGen</p></td>
+<td class="text-right"><p>2</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>3</p></td>
+</tr>
+<tr class="row-even"><td><p>Global / shared</p></td>
+<td><p>Legalization</p></td>
+<td><p>C++</p></td>
+<td class="text-right"><p>4</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>5</p></td>
+</tr>
+<tr class="row-odd"><td><p>Sets: XCoreVAlu</p></td>
+<td><p>Builtins / intrinsics</p></td>
+<td><p>TableGen</p></td>
+<td class="text-right"><p>3</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>4</p></td>
+</tr>
+<tr class="row-even"><td><p>Sets: XCoreVAlu</p></td>
+<td><p>Code generation / lowering</p></td>
+<td><p>TableGen</p></td>
+<td class="text-right"><p>5</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>6</p></td>
+</tr>
+<tr class="row-odd"><td><p>Sets: XCoreVAlu</p></td>
+<td><p>Instruction definitions / intrinsic selection</p></td>
+<td><p>TableGen</p></td>
+<td class="text-right"><p>8</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>9</p></td>
+</tr>
+<tr class="row-even"><td><p>Sets: XCoreVMem</p></td>
+<td><p>Code generation / lowering</p></td>
+<td><p>TableGen</p></td>
+<td class="text-right"><p>6</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>7</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2024, TUM Department of Electrical and Computer Engineering - Chair of Electronic Design Automation.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

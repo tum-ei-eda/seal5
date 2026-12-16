@@ -1,0 +1,17 @@
+seal5.patch\_provenance
+=======================
+
+.. automodule:: seal5.patch_provenance
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      attribution
+      capture
+      commit_provenance
+      owners_for_file
+      run_with_provenance
+      support_area
+   

@@ -50,6 +50,7 @@ seal5.settings
       SchedulingResource
       SchedulingSettings
       Seal5Settings
+      SourceMetricsSettings
       TestSettings
       ToolsSettings
       YAMLSettings

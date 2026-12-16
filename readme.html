@@ -260,8 +260,15 @@ the corresponding <code class="docutils literal notranslate"><span class="pre">r
 <div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>seal5<span class="w"> </span>--verbose<span class="w"> </span>--dir<span class="w"> </span>/path/to/seal5_llvm<span class="w"> </span>wrapper<span class="w"> </span>Example.core_desc
 </pre></div>
 </div>
+<p>The wrapper defers compilation until instruction and builtin patches have been applied.
+It builds only <code class="docutils literal notranslate"><span class="pre">pattern-gen,llc,opt</span></code> before pattern extraction, and builds the final
+compiler afterwards. With <code class="docutils literal notranslate"><span class="pre">SKIP_PATTERNS=1</span></code>, only the final build is needed.
+Restore the previous build sequence with <code class="docutils literal notranslate"><span class="pre">wrapper</span> <span class="pre">--no-defer-build</span></code>,
+<code class="docutils literal notranslate"><span class="pre">run_seal5_flow(...,</span> <span class="pre">defer_build=False)</span></code>, or <code class="docutils literal notranslate"><span class="pre">DEFER_BUILD=0</span></code> for demo scripts.
+<code class="docutils literal notranslate"><span class="pre">--defer-build</span></code> explicitly overrides that environment setting.</p>
 <p>The Wrapper-API exposes some options via the environment variables listed below.</p>
 <div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span class="nv">VERBOSE</span><span class="o">=</span><span class="m">0</span>/1<span class="w">                     </span><span class="c1"># Print detailed outputs of LLVM build and passes</span>
+<span class="nv">DEFER_BUILD</span><span class="o">=</span><span class="m">0</span>/1<span class="w">                 </span><span class="c1"># Default 1; set 0 for the previous initial/intermediate builds</span>
 <span class="nv">SKIP_PATTERNS</span><span class="o">=</span><span class="m">0</span>/1<span class="w">               </span><span class="c1"># Skip pattern-gen specific stages</span>
 <span class="nv">INTERACTIVE</span><span class="o">=</span><span class="m">0</span>/1<span class="w">                 </span><span class="c1"># Enable interactive user prompts (i.e. before removing files)</span>
 <span class="nv">PREPATCHED</span><span class="o">=</span>auto/0/1<span class="w">             </span><span class="c1"># Skip the PHASE0 passes (if they have been already applied)</span>

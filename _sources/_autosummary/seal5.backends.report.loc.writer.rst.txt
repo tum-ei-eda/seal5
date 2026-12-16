@@ -9,7 +9,11 @@ seal5.backends.report.loc.writer
    .. autosummary::
    
       compiler_changes
+      compiler_file_languages
+      exclusion_reason
+      file_support_area
       generate
       main
+      source_language
       write_csv
    

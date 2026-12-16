@@ -29,6 +29,7 @@
    operations
    pass_list
    passes
+   patch_provenance
    post_increment
    post_increment_gisel
    register_pairs
