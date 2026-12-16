@@ -189,7 +189,9 @@ def write_riscv_instruction_info(
     return out_str
 
 
-def gen_riscv_instr_info_str(instr, set_def, semantic_mapping=None, post_increment_mapping=None):
+def gen_riscv_instr_info_str(
+    instr, set_def, semantic_mapping=None, post_increment_mapping=None, llvm_major_version=None
+):
     # print("instr", instr)
     name = instr.name
     # operands = instr.operands
@@ -230,7 +232,9 @@ def gen_riscv_instr_info_str(instr, set_def, semantic_mapping=None, post_increme
     if post_increment_mapping is not None:
         from seal5.post_increment import instruction_metadata
 
-        ins_str, attrs, format_str = instruction_metadata(post_increment_mapping, instr)
+        ins_str, attrs, format_str = instruction_metadata(
+            post_increment_mapping, instr, llvm_major_version=llvm_major_version
+        )
     formats = True
     compressed_pat = instr.llvm_get_compressed_pat(set_def)
     tablegen_str = write_riscv_instruction_info(
@@ -413,7 +417,11 @@ def main():
                 if memory_mapping is not None and xlen != 32:
                     raise ValueError("Post-increment memory currently supports RV32 only")
                 content = gen_riscv_instr_info_str(
-                    instr_def, set_def, semantic_mapping=mapping, post_increment_mapping=memory_mapping
+                    instr_def,
+                    set_def,
+                    semantic_mapping=mapping,
+                    post_increment_mapping=memory_mapping,
+                    llvm_major_version=settings.llvm.state.version.major if memory_mapping is not None else None,
                 )
                 if len(content) > 0:
                     for alias in getattr(set_def, "aliases", {}).values():

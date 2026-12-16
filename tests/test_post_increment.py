@@ -210,3 +210,24 @@ def test_gisel_partial_contracts_are_feature_guarded(contract):
     store = payload["gisel_legal"].split("TargetOpcode::G_INDEXED_STORE")[1]
     assert "&& (false)" in store
     assert "XCoreV" not in str(payload)
+
+
+@pytest.mark.parametrize("major, operand", [(21, "simm12"), (22, "simm12_lo"), (23, "simm12_lo")])
+@pytest.mark.parametrize("kind", ["load", "store"])
+def test_post_increment_versioned_immediate(contract, monkeypatch, major, operand, kind):
+    from seal5.backends.riscv_instr_info import writer
+
+    m, instr = contract
+    if kind == "store":
+        m = replace(m, kind="store")
+        instr.llvm_ins_str = "GPR:$result, GPR:$addr, seal5_simm12:$step"
+        instr.llvm_outs_str = "GPR:$next"
+        instr.llvm_attributes = {"mayLoad": 0, "mayStore": 1}
+        monkeypatch.setattr(
+            writer,
+            "process_encoding",
+            lambda *a, **kw: ([], [writer.EncodingField("step{11-5}", 25, 7), writer.EncodingField("step{4-0}", 7, 5)]),
+        )
+    ins, _, fmt = instruction_metadata(m, instr, llvm_major_version=major)
+    assert ins.endswith(f"{operand}:$step")
+    assert fmt == ("InstFormatI" if kind == "load" else "InstFormatS")

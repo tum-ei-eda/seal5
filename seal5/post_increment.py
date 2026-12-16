@@ -37,7 +37,7 @@ def validate(mapping):
         raise ValueError("Invalid post-increment load extension")
 
 
-def instruction_metadata(mapping, instr):
+def instruction_metadata(mapping, instr, llvm_major_version=None):
     """Validate the ABI and side effects before changing emitted instruction flags."""
     validate(mapping)
     reads = [part.strip() for part in instr.llvm_ins_str.split(",")]
@@ -81,7 +81,10 @@ def instruction_metadata(mapping, instr):
         )
         if instr.size != 32 or immediate != expected:
             raise ValueError(f"{instr.name}: post-increment immediate requires I/S encoding")
-        reads[-1] = f"simm12_lo:${mapping.offset}"
+        # LLVM 21 uses simm12 for both constants and low relocations.
+        # LLVM 22 split the relocation-capable operand into simm12_lo.
+        operand = "simm12" if llvm_major_version == 21 else "simm12_lo"
+        reads[-1] = f"{operand}:${mapping.offset}"
         fmt = "InstFormatI" if mapping.kind == "load" else "InstFormatS"
     return ", ".join(reads), attrs, fmt
 
@@ -149,14 +152,18 @@ def generate(settings, instructions=None):
         if m.offset_kind == "simm12":
             condition += " && Imm && isInt<12>(Imm->getSExtValue())"
         cases.append(f"  if ({condition}) return RISCV::{m.instruction};")
-    helper = """// Generated from explicit post-increment memory contracts.
+    helper = (
+        """// Generated from explicit post-increment memory contracts.
 static unsigned getSeal5PostIncOpcode(const RISCVSubtarget &ST,
                                      const LSBaseSDNode *Mem, SDValue Offset) {
   if (ST.is64Bit()) return 0;
   auto *Load = dyn_cast<LoadSDNode>(Mem);
   auto *Store = dyn_cast<StoreSDNode>(Mem);
   auto *Imm = dyn_cast<ConstantSDNode>(Offset);
-""" + "\n".join(cases) + "\n  return 0;\n}\n"
+"""
+        + "\n".join(cases)
+        + "\n  return 0;\n}\n"
+    )
     legal = (
         "\n".join(
             f"  if (!Subtarget.is64Bit() && {guard.replace('ST.', 'Subtarget.')})\n"
