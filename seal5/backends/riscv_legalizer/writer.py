@@ -9,7 +9,9 @@ import re
 from seal5.index import NamedPatch, write_index_yaml
 from seal5.settings import Seal5Settings
 
-# Semantic names whose type-index-zero meaning agrees between the selectors.
+# Rotates use the configured type for both the value and the amount in GlobalISel.
+ROTATES = ("ROTL", "ROTR")
+
 SHARED = {
     op: (op, "G_" + op)
     for op in (
@@ -26,6 +28,7 @@ SHARED = {
         "CTPOP",
         "BSWAP",
         "BITREVERSE",
+        *ROTATES,
     )
 }
 
@@ -132,7 +135,8 @@ def generate(settings, selector, defaults=None):
         if selector == "dagisel":
             line = f"setOperationAction(ISD::{op}, {ty}, {ACTIONS[selector][action]});"
         else:
-            line = f"getActionDefinitionsBuilder(TargetOpcode::{op}).{ACTIONS[selector][action]}({{{ty}}});"
+            types = f"{{{ty}, {ty}}}" if op.removeprefix("G_") in ROTATES else ty
+            line = f"getActionDefinitionsBuilder(TargetOpcode::{op}).{ACTIONS[selector][action]}({{{types}}});"
         if conditions:
             line = f'if ({" && ".join(conditions)})\n  ' + line
         lines.append(line)

@@ -20,6 +20,7 @@ def test_live_llvm_gisel_rules(tmp_path):
             ops=[
                 Rule(name=["SMIN", "SMAX", "UMIN", "UMAX"], types=["v2i16", "v4i8"], onlyif="HasPacked", xlen=32),
                 Rule(name="CTPOP", types="i32", onlyif="HasPacked", xlen=32),
+                Rule(name=["ROTL", "ROTR"], types="i32", onlyif="HasPacked", xlen=32),
                 Rule(name="SUB", types="i32", onlyif="HasPacked", xlen=32),
             ]
         ),
@@ -29,6 +30,8 @@ def test_live_llvm_gisel_rules(tmp_path):
     base = """  getActionDefinitionsBuilder({G_SMIN, G_SMAX, G_UMIN, G_UMAX}).lower();
       getActionDefinitionsBuilder({G_ADD, G_SUB}).lower();
       getActionDefinitionsBuilder(G_CTPOP).lower();
+      getActionDefinitionsBuilder(G_ROTL).lower();
+      getActionDefinitionsBuilder(G_ROTR).lower();
     """
     base = unshare_builders(base, {"G_SMIN", "G_SMAX", "G_UMIN", "G_UMAX", "G_SUB", "G_CTPOP"})
     source = (
@@ -57,6 +60,11 @@ def test_live_llvm_gisel_rules(tmp_path):
       const LLT v4 = LLT::fixed_vector(4, LLT::scalar(8));
       auto expected = on && !rv64 ? LegalizeActions::Legal : LegalizeActions::Lower;
       CHECK(LI.getAction({G_CTPOP,{s32}}).Action == expected);
+      for (unsigned op : {G_ROTL, G_ROTR}) {
+       CHECK(LI.getAction({op,{s32,s32}}).Action == expected);
+       CHECK(LI.getAction({op,{s32,LLT::scalar(64)}}).Action == LegalizeActions::Lower);
+       CHECK(LI.getAction({op,{LLT::scalar(16),s32}}).Action == LegalizeActions::Lower);
+      }
       CHECK(LI.getAction({G_SUB,{s32}}).Action == expected);
       CHECK(LI.getAction({G_ADD,{s32}}).Action == LegalizeActions::Lower);
       for (auto op : {G_SMIN,G_SMAX,G_UMIN,G_UMAX}) {

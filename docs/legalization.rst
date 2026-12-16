@@ -28,9 +28,13 @@ each selector's expansion machinery; they do not promise identical lowered
 code. ``custom`` requires an implemented handler in each affected selector.
 
 Supported common operation names are ``ADD``, ``SUB``, ``MUL``, ``AND``,
-``OR``, ``XOR``, ``SMIN``, ``SMAX``, ``UMIN``, ``UMAX``, ``CTPOP``, ``BSWAP``
-and ``BITREVERSE``. Common rules currently cover integer operations with one
-GISel type index. Shifts, conversions, memory operations, and zero-count
+``OR``, ``XOR``, ``SMIN``, ``SMAX``, ``UMIN``, ``UMAX``, ``CTPOP``, ``BSWAP``,
+``BITREVERSE``, ``ROTL`` and ``ROTR``. For rotates, each configured type
+applies to both the value and the amount in GlobalISel. For example,
+``types: i32`` matches the pair ``(s32, s32)``. This also applies to
+selector-specific ``G_ROTL`` and ``G_ROTR`` rules. SelectionDAG uses the
+value type. The other shared operations have one GlobalISel type index.
+Shifts, conversions, memory operations, and zero-count
 operations are not yet supported by the common schema. Unknown common
 operations are errors, never silently skipped. Types use LLVM spelling,
 for example ``i32``, ``v2i16``, ``v4i8``; legacy ``s32`` means ``i32``.

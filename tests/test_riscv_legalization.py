@@ -22,6 +22,21 @@ class LegalizationTests(unittest.TestCase):
         self.assertEqual(out.count("lowerFor"), 1)
         self.assertEqual(out.count("legalFor"), 1)
 
+    def test_rotate_amount_matches_value_type(self):
+        rules = {
+            "common": Rules(ops=[Rule(name=["ROTL", "ROTR"], types=["i32", "i64"])]),
+            "gisel": Rules(ops=[Rule(name="G_ROTL", types="i32", action="lower")]),
+        }
+        dag = generate(rules, "dagisel")
+        gisel = generate(rules, "gisel")
+        for op in ("ROTL", "ROTR"):
+            for width in (32, 64):
+                self.assertIn(f"setOperationAction(ISD::{op}, MVT::i{width}, Legal)", dag)
+                action = "lowerFor" if (op, width) == ("ROTL", 32) else "legalFor"
+                ty = f"LLT::scalar({width})"
+                types = "{{" + ty + ", " + ty + "}}"
+                self.assertIn(f"TargetOpcode::G_{op}).{action}({types})", gisel)
+
     def test_legacy_scalar_string_and_opcode_list(self):
         r = Rules(ops=[Rule(name=["G_ADD", "G_SUB"], types="s32")])
         out = gen_riscv_gisel_legalizer_str(r)
