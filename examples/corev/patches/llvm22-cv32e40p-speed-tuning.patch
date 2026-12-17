@@ -1,0 +1,102 @@
+--- a/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp
+@@ -37,6 +37,27 @@
+         "Overrides result used for getMaximumVF query which is used "
+         "exclusively by SLP vectorizer."),
+     cl::Hidden);
++
++static cl::opt<bool> EnableCV32E40PSpeedTuning(
++    "riscv-cv32e40p-speed-tuning", cl::Hidden, cl::init(false),
++    cl::desc("Tune fixed-width loop interleaving for CV32E40P"));
++
++static bool useCV32E40PSpeedTuning(const RISCVSubtarget *ST) {
++  return EnableCV32E40PSpeedTuning && ST->isRV32() && !ST->hasVInstructions() &&
++         ST->hasVendorXCoreVSimd() && ST->hasGPR32V();
++}
++
++unsigned RISCVTTIImpl::getMaxInterleaveFactor(ElementCount VF) const {
++  if (VF.isScalable())
++    return 1;
++
++  // Allow the loop vectorizer to expose independent memory accesses and
++  // amortize loop control. Register pressure and trip count still limit IC.
++  if (useCV32E40PSpeedTuning(ST))
++    return 4;
++
++  return VF.isScalar() ? 1 : ST->getMaxInterleaveFactor();
++}
+ 
+ static cl::opt<unsigned>
+     RVVMinTripCount("riscv-v-min-trip-count",
+@@ -2346,6 +2367,24 @@
+     unsigned Opcode, Type *ValTy, Type *CondTy, CmpInst::Predicate VecPred,
+     TTI::TargetCostKind CostKind, TTI::OperandValueInfo Op1Info,
+     TTI::OperandValueInfo Op2Info, const Instruction *I) const {
++  // The packed byte compare supplies full-width lane masks. Selecting a
++  // splat constant or zero then needs one AND with a loop-invariant mask.
++  if (Opcode == Instruction::Select && CostKind == TTI::TCK_RecipThroughput &&
++      useCV32E40PSpeedTuning(ST) && ST->hasGPR32VCmp() &&
++      isa_and_nonnull<FixedVectorType>(CondTy) && isa<FixedVectorType>(ValTy) &&
++      ValTy->getScalarType()->isIntegerTy(8) &&
++      ValTy->getPrimitiveSizeInBits() == 32) {
++    if (const auto *SI = dyn_cast_or_null<SelectInst>(I)) {
++      const auto *Cmp = dyn_cast<ICmpInst>(SI->getCondition());
++      const APInt *Mask;
++      if (Cmp &&
++          Cmp->getOperand(0)->getType()->getScalarType()->isIntegerTy(8) &&
++          match(SI->getTrueValue(), m_APInt(Mask)) &&
++          match(SI->getFalseValue(), m_Zero()))
++        return 1;
++    }
++  }
++
+   if (Opcode == Instruction::ICmp && ST->hasGPR32VCmp() &&
+       ST->hasGPR32V() && !ST->is64Bit() && !ST->hasVInstructions()) {
+     if (auto *VT = dyn_cast<FixedVectorType>(ValTy);
+@@ -2729,6 +2768,28 @@
+     TTI::OperandValueInfo Op1Info, TTI::OperandValueInfo Op2Info,
+     ArrayRef<const Value *> Args, const Instruction *CxtI) const {
+ 
++  // Low-half products with a broadcast multiplicand. The loop vectorizer
++  // can pass the original scalar IR when costing a widened instruction.
++  if (Opcode == Instruction::Mul && CostKind == TTI::TCK_RecipThroughput &&
++      useCV32E40PSpeedTuning(ST) && ST->hasVendorXCoreVMac() &&
++      ST->hasStdExtZmmul() && isa<FixedVectorType>(Ty) &&
++      Ty->getPrimitiveSizeInBits() == 32 && !Op1Info.isConstant() &&
++      !Op2Info.isConstant()) {
++    bool Broadcast =
++        Op1Info.isUniform() || Op2Info.isUniform() ||
++        llvm::any_of(Args, [](const Value *V) {
++          return isa_and_nonnull<Argument>(V) && V->getType()->isIntegerTy();
++        });
++    if (Broadcast) {
++      // mul + upper-half multiply + pack.
++      if (Ty->getScalarType()->isIntegerTy(16))
++        return 3;
++      // Four low-byte products, including lane extraction and repacking.
++      if (Ty->getScalarType()->isIntegerTy(8) &&
++          ST->hasVendorXCoreVBitmanip() && ST->hasVendorXCoreVAlu())
++        return 15;
++    }
++  }
+   // TODO: Handle more cost kinds.
+   if (CostKind != TTI::TCK_RecipThroughput)
+     return BaseT::getArithmeticInstrCost(Opcode, Ty, CostKind, Op1Info, Op2Info,
+--- a/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.h
++++ b/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.h
+@@ -424,14 +424,7 @@
+     }
+   }
+ 
+-  unsigned getMaxInterleaveFactor(ElementCount VF) const override {
+-    // Don't interleave if the loop has been vectorized with scalable vectors.
+-    if (VF.isScalable())
+-      return 1;
+-    // If the loop will not be vectorized, don't interleave the loop.
+-    // Let regular unroll to unroll the loop.
+-    return VF.isScalar() ? 1 : ST->getMaxInterleaveFactor();
+-  }
++  unsigned getMaxInterleaveFactor(ElementCount VF) const override;
+ 
+   bool enableInterleavedAccessVectorization() const override { return true; }
+ 

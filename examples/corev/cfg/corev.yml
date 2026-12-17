@@ -109,3 +109,9 @@ patches:
     file: ../patches/llvm22-packed-lane-combines.patch
     comment: Canonicalize legal scalar packed lanes and redundant product extensions
     onlyif: "'matchPackedLaneCombine' not in (settings.deps_dir / 'cdsl2llvm/llvm/lib/Target/RISCV/GISel/RISCVPostLegalizerCombiner.cpp').read_text()"
+  - name: corev_cv32e40p_speed_tuning
+    onlyif: "settings.llvm.state.version.major == 22"
+    target: llvm
+    stage: 3
+    file: ../patches/llvm22-cv32e40p-speed-tuning.patch
+    comment: Provide opt-in CV32E40P interleave and packed arithmetic throughput tuning
