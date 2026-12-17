@@ -3,4 +3,27 @@ tools:
   pattern_gen:
     ref: llvm-22.1.8-seal5-20261213
 # Validated PatternGen snapshot: 0b52f2ba8df6 (llvm-22.1.8 branch).
-patches: []
+passes:
+  overrides:
+    behav_to_pat:
+      # Prefer an exact lane over equally sized general bit-field extracts.
+      instruction_priority_bonus:
+        SEAL5_CV_EXTRACT_B: 1
+        SEAL5_CV_EXTRACT_H: 1
+        SEAL5_CV_EXTRACTU_B: 1
+patches:
+  - name: corev_packed_byte_extract
+    target: llvm
+    stage: 5
+    file: ../patches/llvm22-packed-byte-extract.patch
+    comment: Select aligned packed bytes before DAG lowering expands them into two shifts
+  - name: corev_packed_select_mask
+    target: llvm
+    stage: 3
+    file: ../patches/llvm22-packed-select-mask.patch
+    comment: Preserve packed integer comparison masks through constant selects in GlobalISel
+  - name: corev_packed_shuffle
+    target: llvm
+    stage: 5
+    file: ../patches/llvm22-packed-shuffle.patch
+    comment: Lower eligible two-word deinterleaves and bank their packed scalar operands

@@ -1137,6 +1137,7 @@ def convert_behav_to_tablegen(
     log_level: str = "warning",
     no_extend: bool = True,
     added_complexity: int = 0,
+    instruction_priority_bonus: Optional[dict] = None,
     dag_only_memory: bool = False,
     gisel_max_expansion_nodes: Optional[int] = None,
     gisel_table: bool = False,
@@ -1176,6 +1177,8 @@ def convert_behav_to_tablegen(
         args.append("--gisel-table")
     if generation_profiles and patterns:
         args.extend(["--generation-profiles", json.dumps(generation_profiles)])
+    if instruction_priority_bonus:
+        args.extend(["--instruction-priority-bonus", json.dumps(instruction_priority_bonus)])
     if added_complexity:
         args.extend(["--added-complexity", str(added_complexity)])
     if gen_metrics_file:

@@ -1,0 +1,53 @@
+--- a/llvm/lib/Target/RISCV/GISel/RISCVRegisterBankInfo.cpp
++++ b/llvm/lib/Target/RISCV/GISel/RISCVRegisterBankInfo.cpp
+@@ -592,7 +592,10 @@
+       }
+     }
+ 
+-    if (IntrinsicID == Intrinsic::riscv_vsetvli ||
++    if (IntrinsicID == Intrinsic::riscv_xcorevsimd_simd_shuffle2_b ||
++        IntrinsicID == Intrinsic::riscv_xcorevsimd_simd_shuffle2_h ||
++        IntrinsicID == Intrinsic::riscv_xcorevsimd_simd_pack ||
++        IntrinsicID == Intrinsic::riscv_vsetvli ||
+         IntrinsicID == Intrinsic::riscv_vsetvlimax) {
+       for (unsigned Idx = 0; Idx < NumOperands; ++Idx) {
+         const MachineOperand &MO = MI.getOperand(Idx);
+--- a/llvm/lib/Target/RISCV/RISCVInterleavedAccess.cpp
++++ b/llvm/lib/Target/RISCV/RISCVInterleavedAccess.cpp
+@@ -212,6 +212,36 @@
+     ArrayRef<unsigned> Indices, unsigned Factor, const APInt &GapMask) const {
+   assert(Indices.size() == Shuffles.size());
+   assert(GapMask.getBitWidth() == Factor);
++
++  // The interleave pass has already established that the whole load is legal.
++  // Read exactly those eight bytes. The byte mask selects lanes 0,2,4,6
++  // across both words. PACK takes its high half from its first operand.
++  auto *LI = dyn_cast<LoadInst>(Load);
++  auto *VT = dyn_cast<FixedVectorType>(Load->getType());
++  if (Subtarget.isRV32() && Subtarget.hasVendorXCoreVSimd() &&
++      Subtarget.hasGPR32V() && !Subtarget.hasVInstructions() &&
++      Factor == 2 && !Mask && Indices.size() == 1 && Indices.front() == 0 &&
++      LI && LI->isSimple() && LI->getPointerAddressSpace() == 0 && VT &&
++      VT->getPrimitiveSizeInBits() == 64 &&
++      (VT->getElementType()->isIntegerTy(8) ||
++       VT->getElementType()->isIntegerTy(16)) &&
++      (LI->getAlign() >= Align(4) ||
++       (VT->getElementType()->isIntegerTy(8) && Subtarget.enableUnalignedScalarMem()))) {
++    IRBuilder<> B(LI);
++    Value *Ptr = LI->getPointerOperand();
++    Value *Lo = B.CreateAlignedLoad(B.getInt32Ty(), Ptr, LI->getAlign());
++    Value *Hi = B.CreateAlignedLoad(B.getInt32Ty(),
++        B.CreateConstGEP1_32(B.getInt8Ty(), Ptr, 4), commonAlignment(LI->getAlign(), 4));
++    Value *Packed;
++    if (VT->getElementType()->isIntegerTy(8))
++      Packed = B.CreateIntrinsic(B.getInt32Ty(), Intrinsic::riscv_xcorevsimd_simd_shuffle2_b,
++                                 {Lo, Hi, B.getInt32(0x06040200)});
++    else
++      Packed = B.CreateIntrinsic(B.getInt32Ty(), Intrinsic::riscv_xcorevsimd_simd_pack,
++                                 {Hi, Lo});
++    Shuffles.front()->replaceAllUsesWith(B.CreateBitCast(Packed, Shuffles.front()->getType()));
++    return true;
++  }
+ 
+   // We only support cases where the skipped fields are the trailing ones.
+   // TODO: Lower to strided load if there is only a single active field.

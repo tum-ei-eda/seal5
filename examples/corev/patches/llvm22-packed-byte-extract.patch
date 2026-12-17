@@ -1,0 +1,19 @@
+--- a/llvm/lib/Target/RISCV/RISCVISelDAGToDAG.cpp
++++ b/llvm/lib/Target/RISCV/RISCVISelDAGToDAG.cpp
+@@ -782,6 +782,16 @@
+                                                    const SDLoc &DL, MVT VT,
+                                                    SDValue X, unsigned Msb,
+                                                    unsigned Lsb) {
++  // An aligned byte field uses the packed lane index as its immediate.
++  if (VT == MVT::i32 && Subtarget->isRV32() &&
++      Subtarget->hasVendorXCoreVSimd() && Msb == Lsb + 7 &&
++      Lsb <= 24 && Lsb % 8 == 0) {
++    ReplaceNode(Node, CurDAG->getMachineNode(
++                          RISCV::SEAL5_CV_EXTRACTU_B, DL, VT, X,
++                          CurDAG->getTargetConstant(Lsb / 8, DL, VT)));
++    return true;
++  }
++
+   unsigned Opc;
+ 
+   if (Subtarget->hasVendorXTHeadBb()) {

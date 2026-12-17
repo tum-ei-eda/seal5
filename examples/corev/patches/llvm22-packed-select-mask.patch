@@ -1,0 +1,74 @@
+--- a/llvm/lib/Target/RISCV/RISCVCombine.td
++++ b/llvm/lib/Target/RISCV/RISCVCombine.td
+@@ -11,8 +11,37 @@
+ 
+ include "llvm/Target/GlobalISel/Combine.td"
+ 
++// Packed integer comparisons produce an all-ones or zero mask in each lane.
++// Preserve that representation through select(Cmp, Splat, 0) so the legalizer
++// can fold G_SEXT into the compare instead of scalarizing its boolean lanes.
++def packed_cmp_select_splat : GICombineRule<
++  (defs root:$root),
++  (match (G_SELECT $dst, $cond, $value, $zero):$root,
++         [{
++           if (!STI.hasGPR32VCmp() || !STI.hasGPR32V() || STI.is64Bit() ||
++               STI.hasVInstructions())
++             return false;
++           LLT Ty = MRI.getType(${value}.getReg());
++           if (Ty != LLT::fixed_vector(4, 8) && Ty != LLT::fixed_vector(2, 16))
++             return false;
++           auto *Cmp = MRI.getVRegDef(${cond}.getReg());
++           if (!Cmp || Cmp->getOpcode() != TargetOpcode::G_ICMP ||
++               MRI.getType(Cmp->getOperand(2).getReg()) != Ty ||
++               !MRI.hasOneNonDBGUse(${cond}.getReg()))
++             return false;
++           auto FalseVal = getIConstantSplatVal(${zero}.getReg(), MRI);
++           return FalseVal && FalseVal->isZero() &&
++                  getIConstantSplatVal(${value}.getReg(), MRI).has_value();
++         }]),
++  (apply [{
++    Register Dst = ${root}->getOperand(0).getReg();
++    auto Mask = B.buildSExt(MRI.getType(Dst), ${cond}.getReg());
++    B.buildAnd(Dst, Mask, ${value}.getReg());
++    ${root}->eraseFromParent();
++  }])>;
++
+ def RISCVPreLegalizerCombiner: GICombiner<
+-  "RISCVPreLegalizerCombinerImpl", [all_combines]> {
++  "RISCVPreLegalizerCombinerImpl", [packed_cmp_select_splat, all_combines]> {
+ }
+ 
+ def RISCVO0PreLegalizerCombiner: GICombiner<
+diff --git a/llvm/test/CodeGen/RISCV/seal5-packed-select-mask.ll b/llvm/test/CodeGen/RISCV/seal5-packed-select-mask.ll
+new file mode 100644
+--- /dev/null
++++ b/llvm/test/CodeGen/RISCV/seal5-packed-select-mask.ll
+@@ -0,0 +1,28 @@
++; RUN: llc -mtriple=riscv32 -mattr=+xcorevsimd -global-isel=1 -global-isel-abort=1 -verify-machineinstrs < %s | FileCheck %s
++; RUN: llc -mtriple=riscv32 -global-isel=1 -global-isel-abort=1 -stop-after=riscv-prelegalizer-combiner -verify-machineinstrs < %s | FileCheck %s --check-prefix=BASE
++; BASE: G_SELECT
++
++; CHECK-LABEL: bytes:
++; CHECK:       cv.cmpltu.sci.b
++; CHECK:       cv.and
++; CHECK:       ret
++define i32 @bytes(i32 %word) {
++  %v = bitcast i32 %word to <4 x i8>
++  %cmp = icmp ult <4 x i8> %v, splat (i8 26)
++  %adj = select <4 x i1> %cmp, <4 x i8> splat (i8 -32), <4 x i8> zeroinitializer
++  %result = bitcast <4 x i8> %adj to i32
++  ret i32 %result
++}
++
++; CHECK-LABEL: halfwords:
++; CHECK:       cv.cmpeq.h
++; CHECK:       cv.and
++; CHECK:       ret
++define i32 @halfwords(i32 %a, i32 %b) {
++  %x = bitcast i32 %a to <2 x i16>
++  %y = bitcast i32 %b to <2 x i16>
++  %cmp = icmp eq <2 x i16> %x, %y
++  %selected = select <2 x i1> %cmp, <2 x i16> splat (i16 112), <2 x i16> zeroinitializer
++  %result = bitcast <2 x i16> %selected to i32
++  ret i32 %result
++}

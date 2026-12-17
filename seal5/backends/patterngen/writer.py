@@ -184,6 +184,10 @@ def main():
     parser.add_argument(
         "--added-complexity", type=int, default=0, help="Extra selection priority for generated patterns"
     )
+    parser.add_argument(
+        "--instruction-priority-bonus", type=json.loads, default={},
+        help="JSON map of generated instruction names to additional pattern priorities",
+    )
     parser.add_argument("--generation-profiles", type=json.loads, default=None, help="JSON extraction profile list")
     parser.add_argument("--metrics", default=None, help="Output metrics to file")
     parser.add_argument("--index", default=None, help="Output index to file")
@@ -195,6 +199,11 @@ def main():
     parser.add_argument("--generate-tests", action="store_true")
     # parser.add_argument("--xlen", type=int, default=32, help="RISC-V XLEN")
     args = parser.parse_args()
+
+    if not isinstance(args.instruction_priority_bonus, dict) or not all(
+        type(bonus) is int and bonus >= 0 for bonus in args.instruction_priority_bonus.values()
+    ):
+        parser.error("--instruction-priority-bonus requires a JSON object with nonnegative integer values")
 
     # initialize logging
     logger.setLevel(getattr(logging, args.log.upper()))
@@ -266,6 +275,7 @@ def main():
 
         def process_instruction_impl(instr_def, set_name, set_dir, mattr, predicate, xlen):
             includes_ = []
+            priority = args.added_complexity + args.instruction_priority_bonus.get(instr_def.name, 0)
             input_file = out_path / set_name / f"{instr_def.name}.core_desc"
             attrs = instr_def.attributes
             skip = False
@@ -341,21 +351,21 @@ def main():
                         ):
                             contents = cdsl2llvm.ignore_gisel_patterns(contents)
                         output_file.write_text(contents)
-                    if args.patterns and args.added_complexity:
+                    if args.patterns and priority:
                         contents = output_file.read_text()
                         output_file.write_text(
                             contents.replace(
-                                "def : Pat<", f"let AddedComplexity = {args.added_complexity} in def : Pat<"
+                                "def : Pat<", f"let AddedComplexity = {priority} in def : Pat<"
                             )
                         )
                     if args.patterns and args.gisel_table:
                         table = output_file.with_suffix(".inc")
                         assert table.is_file() and table.read_text().strip(), f"Missing GISel matchers: {table}"
-                        if args.added_complexity:
+                        if priority:
                             table.write_text(
                                 table.read_text().replace(
                                     "RuleMatcherScores[RM.getRuleID()] = 16;",
-                                    f"RuleMatcherScores[RM.getRuleID()] = {16 + args.added_complexity};",
+                                    f"RuleMatcherScores[RM.getRuleID()] = {16 + priority};",
                                 )
                             )
                         table_path = f"seal5/{set_name}/{table.name}"
