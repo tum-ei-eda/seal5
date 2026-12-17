@@ -44,6 +44,7 @@ seal5.pass\_list
       gen_riscv_instr_info_patch
       gen_riscv_intrinsics
       gen_riscv_isa_info_patch
+      gen_riscv_packed_lanes_patch
       gen_riscv_post_increment_patch
       gen_riscv_register_info_patch
       gen_riscv_scheduling_patch

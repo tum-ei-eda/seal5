@@ -1,0 +1,17 @@
+seal5.packed\_lanes
+===================
+
+.. automodule:: seal5.packed_lanes
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      collect
+      generate
+      main
+      materialize
+      patched_files
+      validate_step
+   

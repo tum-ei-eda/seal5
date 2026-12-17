@@ -28,6 +28,7 @@
    model_utils
    monitoring
    operations
+   packed_lanes
    pass_list
    passes
    patch_provenance

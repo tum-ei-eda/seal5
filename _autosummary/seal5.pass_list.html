@@ -20,7 +20,7 @@
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="seal5.passes" href="seal5.passes.html" />
-    <link rel="prev" title="seal5.operations" href="seal5.operations.html" /> 
+    <link rel="prev" title="seal5.packed_lanes" href="seal5.packed_lanes.html" /> 
 </head>
 
 <body class="wy-body-for-nav"> 
@@ -62,6 +62,7 @@
 <li class="toctree-l2"><a class="reference internal" href="seal5.model_utils.html">seal5.model_utils</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.monitoring.html">seal5.monitoring</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.operations.html">seal5.operations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="seal5.packed_lanes.html">seal5.packed_lanes</a></li>
 <li class="toctree-l2 current"><a class="current reference internal" href="#">seal5.pass_list</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.passes.html">seal5.passes</a></li>
 <li class="toctree-l2"><a class="reference internal" href="seal5.patch_provenance.html">seal5.patch_provenance</a></li>
@@ -89,6 +90,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../seal5-diagrams.html">Seal5 architecture diagrams</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../packed-simd.html">Packed SIMD: TableGen-first investigation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../packed-dot.html">Generated packed-dot selection</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../packed-lanes.html">Packed-lane construction and insertion</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../legalization.html">Shared instruction legalization</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../post_increment_memory.html">Post-increment memory contracts</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../custom-registers.html">Custom registers and unused operands</a></li>
@@ -241,55 +243,58 @@
 <tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">gen_riscv_isa_info_patch</span></code>(input_model[, ...])</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">gen_riscv_post_increment_patch</span></code>(input_model)</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">gen_riscv_packed_lanes_patch</span></code>(input_model[, ...])</p></td>
+<td><p>Generate configured packed-lane construction/insertion lowering.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">gen_riscv_post_increment_patch</span></code>(input_model)</p></td>
 <td><p>Generate configured post-increment memory lowering.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">gen_riscv_register_info_patch</span></code>(input_model[, ...])</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">gen_riscv_register_info_patch</span></code>(input_model[, ...])</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">gen_riscv_scheduling_patch</span></code>(_input_model[, ...])</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">gen_riscv_scheduling_patch</span></code>(_input_model[, ...])</p></td>
 <td><p>Generate a single scheduling model and its LLVM hooks for all input models.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">gen_seal5_td</span></code>(input_model[, settings, env, ...])</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">gen_seal5_td</span></code>(input_model[, settings, env, ...])</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">gen_set_td</span></code>(input_model[, settings, env, verbose])</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">gen_set_td</span></code>(input_model[, settings, env, verbose])</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">handle_auto_unroll_operands</span></code>(input_model[, ...])</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">handle_auto_unroll_operands</span></code>(input_model[, ...])</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">infer_types</span></code>(input_model[, settings, env, ...])</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">infer_types</span></code>(input_model[, settings, env, ...])</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">inline_functions</span></code>(input_model[, settings, ...])</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">inline_functions</span></code>(input_model[, settings, ...])</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">normalize_subscripts</span></code>(input_model[, ...])</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">normalize_subscripts</span></code>(input_model[, ...])</p></td>
 <td><p>Normalize scalar slices and direction-sensitive array accesses.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">optimize_model</span></code>(input_model[, settings, env, ...])</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">optimize_model</span></code>(input_model[, settings, env, ...])</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">pattern_gen_pass</span></code>(model_name[, settings, ...])</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">pattern_gen_pass</span></code>(model_name[, settings, ...])</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">process_settings</span></code>(input_model[, settings, ...])</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">process_settings</span></code>(input_model[, settings, ...])</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">sanitize_args</span></code>(args)</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">sanitize_args</span></code>(args)</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">simplify_trivial_slices</span></code>(input_model[, ...])</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">simplify_trivial_slices</span></code>(input_model[, ...])</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">unroll_loops</span></code>(input_model[, settings, env, ...])</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">unroll_loops</span></code>(input_model[, settings, env, ...])</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_cdsl</span></code>(input_model[, settings, env, ...])</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_cdsl</span></code>(input_model[, settings, env, ...])</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_yaml</span></code>(input_model[, settings, env, ...])</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_yaml</span></code>(input_model[, settings, env, ...])</p></td>
 <td><p></p></td>
 </tr>
 </tbody>
@@ -300,7 +305,7 @@
            </div>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
-        <a href="seal5.operations.html" class="btn btn-neutral float-left" title="seal5.operations" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="seal5.packed_lanes.html" class="btn btn-neutral float-left" title="seal5.packed_lanes" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
         <a href="seal5.passes.html" class="btn btn-neutral float-right" title="seal5.passes" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 

@@ -1,0 +1,186 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Packed-lane construction and insertion &mdash; Seal5 v0.1.2 documentation</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=69c7a37b"></script>
+      <script src="_static/doctools.js?v=9bcbadda"></script>
+      <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Shared instruction legalization" href="legalization.html" />
+    <link rel="prev" title="Generated packed-dot selection" href="packed-dot.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            Seal5
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="_autosummary/seal5.html">seal5</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="readme.html">Seal5</a></li>
+<li class="toctree-l1"><a class="reference internal" href="seal5-diagrams.html">Seal5 architecture diagrams</a></li>
+<li class="toctree-l1"><a class="reference internal" href="packed-simd.html">Packed SIMD: TableGen-first investigation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="packed-dot.html">Generated packed-dot selection</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Packed-lane construction and insertion</a></li>
+<li class="toctree-l1"><a class="reference internal" href="legalization.html">Shared instruction legalization</a></li>
+<li class="toctree-l1"><a class="reference internal" href="post_increment_memory.html">Post-increment memory contracts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="custom-registers.html">Custom registers and unused operands</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tablegen_output.html">Per-set TableGen output</a></li>
+<li class="toctree-l1"><a class="reference internal" href="source_size_reporting.html">Source size reporting</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ci_performance.html">Demo CI resource settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="gnu-toolchain.html">GNU binutils and GDB backend</a></li>
+<li class="toctree-l1"><a class="reference internal" href="assembly-aliases.html">Assembly aliases</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="pattern-generation-profiles.html">Pattern generation profiles</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">Seal5</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Packed-lane construction and insertion</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/packed-lanes.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="packed-lane-construction-and-insertion">
+<h1>Packed-lane construction and insertion<a class="headerlink" href="#packed-lane-construction-and-insertion" title="Link to this heading"></a></h1>
+<p><code class="docutils literal notranslate"><span class="pre">models.&lt;model&gt;.riscv.packed_lanes</span></code> maps vector construction and constant-index
+insertion to explicitly described instructions. The generator is independent of
+vendor instruction names; the CORE-V demo supplies one example. It currently
+supports RV32 packed <code class="docutils literal notranslate"><span class="pre">v4i8</span></code> and <code class="docutils literal notranslate"><span class="pre">v2i16</span></code> values in GPR32V registers. RV64 and
+RVV retain their existing lowering. The target must already support these packed
+types and their ordinary fallback lowering.</p>
+<p>Example for an instruction packing two halfwords:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">models</span><span class="p">:</span>
+  <span class="n">MyModel</span><span class="p">:</span>
+    <span class="n">extensions</span><span class="p">:</span>
+      <span class="n">MyExtension</span><span class="p">:</span> <span class="p">{</span><span class="n">vendor</span><span class="p">:</span> <span class="n">true</span><span class="p">}</span>
+    <span class="n">riscv</span><span class="p">:</span>
+      <span class="n">packed_lanes</span><span class="p">:</span>
+      <span class="o">-</span> <span class="n">set_name</span><span class="p">:</span> <span class="n">MyExtension</span>
+        <span class="n">lanes</span><span class="p">:</span> <span class="mi">2</span>
+        <span class="n">lane_width</span><span class="p">:</span> <span class="mi">16</span>
+        <span class="n">build</span><span class="p">:</span>
+        <span class="o">-</span> <span class="n">instruction</span><span class="p">:</span> <span class="n">MY_PACK</span>
+          <span class="n">operands</span><span class="p">:</span> <span class="p">{</span><span class="n">high</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="n">low</span><span class="p">:</span> <span class="mi">0</span><span class="p">}</span>
+        <span class="n">insert</span><span class="p">:</span>
+          <span class="n">instruction</span><span class="p">:</span> <span class="n">MY_INSERT</span>
+          <span class="n">operands</span><span class="p">:</span> <span class="p">{</span><span class="n">value</span><span class="p">:</span> <span class="mi">0</span><span class="p">}</span>
+          <span class="n">preserve</span><span class="p">:</span> <span class="n">old</span>
+          <span class="n">index</span><span class="p">:</span> <span class="n">lane</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">operands</span></code> maps instruction input names to destination lane numbers. Lane zero
+occupies the least significant bits. Each input contributes its low
+<code class="docutils literal notranslate"><span class="pre">lane_width</span></code> bits. A build recipe writes every lane exactly once; a partial
+step must declare <code class="docutils literal notranslate"><span class="pre">preserve</span></code>, the input retaining all unwritten lanes. That
+input must be tied to the instruction’s sole GPR output. Input order is taken
+from the transformed instruction model, not YAML key order.</p>
+<p>An insertion contract has one value input mapped to zero, a tied preservation
+input, and an unsigned immediate index spanning the lane range. Here zero means
+the sole input value; the actual destination lane comes from the IR index.
+These mappings assert instruction semantics: the generator validates operand
+classes, ties, lane coverage and side-effect metadata, but does not prove the
+mapping against arbitrary CoreDSL behavior.</p>
+<p>Both SelectionDAG and GlobalISel use the contracts. Constant vectors, splats,
+and construction directly from extracted lanes keep their existing paths to
+preserve constant materialization and shuffle matching. Dynamic insertion
+indices also retain their existing lowering. The generated TTI estimates a
+supported constant insertion at one instruction and a full construction from
+distinct nonconstant scalars at the recipe length; these are instruction-count
+estimates, not measured latencies. Existing estimates remain for other shapes.</p>
+<p>The CORE-V configuration enables byte construction with <code class="docutils literal notranslate"><span class="pre">PACKLO_B</span></code> followed by
+<code class="docutils literal notranslate"><span class="pre">PACKHI_B</span></code>, halfword construction with <code class="docutils literal notranslate"><span class="pre">PACK</span></code>, and constant insertion with
+<code class="docutils literal notranslate"><span class="pre">INSERT_B</span></code>/<code class="docutils literal notranslate"><span class="pre">INSERT_H</span></code>. Removing <code class="docutils literal notranslate"><span class="pre">packed_lanes</span></code> disables this generated
+lowering and its cost adjustments without disabling the dot policy. Removing
+only <code class="docutils literal notranslate"><span class="pre">build</span></code> or <code class="docutils literal notranslate"><span class="pre">insert</span></code> disables that operation. Regenerate from the same
+clean LLVM base when comparing configurations; deleting a setting does not undo
+patches already applied to a generated tree.</p>
+<p>The generated phase-5 patch records its contributing sets and instructions for
+LOC reporting. It does not add extraction or general shuffle contracts.</p>
+<p>For performance measurements, compare the same compiler policy with and without
+these mappings, keeping the signed-extract fix, dot policy, broader TTI policy,
+benchmark inputs and alignment flags identical. Verify generated code first,
+then compare numerical results, cycles and code size. Do not infer a benchmark
+speedup merely from the reduced instruction count of construction microtests.</p>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="packed-dot.html" class="btn btn-neutral float-left" title="Generated packed-dot selection" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="legalization.html" class="btn btn-neutral float-right" title="Shared instruction legalization" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2024, TUM Department of Electrical and Computer Engineering - Chair of Electronic Design Automation.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

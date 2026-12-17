@@ -36,6 +36,8 @@ seal5.settings
       LoggingSettings
       MnemonicAliasSettings
       ModelSettings
+      PackedLaneInstructionSetting
+      PackedLanesSetting
       PassesSettings
       PatchSettings
       PatternGenSettings
