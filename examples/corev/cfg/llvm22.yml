@@ -32,3 +32,8 @@ patches:
     stage: 5
     file: ../patches/llvm22-live-insert.patch
     comment: Offer an untied PACK when the original upper-half insertion operand remains live
+  - name: corev_gather_policy
+    target: llvm
+    stage: 5
+    file: ../patches/llvm22-gather-policy.patch
+    comment: Opt in to a byte trip-count floor and word-aligned halfword gather cost

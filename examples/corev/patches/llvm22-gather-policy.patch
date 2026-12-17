@@ -1,0 +1,84 @@
+--- a/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp
+@@ -41,6 +41,9 @@
+ static cl::opt<bool> EnableCV32E40PSpeedTuning(
+     "riscv-cv32e40p-speed-tuning", cl::Hidden, cl::init(false),
+     cl::desc("Tune fixed-width loop interleaving for CV32E40P"));
++
++static cl::opt<bool> EnableAlignedHalfGather("riscv-corev-aligned-half-gather",
++    cl::Hidden, cl::init(false), cl::desc("Cost word-aligned halfword gathers as two loads and PACK"));
+ 
+ static bool useCV32E40PSpeedTuning(const RISCVSubtarget *ST) {
+   return EnableCV32E40PSpeedTuning && ST->isRV32() && !ST->hasVInstructions() &&
+@@ -1174,6 +1177,19 @@
+     unsigned Opcode, Type *VecTy, unsigned Factor, ArrayRef<unsigned> Indices,
+     Align Alignment, unsigned AddressSpace, TTI::TargetCostKind CostKind,
+     bool UseMaskForCond, bool UseMaskForGaps) const {
++
++  if (useCV32E40PSpeedTuning(ST) && Opcode == Instruction::Load &&
++      Factor == 2 && Indices.size() == 1 && Indices.front() == 0 &&
++      AddressSpace == 0 && !UseMaskForCond && !UseMaskForGaps &&
++      CostKind == TTI::TCK_RecipThroughput) {
++    auto *VT = dyn_cast<FixedVectorType>(VecTy);
++    if (VT && VT->getPrimitiveSizeInBits() == 64 &&
++        ((getByteDeinterleaveMinTripCount() && VT->getElementType()->isIntegerTy(8) &&
++          (Alignment >= Align(4) || ST->enableUnalignedScalarMem())) ||
++         (EnableAlignedHalfGather && VT->getElementType()->isIntegerTy(16) &&
++          Alignment >= Align(4))))
++      return 3;
++  }
+ 
+   // The interleaved memory access pass will lower (de)interleave ops combined
+   // with an adjacent appropriate memory to vlseg/vsseg intrinsics. vlseg/vsseg
+--- a/llvm/include/llvm/Analysis/VectorUtils.h
++++ b/llvm/include/llvm/Analysis/VectorUtils.h
+@@ -23,6 +23,9 @@
+ #include "llvm/Support/Compiler.h"
+ 
+ namespace llvm {
++
++/// Optional minimum number of scalar iterations for a four-lane byte deinterleave.
++unsigned getByteDeinterleaveMinTripCount();
+ class TargetLibraryInfo;
+ class IntrinsicInst;
+ 
+--- a/llvm/lib/Analysis/VectorUtils.cpp
++++ b/llvm/lib/Analysis/VectorUtils.cpp
+@@ -31,6 +31,14 @@
+ #define DEBUG_TYPE "vectorutils"
+ 
+ using namespace llvm;
++
++static cl::opt<unsigned> ByteDeinterleaveMinTripCount(
++    "byte-deinterleave-min-trip-count", cl::Hidden, cl::init(0),
++    cl::desc("Minimum scalar trip count for an even-field factor-two VF4 byte load"));
++
++unsigned llvm::getByteDeinterleaveMinTripCount() {
++  return ByteDeinterleaveMinTripCount;
++}
+ using namespace llvm::PatternMatch;
+ 
+ /// Maximum factor for an interleaved memory access.
+--- a/llvm/lib/Transforms/Vectorize/LoopVectorize.cpp
++++ b/llvm/lib/Transforms/Vectorize/LoopVectorize.cpp
+@@ -9233,6 +9233,20 @@
+   // epilogue is allowed, choose the next closest multiple of VF. This should
+   // partly compensate for ignoring the epilogue cost.
+   uint64_t MinTC = std::max(MinTC1, MinTC2);
++  if (unsigned Floor = getByteDeinterleaveMinTripCount();
++      Floor && VF.Width == ElementCount::getFixed(4)) {
++    auto Blocks = vp_depth_first_deep(Plan.getVectorLoopRegion()->getEntry());
++    for (VPBasicBlock *BB : VPBlockUtils::blocksOnly<VPBasicBlock>(Blocks))
++      for (VPRecipeBase &R : *BB)
++        if (auto *IR = dyn_cast<VPInterleaveRecipe>(&R)) {
++          const auto *Group = IR->getInterleaveGroup();
++          if (!IR->getMask() && !IR->needsMaskForGaps() && !Group->isReverse() &&
++              Group->getFactor() == 2 && Group->getNumMembers() == 1 &&
++              Group->getMember(0) && isa<LoadInst>(Group->getMember(0)) &&
++              Group->getMember(0)->getType()->isIntegerTy(8))
++            MinTC = std::max<uint64_t>(MinTC, Floor);
++        }
++  }
+   if (SEL == CM_ScalarEpilogueAllowed)
+     MinTC = alignTo(MinTC, IntVF);
+   VF.MinProfitableTripCount = ElementCount::getFixed(MinTC);
