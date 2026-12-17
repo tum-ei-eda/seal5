@@ -111,6 +111,11 @@ this setting won 214 of 262 paired workload/selector comparisons against
 1000. To exercise more generated patterns during coverage experiments,
 set `added_complexity: 1000` in `cfg/corev.yml` and regenerate LLVM.
 The setting affects pattern ordering during compiler generation.
+In the measured LLVM 22 build, the eight register-offset memory codegen
+checks select a base address add and an ordinary load or store at priority
+0. Four rounded add/sub checks also select ordinary arithmetic for a
+shift of zero. These tests require the generated mnemonic and therefore
+report selection misses. Use the boosted build to check those matches.
 
 LLVM 22 also provides an opt-in CV32E40P speed profile. Pass
 `-mllvm -riscv-cv32e40p-speed-tuning` when compiling for RV32 with
