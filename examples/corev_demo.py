@@ -73,6 +73,8 @@ if LLVM_REF.startswith(("llvmorg-21.", "llvmorg-22.", "llvmorg-23.")):
     FILES.append(EXAMPLES_DIR / "corev" / "tests" / "compat" / "*.ll")
     FILES.append(EXAMPLES_DIR / "corev" / "tests" / "simd" / "semantic-dot" / "*.ll")
     FILES.append(EXAMPLES_DIR / "corev" / "cfg" / f"llvm{LLVM_MAJOR}.yml")
+    if LLVM_MAJOR == "22":
+        FILES.append(EXAMPLES_DIR / "corev" / "tests" / "llvm22" / "cv32e40p-speed-tuning.c")
     FILES.append(EXAMPLES_DIR / "corev" / "tests" / "simd" / "*.c")
 
 run_seal5_flow(FILES, name="corev", dest=DEST, lookup_paths=[EXAMPLES_DIR / "common/cdsl/rv_base"])

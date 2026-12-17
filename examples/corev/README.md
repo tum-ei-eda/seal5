@@ -112,6 +112,15 @@ this setting won 214 of 262 paired workload/selector comparisons against
 set `added_complexity: 1000` in `cfg/corev.yml` and regenerate LLVM.
 The setting affects pattern ordering during compiler generation.
 
+LLVM 22 also provides an opt-in CV32E40P speed profile. Pass
+`-mllvm -riscv-cv32e40p-speed-tuning` when compiling for RV32 with
+`xcorevsimd`. It allows the loop vectorizer to choose an interleave
+factor up to four and adjusts throughput costs for packed byte selects
+and broadcast multiplies where the target features support them.
+Leave the vector width and interleave factor on automatic to exercise
+these heuristics. The same compiler can be used for both measurements
+by adding or omitting the flag, independently of pattern priority.
+
 The example preserves CoreDSL widening arithmetic during IR and pattern
 extraction (`no_extend: false`). The legacy `--no-extend` mode would turn
 a halfword multiply into a halfword result before extension, losing the
