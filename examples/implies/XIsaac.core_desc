@@ -1,0 +1,75 @@
+import "RVI.core_desc"
+
+// Each leaf needs one instruction to survive model filtering.
+
+InstructionSet XIsaacCUSTOM0single extends RV32I {
+  instructions {
+    CUSTOM0 {
+      encoding: 7'd0 :: rs2[4:0] :: rs1[4:0] :: 3'd0 :: rd[4:0] :: 7'b1111011;
+      assembly: {"custom0", "{name(rd)}, {name(rs1)}, {name(rs2)}"};
+      behavior: if (rd != 0) X[rd] = X[rs1] + X[rs2] + 0;
+    }
+  }
+}
+
+InstructionSet XIsaacCUSTOM1single extends RV32I {
+  instructions {
+    CUSTOM1 {
+      encoding: 7'd1 :: rs2[4:0] :: rs1[4:0] :: 3'd0 :: rd[4:0] :: 7'b1111011;
+      assembly: {"custom1", "{name(rd)}, {name(rs1)}, {name(rs2)}"};
+      behavior: if (rd != 0) X[rd] = X[rs1] + X[rs2] + 1;
+    }
+  }
+}
+
+InstructionSet XIsaacCUSTOM2single extends RV32I {
+  instructions {
+    CUSTOM2 {
+      encoding: 7'd2 :: rs2[4:0] :: rs1[4:0] :: 3'd0 :: rd[4:0] :: 7'b1111011;
+      assembly: {"custom2", "{name(rd)}, {name(rs1)}, {name(rs2)}"};
+      behavior: if (rd != 0) X[rd] = X[rs1] + X[rs2] + 2;
+    }
+  }
+}
+
+InstructionSet XIsaacCUSTOM3single extends RV32I {
+  instructions {
+    CUSTOM3 {
+      encoding: 7'd3 :: rs2[4:0] :: rs1[4:0] :: 3'd0 :: rd[4:0] :: 7'b1111011;
+      assembly: {"custom3", "{name(rd)}, {name(rs1)}, {name(rs2)}"};
+      behavior: if (rd != 0) X[rd] = X[rs1] + X[rs2] + 3;
+    }
+  }
+}
+
+InstructionSet XIsaacCUSTOM4single extends RV32I {
+  instructions {
+    CUSTOM4 {
+      encoding: 7'd4 :: rs2[4:0] :: rs1[4:0] :: 3'd0 :: rd[4:0] :: 7'b1111011;
+      assembly: {"custom4", "{name(rd)}, {name(rs1)}, {name(rs2)}"};
+      behavior: if (rd != 0) X[rd] = X[rs1] + X[rs2] + 4;
+    }
+  }
+}
+
+InstructionSet XIsaacCUSTOM5single extends RV32I {
+  instructions {
+    CUSTOM5 {
+      encoding: 7'd5 :: rs2[4:0] :: rs1[4:0] :: 3'd0 :: rd[4:0] :: 7'b1111011;
+      assembly: {"custom5", "{name(rd)}, {name(rs1)}, {name(rs2)}"};
+      behavior: if (rd != 0) X[rd] = X[rs1] + X[rs2] + 5;
+    }
+  }
+}
+
+InstructionSet XIsaacCUSTOM6single extends RV32I {
+  instructions {
+    CUSTOM6 {
+      encoding: 7'd6 :: rs2[4:0] :: rs1[4:0] :: 3'd0 :: rd[4:0] :: 7'b1111011;
+      assembly: {"custom6", "{name(rd)}, {name(rs1)}, {name(rs2)}"};
+      behavior: if (rd != 0) X[rd] = X[rs1] + X[rs2] + 6;
+    }
+  }
+}
+
+InstructionSet XIsaac combines XIsaacCUSTOM0single, XIsaacCUSTOM1single, XIsaacCUSTOM2single, XIsaacCUSTOM3single, XIsaacCUSTOM4single, XIsaacCUSTOM5single, XIsaacCUSTOM6single;

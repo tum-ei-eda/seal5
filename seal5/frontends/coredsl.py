@@ -155,7 +155,15 @@ def main():
             return super().visitAttribute(ctx)
 
         def visitInstruction_set(self, ctx):
+            # M2-ISA-R 0.1.x's group constructor omits required InstructionSet fields.
+            # Build the empty set through the regular builder and retain its member names.
+            members = [member.text for member in ctx.combines]
+            if members:
+                ctx = copy(ctx)
+                ctx.combines = []
             result = super().visitInstruction_set(ctx)
+            if members:
+                result.combines = members
             result.attributes = set_attributes.get(id(ctx.name), {})
             return result
 
