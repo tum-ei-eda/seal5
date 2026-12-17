@@ -105,10 +105,12 @@ already contains the fix. All three use ordinary TableGen patterns by default.
 The same source tests, including SIMD C tests, are selected for all three versions.
 LLVM 21 still needs a full generated-compiler CI run after the source port.
 
-Generated rules receive `AddedComplexity = 1000`, as in the normalization
-and packed-SIMD examples, to expose their selection during validation. This
-is a selection-priority override, not a measured instruction cost or a
-claim of improved execution time.
+The CORE-V example uses the normal TableGen pattern priority
+(`passes.overrides.behav_to_pat.added_complexity: 0`). On CV32E40P RTL,
+this setting won 214 of 262 paired workload/selector comparisons against
+1000. To exercise more generated patterns during coverage experiments,
+set `added_complexity: 1000` in `cfg/corev.yml` and regenerate LLVM.
+The setting affects pattern ordering during compiler generation.
 
 The example preserves CoreDSL widening arithmetic during IR and pattern
 extraction (`no_extend: false`). The legacy `--no-extend` mode would turn

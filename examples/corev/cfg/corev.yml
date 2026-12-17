@@ -22,7 +22,7 @@ passes:
       split: false
       no_extend: false
       parallel: true
-      added_complexity: 1000  # Exercise generated rules even when native rules also match.
+      added_complexity: 0
       # Large commutative/select trees cause excessive GlobalISel import expansion.
       # Keep their SelectionDAG patterns; smaller rules retain both selectors.
       gisel_max_expansion_nodes: 8
