@@ -1,0 +1,49 @@
+--- a/llvm/lib/Target/RISCV/RISCVExpandPseudoInsts.cpp
++++ b/llvm/lib/Target/RISCV/RISCVExpandPseudoInsts.cpp
+@@ -20,6 +20,8 @@
+ #include "llvm/CodeGen/MachineFunctionPass.h"
+ #include "llvm/CodeGen/MachineInstrBuilder.h"
+ #include "llvm/MC/MCContext.h"
++#include "llvm/CodeGen/MachineRegisterInfo.h"
++#include "llvm/Support/CommandLine.h"
+ 
+ using namespace llvm;
+ 
+@@ -27,6 +29,9 @@
+ #define RISCV_PRERA_EXPAND_PSEUDO_NAME "RISC-V Pre-RA pseudo instruction expansion pass"
+ 
+ namespace {
++
++static cl::opt<bool> EnableLiveUpperInsert("riscv-corev-live-upper-insert",
++    cl::Hidden, cl::init(false), cl::desc("Use PACK for a live upper-half insertion"));
+ 
+ class RISCVExpandPseudo : public MachineFunctionPass {
+ public:
+@@ -674,6 +679,27 @@
+                                       MachineBasicBlock::iterator &NextMBBI) {
+ 
+   switch (MBBI->getOpcode()) {
++  case RISCV::SEAL5_CV_INSERT_H: {
++    if (!EnableLiveUpperInsert || MBBI->getOperand(3).getImm() != 1)
++      return false;
++    Register Old = MBBI->getOperand(1).getReg();
++    if (!Old.isVirtual())
++      return false;
++    // Require a genuine later use in this block. Multiple uses alone do not
++    // imply that the old value is live across this instruction.
++    auto &MRI = MBB.getParent()->getRegInfo();
++    if (MRI.hasOneNonDBGUse(Old))
++      return false;
++    bool Live = llvm::any_of(make_range(NextMBBI, MBB.end()), [&](const MachineInstr &MI) {
++      return !MI.isDebugInstr() && MI.readsRegister(Old, nullptr);
++    });
++    if (!Live)
++      return false;
++    BuildMI(MBB, MBBI, MBBI->getDebugLoc(), TII->get(RISCV::SEAL5_CV_PACK))
++        .add(MBBI->getOperand(0)).add(MBBI->getOperand(2)).add(MBBI->getOperand(1));
++    MBBI->eraseFromParent();
++    return true;
++  }
+   case RISCV::PseudoLLA:
+     return expandLoadLocalAddress(MBB, MBBI, NextMBBI);
+   case RISCV::PseudoLGA:

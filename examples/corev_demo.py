@@ -76,6 +76,7 @@ if LLVM_REF.startswith(("llvmorg-21.", "llvmorg-22.", "llvmorg-23.")):
     if LLVM_MAJOR == "22":
         FILES.append(EXAMPLES_DIR / "corev" / "tests" / "llvm22" / "packed-extract.ll")
         FILES.append(EXAMPLES_DIR / "corev" / "tests" / "llvm22" / "packed-deinterleave.ll")
+        FILES.append(EXAMPLES_DIR / "corev" / "tests" / "llvm22" / "live-upper-insert.ll")
         FILES.append(EXAMPLES_DIR / "corev" / "tests" / "llvm22" / "cv32e40p-speed-tuning.c")
     FILES.append(EXAMPLES_DIR / "corev" / "tests" / "simd" / "*.c")
 

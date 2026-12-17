@@ -27,3 +27,8 @@ patches:
     stage: 5
     file: ../patches/llvm22-packed-shuffle.patch
     comment: Lower eligible two-word deinterleaves and bank their packed scalar operands
+  - name: corev_live_insert
+    target: llvm
+    stage: 5
+    file: ../patches/llvm22-live-insert.patch
+    comment: Offer an untied PACK when the original upper-half insertion operand remains live
