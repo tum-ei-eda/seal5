@@ -2,6 +2,33 @@
 models:
   XCoreVSimd:
     riscv:
+      packed_lanes:
+      - set_name: XCoreVSimd
+        lanes: 4
+        lane_width: 8
+        build:
+        - instruction: SEAL5_CV_PACKLO_B
+          operands: {rs1: 1, rs2: 0}
+          preserve: rd
+        - instruction: SEAL5_CV_PACKHI_B
+          operands: {rs1: 3, rs2: 2}
+          preserve: rd
+        insert:
+          instruction: SEAL5_CV_INSERT_B
+          operands: {rs1: 0}
+          preserve: rd
+          index: Imm6
+      - set_name: XCoreVSimd
+        lanes: 2
+        lane_width: 16
+        build:
+        - instruction: SEAL5_CV_PACK
+          operands: {rs1: 1, rs2: 0}
+        insert:
+          instruction: SEAL5_CV_INSERT_H
+          operands: {rs1: 0}
+          preserve: rd
+          index: Imm6
       operations:
       - operation: dot
         vectorize: true

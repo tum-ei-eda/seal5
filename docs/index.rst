@@ -20,6 +20,7 @@ Welcome to Seal5's documentation!
    seal5-diagrams
    packed-simd
    packed-dot
+   packed-lanes
    legalization
    post_increment_memory
    custom-registers

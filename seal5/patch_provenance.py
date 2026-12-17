@@ -16,7 +16,7 @@ def support_area(producer):
         return "Legalization"
     if "intrinsic" in producer:
         return "Builtins / intrinsics"
-    if any(key in producer for key in ("pattern", "behav_to_pat", "post_increment", "dot")):
+    if any(key in producer for key in ("pattern", "behav_to_pat", "post_increment", "dot", "packed_lanes")):
         return "Code generation / lowering"
     if "instr_info" in producer:
         return "Instruction definitions / intrinsic selection"
@@ -49,12 +49,18 @@ def capture(settings, patch):
     sets, extensions, instructions = set(), set(), set()
     models = [model] if model is not None else []
     # These global passes collect extension-specific semantic mappings.
-    mapping_key = {"riscv_dot": "operations", "riscv_post_increment": "post_increment"}.get(producer)
+    mapping_key = {
+        "riscv_dot": "operations",
+        "riscv_post_increment": "post_increment",
+        "riscv_packed_lanes": "packed_lanes",
+    }.get(producer)
     if mapping_key:
         models = []
         for name, cfg in settings.models.items():
             if producer == "riscv_dot":
                 rules = [m for m in (cfg.riscv.operations or []) if m.operation == "dot"] if cfg.riscv else []
+            elif producer == "riscv_packed_lanes":
+                rules = cfg.riscv.packed_lanes or [] if cfg.riscv else []
             else:
                 from seal5.post_increment import mappings
 
@@ -64,6 +70,10 @@ def capture(settings, patch):
             for rule in rules:
                 sets.add(rule.set_name)
                 extensions.add(rule.set_name)
+                if producer == "riscv_packed_lanes":
+                    for step in (rule.build or []) + ([rule.insert] if rule.insert else []):
+                        instructions.add(f"{rule.set_name}/{step.instruction}")
+                    continue
                 instructions.add(f"{rule.set_name}/{rule.instruction}")
                 if getattr(rule, "accumulating_instruction", None):
                     instructions.add(f"{rule.set_name}/{rule.accumulating_instruction}")

@@ -589,6 +589,27 @@ class PostIncrementMemorySetting(YAMLSettings):
 
 
 @dataclass
+class PackedLaneInstructionSetting(YAMLSettings):
+    """Low bits of named GPR inputs write the specified packed lanes."""
+
+    instruction: str
+    operands: Dict[str, int]
+    preserve: Optional[str] = None
+    index: Optional[str] = None
+
+
+@dataclass
+class PackedLanesSetting(YAMLSettings):
+    """Explicit packed construction and constant-index insertion contracts."""
+
+    set_name: str
+    lanes: int
+    lane_width: int
+    build: Optional[List[PackedLaneInstructionSetting]] = None
+    insert: Optional[PackedLaneInstructionSetting] = None
+
+
+@dataclass
 class RISCVSettings(YAMLSettings):
     """Seal5 riscv settings."""
 
@@ -604,6 +625,7 @@ class RISCVSettings(YAMLSettings):
     legalization: Optional[Dict[str, RISCVLegalizerSettings]] = None
     operations: Optional[List[LLVMOperationSetting]] = None
     post_increment_memory: Optional[List[PostIncrementMemorySetting]] = None
+    packed_lanes: Optional[List[PackedLanesSetting]] = None
 
 
 @dataclass

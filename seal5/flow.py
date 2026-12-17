@@ -118,6 +118,7 @@ GENERATE_PASS_MAP = [
     ("riscv_register_info", passes.gen_riscv_register_info_patch, {}),
     ("riscv_field_types", passes.gen_riscv_field_types_patch, {}),
     ("riscv_dot", passes.gen_riscv_dot_patch, {}),
+    ("riscv_packed_lanes", passes.gen_riscv_packed_lanes_patch, {}),
     ("riscv_post_increment", passes.gen_riscv_post_increment_patch, {}),
     ("riscv_instr_info", passes.gen_riscv_instr_info_patch, {}),
     ("riscv_intrinsics", passes.gen_riscv_intrinsics, {}),
@@ -332,6 +333,7 @@ class Seal5Flow:
             if pass_name in [
                 "seal5_td",
                 "riscv_dot",
+                "riscv_packed_lanes",
                 "riscv_post_increment",
                 "riscv_dagisel_legalizer",
                 "riscv_gisel_legalizer",
@@ -982,6 +984,10 @@ class Seal5Flow:
                 self.settings.test.paths.extend(generated_test_files)
             if patch.generated and name == "riscv_dot":
                 from seal5.dot import materialize
+
+                materialize(patch.index, llvm_dir, file)
+            elif patch.generated and name == "riscv_packed_lanes":
+                from seal5.packed_lanes import materialize
 
                 materialize(patch.index, llvm_dir, file)
             elif patch.generated and name == "riscv_post_increment":
