@@ -64,3 +64,11 @@ def test_empty_typed_values():
 
     assert cast(-1, SimpleNamespace(size=0, kind=TypeKind.INT)) == 0
     assert cast(255, SimpleNamespace(size=8, kind=TypeKind.INT)) == -1
+
+
+def test_signed_extract_across_word_boundary():
+    # RTL ALU_BEXT first shifts arithmetically, then extends from bmask_a.
+    assert oracle("CV_EXTRACT", 0x80000000, 0, 0, offset=1, length=31) == 0xC0000000
+    assert oracle("CV_EXTRACT", 0x7FFFFFFF, 0, 0, offset=1, length=31) == 0x3FFFFFFF
+    assert oracle("CV_EXTRACT", 0x80000000, 0, 0, offset=31, length=31) == 0xFFFFFFFF
+    assert oracle("CV_EXTRACT", 0x80, 0, 0, offset=4, length=3) == 0xFFFFFFF8

@@ -126,7 +126,8 @@ def oracle(name, a, b, d, imm=0, offset=0, length=0):
             value = (value + ((1 << imm) >> 1)) & MASK
         return ((value if unsigned else signed(value, 32)) >> imm) & MASK
     if name == "CV_EXTRACT":
-        return signed((a >> offset) & ((1 << (length + 1)) - 1), length + 1) & MASK
+        # CV32E40P ALU_BEXT uses arithmetic shift before mask/sign extension.
+        return signed(signed(a, 32) >> offset, length + 1) & MASK
     if name.startswith("CV_CPLXMUL_"):
         a0, a1 = signed(a, 16), signed(a >> 16, 16)
         b0, b1 = signed(b, 16), signed(b >> 16, 16)
