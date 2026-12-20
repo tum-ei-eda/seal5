@@ -152,7 +152,23 @@ class CoreVConfigurationTests(unittest.TestCase):
                         self.assertEqual(previous, source, f"Test filename collision: {previous} and {source}")
                 for group in ("alu", "mac"):
                     self.assertIn(f"cv-{group}-aliases.test-mc.s", staged)
-                inventories.append(tests)
+                llvm22_tests = {p for p in tests if p.parent == ROOT / "tests/llvm22"}
+                expected = (
+                    {
+                        ROOT / "tests/llvm22" / name
+                        for name in (
+                            "packed-extract.ll",
+                            "packed-deinterleave.ll",
+                            "live-upper-insert.ll",
+                            "gather-profitability.c",
+                            "cv32e40p-speed-tuning.c",
+                        )
+                    }
+                    if major == 22
+                    else set()
+                )
+                self.assertEqual(llvm22_tests, expected)
+                inventories.append(tests - llvm22_tests)
         for inventory in inventories[1:]:
             self.assertEqual(inventories[0], inventory)
 
