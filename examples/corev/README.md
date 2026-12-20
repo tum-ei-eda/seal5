@@ -481,3 +481,38 @@ register forms, native XCVmem, and disabled/RV64 configurations on LLVM 22/23.
 The GlobalISel regression exercises all sixteen forms with fallback disabled,
 along with unsafe-combination and immediate-boundary checks. These are compiler
 regressions; benchmark runtime correctness still requires execution tests. See `docs/post_increment_memory.rst` for the contract.
+
+
+### LLVM 22 gather and live insertion experiments
+
+The LLVM 22 overlay supplies aligned-byte extraction, a packed comparison-mask
+combine, and lowering for an existing unmasked eight-byte even-field load.
+The latter reads the same eight bytes as two words and preserves the byte
+source-select bits (`0x06040200`); it does not widen a scalar read. Halfword
+lowering requires word-aligned loads. GlobalISel maps the packed scalar
+intrinsic operands to GPRs. The extraction rules receive a narrow priority bonus
+of one; the global pattern priority stays zero.
+
+The following switches remain **off by default**. Pass each through Clang with
+`-mllvm`:
+
+* `-riscv-corev-live-upper-insert`: replace an upper-half insertion by `PACK`
+  when the old word has a later use in the same basic block. Lower-half and
+  dead-original cases retain `INSERT_H`.
+* `-byte-deinterleave-min-trip-count=64`: experimental byte-gather profitability
+  with a floor measured in scalar loop iterations, not input elements.
+* `-riscv-corev-aligned-half-gather`: experimental halfword cost discount,
+  requiring proven four-byte alignment on the loads at vectorization time.
+
+The gather cost discounts additionally require `-riscv-cv32e40p-speed-tuning`.
+The byte threshold can still produce a worse scalar remainder below the vector
+entry threshold. In the gpu18 Mathis experiment, `N=128` regressed while the
+vector path became profitable at `N=130`; do not enable this policy globally.
+A function-entry alignment assumption may reach the loads too late to affect
+the halfword vectorization decision.
+
+The handoff validated an incremental LLVM 22 build and 126 Mathis RTL runs.
+That is not a clean-generation or LLVM 21/23 execution result. These new target
+patches and their tests are confined to the LLVM 22 overlay. The CoreDSL signed
+extract correction is shared: it preserves arithmetic shift semantics when a
+field extends beyond bit 31.

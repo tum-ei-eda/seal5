@@ -185,7 +185,9 @@ def main():
         "--added-complexity", type=int, default=0, help="Extra selection priority for generated patterns"
     )
     parser.add_argument(
-        "--instruction-priority-bonus", type=json.loads, default={},
+        "--instruction-priority-bonus",
+        type=json.loads,
+        default={},
         help="JSON map of generated instruction names to additional pattern priorities",
     )
     parser.add_argument("--generation-profiles", type=json.loads, default=None, help="JSON extraction profile list")
@@ -354,9 +356,7 @@ def main():
                     if args.patterns and priority:
                         contents = output_file.read_text()
                         output_file.write_text(
-                            contents.replace(
-                                "def : Pat<", f"let AddedComplexity = {priority} in def : Pat<"
-                            )
+                            contents.replace("def : Pat<", f"let AddedComplexity = {priority} in def : Pat<")
                         )
                     if args.patterns and args.gisel_table:
                         table = output_file.with_suffix(".inc")
